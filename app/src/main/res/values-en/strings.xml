@@ -138,6 +138,16 @@
     <string name="share_app">Share app</string>
     <string name="connect_on_boot">Auto-connect on startup</string>
     <string name="connect_on_boot_desc">Connect to the last server when the device boots</string>
+    <string name="bg_update">Background subscription update</string>
+    <string name="bg_update_desc">Refresh enabled subscriptions every few hours</string>
+    <string name="backup">Backup</string>
+    <string name="restore">Restore</string>
+    <string name="backup_restore">Backup and restore</string>
+    <string name="backup_password">Set a password for the backup file</string>
+    <string name="enter_password">Enter the backup file password</string>
+    <string name="backup_saved">Backup file created</string>
+    <string name="restored_n">%d configs restored</string>
+    <string name="wrong_password">Wrong password or corrupt file</string>
     <string name="config_text_hint">Paste the OpenVPN config text here…</string>
     <string name="ovpn_credentials">OpenVPN username and password</string>
     <string name="username">Username</string>

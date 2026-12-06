@@ -182,6 +182,11 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("connect_on_boot", false)
         set(v) = prefs.edit().putBoolean("connect_on_boot", v).apply()
 
+    /** Periodically refresh enabled subscriptions in the background (JobScheduler). */
+    var bgUpdate: Boolean
+        get() = prefs.getBoolean("bg_update", false)
+        set(v) = prefs.edit().putBoolean("bg_update", v).apply()
+
     var sortByPing: Boolean
         get() = prefs.getBoolean("sort_by_ping", true)
         set(v) = prefs.edit().putBoolean("sort_by_ping", v).apply()

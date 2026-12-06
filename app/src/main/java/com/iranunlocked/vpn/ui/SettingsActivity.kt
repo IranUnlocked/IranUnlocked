@@ -62,7 +62,21 @@ class SettingsActivity : BaseActivity() {
         box.addView(section(R.string.subscriptions))
         val subs = card()
         subs.addView(switchRow(R.string.auto_update_subs, 0, store.autoUpdateSubs) { store.autoUpdateSubs = it })
+        subs.addView(divider())
+        subs.addView(switchRow(R.string.bg_update, R.string.bg_update_desc, store.bgUpdate) {
+            store.bgUpdate = it
+            if (it) com.iranunlocked.vpn.service.SubUpdateJob.schedule(this)
+            else com.iranunlocked.vpn.service.SubUpdateJob.cancel(this)
+        })
         box.addView(subs)
+
+        // ---- backup / restore
+        box.addView(section(R.string.backup_restore))
+        val bk = card()
+        bk.addView(choiceRow(R.string.backup, "") { backupExport() })
+        bk.addView(divider())
+        bk.addView(choiceRow(R.string.restore, "") { backupImport() })
+        box.addView(bk)
 
         // ---- advanced
         box.addView(section(R.string.advanced))

@@ -39,6 +39,7 @@ abstract class BaseActivity : Activity() {
     protected lateinit var store: Store
     protected val main = Handler(Looper.getMainLooper())
     private var pendingConnect = false
+    private var pendingBackupPassword: String? = null
 
     /** ids currently being ping-tested (shared across screens) */
     protected val testing: MutableSet<String> get() = Shared.testing
@@ -386,6 +387,47 @@ abstract class BaseActivity : Activity() {
         }
     }
 
+    // ------------------------------------------------------------ backup / restore
+
+    private fun askPassword(titleRes: Int, then: (String) -> Unit) {
+        val input = android.widget.EditText(this)
+        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        input.setSingleLine()
+        input.textDirection = View.TEXT_DIRECTION_LTR
+        val pad = Ui.dp(this, 16f)
+        val wrap = android.widget.FrameLayout(this)
+        wrap.setPadding(pad, Ui.dp(this, 8f), pad, 0)
+        wrap.addView(input)
+        AlertDialog.Builder(this).setTitle(titleRes).setView(wrap)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val p = input.text.toString()
+                if (p.length >= 4) then(p) else toast(getString(R.string.backup_password))
+            }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
+    fun backupExport() {
+        askPassword(R.string.backup_password) { pw ->
+            pendingBackupPassword = pw
+            try {
+                startActivityForResult(
+                    Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/octet-stream")
+                        .putExtra(Intent.EXTRA_TITLE, "IranUnlocked-backup.iubk"), REQ_BACKUP_SAVE
+                )
+            } catch (e: Exception) { toast(e.message ?: "error") }
+        }
+    }
+
+    fun backupImport() {
+        try {
+            startActivityForResult(
+                Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+                REQ_BACKUP_OPEN
+            )
+        } catch (e: Exception) { toast(e.message ?: "error") }
+    }
+
     /** Lets the user paste OpenVPN (or V2Ray) config text directly into a box. */
     fun promptConfigText() {
         val input = android.widget.EditText(this)
@@ -581,6 +623,31 @@ abstract class BaseActivity : Activity() {
                     main.post { if (text == null) toast(getString(R.string.no_qr)) else importText(text) }
                 }.start()
             }
+            REQ_BACKUP_SAVE -> if (resultCode == RESULT_OK) {
+                val uri = data?.data; val pw = pendingBackupPassword
+                pendingBackupPassword = null
+                if (uri != null && pw != null) Thread {
+                    val ok = try {
+                        val bytes = com.iranunlocked.vpn.core.Backup.export(this, pw)
+                        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        true
+                    } catch (e: Exception) { false }
+                    main.post { toast(getString(if (ok) R.string.backup_saved else R.string.nothing_found)) }
+                }.start()
+            }
+            REQ_BACKUP_OPEN -> if (resultCode == RESULT_OK) {
+                val uri = data?.data ?: return
+                val bytes = try { contentResolver.openInputStream(uri)?.use { it.readBytes() } } catch (e: Exception) { null } ?: return
+                askPassword(R.string.enter_password) { pw ->
+                    Thread {
+                        val n = try { com.iranunlocked.vpn.core.Backup.import(this, bytes, pw) } catch (e: Exception) { -1 }
+                        main.post {
+                            if (n < 0) toast(getString(R.string.wrong_password))
+                            else { onDataChanged(); toast(getString(R.string.restored_n, n)) }
+                        }
+                    }.start()
+                }
+            }
         }
     }
 
@@ -595,5 +662,7 @@ abstract class BaseActivity : Activity() {
         const val REQ_SCAN = 2
         const val REQ_IMAGE = 4
         const val REQ_OVPN = 5
+        const val REQ_BACKUP_SAVE = 6
+        const val REQ_BACKUP_OPEN = 7
     }
 }

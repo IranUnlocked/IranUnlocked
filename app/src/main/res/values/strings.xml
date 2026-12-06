@@ -139,6 +139,16 @@
     <string name="share_app">اشتراک‌گذاری برنامه</string>
     <string name="connect_on_boot">اتصال خودکار هنگام روشن شدن</string>
     <string name="connect_on_boot_desc">با روشن شدن گوشی، به آخرین سرور وصل شود</string>
+    <string name="bg_update">به‌روزرسانی ساب در پس‌زمینه</string>
+    <string name="bg_update_desc">هر چند ساعت، ساب‌های فعال خودکار تازه شوند</string>
+    <string name="backup">پشتیبان‌گیری</string>
+    <string name="restore">بازیابی</string>
+    <string name="backup_restore">پشتیبان‌گیری و بازیابی</string>
+    <string name="backup_password">یک رمز برای فایل پشتیبان بگذارید</string>
+    <string name="enter_password">رمز فایل پشتیبان را وارد کنید</string>
+    <string name="backup_saved">فایل پشتیبان ساخته شد</string>
+    <string name="restored_n">%d کانفیگ بازیابی شد</string>
+    <string name="wrong_password">رمز اشتباه است یا فایل خراب است</string>
     <string name="config_text_hint">متن کانفیگ OpenVPN را اینجا بچسبانید…</string>
     <string name="ovpn_credentials">نام کاربری و رمز OpenVPN</string>
     <string name="username">نام کاربری</string>
