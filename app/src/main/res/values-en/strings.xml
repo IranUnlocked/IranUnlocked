@@ -142,4 +142,9 @@
     <string name="edit_credentials">Edit username and password</string>
     <string name="udp_no_ping">UDP</string>
     <string name="default_ovpn_sub_title">Free IranUnlocked OpenVPN servers</string>
+    <string name="ping">Ping</string>
+    <string name="change">Change</string>
+    <string name="active_short">Active until %1$s</string>
+    <string name="not_active_short">Not activated · activate free</string>
+    <string name="expired_short">Expired · renew</string>
 </resources>

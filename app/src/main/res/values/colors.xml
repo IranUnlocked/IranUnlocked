@@ -23,4 +23,5 @@
     <color name="chip_off">#F1F1F4</color>
     <color name="icon_idle">#FFFFFF</color>
     <color name="icon_bg">#000000</color>
+    <color name="primary_light_strong">#F3B5BD</color>
 </resources>

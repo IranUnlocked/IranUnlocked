@@ -25,7 +25,9 @@ class MainActivity : BaseActivity() {
     private lateinit var serverFlag: FlagView
     private lateinit var serverName: TextView
     private lateinit var serverInfo: TextView
-    private lateinit var autoSubtitle: TextView
+    private lateinit var pingText: TextView
+    private lateinit var activationText: TextView
+    private lateinit var activationIcon: ImageView
     private lateinit var autoIcon: ImageView
     private lateinit var autoProgress: ProgressBar
 
@@ -50,16 +52,20 @@ class MainActivity : BaseActivity() {
         serverFlag = findViewById(R.id.serverFlag)
         serverName = findViewById(R.id.serverName)
         serverInfo = findViewById(R.id.serverInfo)
-        autoSubtitle = findViewById(R.id.autoSubtitle)
+        pingText = findViewById(R.id.pingText)
+        activationText = findViewById(R.id.activationText)
+        activationIcon = findViewById(R.id.activationIcon)
         autoIcon = findViewById(R.id.autoIcon)
         autoProgress = findViewById(R.id.autoProgress)
 
         connectButton.setOnClickListener { toggleConnection() }
         findViewById<View>(R.id.serverCard).setOnClickListener { openServers() }
-        findViewById<View>(R.id.autoCard).setOnClickListener { runAuto() }
+        findViewById<View>(R.id.autoFab).setOnClickListener { runAuto() }
+        findViewById<View>(R.id.autoLabel).setOnClickListener { runAuto() }
         findViewById<View>(R.id.tabV2ray).setOnClickListener { switchEngine("v2ray") }
         findViewById<View>(R.id.tabOpenvpn).setOnClickListener { switchEngine("openvpn") }
-        buildBottomNav()
+        findViewById<View>(R.id.menuButton).setOnClickListener { showMenu(it) }
+        findViewById<View>(R.id.activationRow).setOnClickListener { startActivity(Intent(this, ActivationActivity::class.java)) }
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
@@ -173,14 +179,35 @@ class MainActivity : BaseActivity() {
         val ovpn = store.engine == "openvpn"
         val on = findViewById<TextView>(if (ovpn) R.id.tabOpenvpn else R.id.tabV2ray)
         val off = findViewById<TextView>(if (ovpn) R.id.tabV2ray else R.id.tabOpenvpn)
-        on.setBackgroundResource(R.drawable.bg_segment_on)
+        on.setBackgroundResource(R.drawable.bg_pill_on)
         on.setTextColor(0xFFFFFFFF.toInt())
         on.typeface = Ui.bold(this)
-        on.elevation = Ui.dp(this, 2f).toFloat()
         off.background = null
         off.setTextColor(getColor(R.color.text_secondary))
         off.typeface = Ui.regular(this)
-        off.elevation = 0f
+    }
+
+    /** Overflow menu replacing the old bottom navigation. */
+    private fun showMenu(anchor: View) {
+        val m = android.widget.PopupMenu(this, anchor)
+        m.menu.add(0, 1, 0, R.string.nav_servers)
+        m.menu.add(0, 2, 1, R.string.subscriptions)
+        m.menu.add(0, 3, 2, R.string.per_app)
+        m.menu.add(0, 4, 3, R.string.activation)
+        m.menu.add(0, 5, 4, R.string.settings)
+        m.menu.add(0, 6, 5, R.string.telegram_channel)
+        m.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> openServers()
+                2 -> startActivity(Intent(this, SubscriptionsActivity::class.java))
+                3 -> startActivity(Intent(this, AppsActivity::class.java))
+                4 -> startActivity(Intent(this, ActivationActivity::class.java))
+                5 -> startActivity(Intent(this, SettingsActivity::class.java))
+                6 -> Ui.openTelegram(this, "IranUnlocked")
+            }
+            true
+        }
+        m.show()
     }
 
     private fun runAuto() {
@@ -233,81 +260,44 @@ class MainActivity : BaseActivity() {
             val ping = if (p.delay > 0) " · " + getString(R.string.ping_ms, p.delay.toInt()) else ""
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
         }
+        pingText.text = if (p != null && p.delay > 0) getString(R.string.ping_ms, p.delay.toInt()) else "—"
+        pingText.setTextColor(getColor(when {
+            p == null || p.delay <= 0 -> R.color.text
+            p.delay < 400 -> R.color.good
+            p.delay < 1000 -> R.color.mid
+            else -> R.color.bad
+        }))
         renderActivation()
         renderTabs()
-        autoSubtitle.setText(if (store.autoMode == "best") R.string.auto_best_desc else R.string.auto_first_desc)
         renderTicker()
     }
 
     private fun renderActivation() {
-        val banner = findViewById<TextView>(R.id.activationBanner)
         val st = com.iranunlocked.vpn.core.License.status(this)
-        val daysLeft = (st.expiresAt - System.currentTimeMillis() / 1000) / 86400
-        when {
-            !st.valid -> {
-                banner.setText(if (st.reason == com.iranunlocked.vpn.core.Activation.Reason.EXPIRED)
-                    R.string.banner_expired else R.string.banner_not_active)
-                banner.visibility = View.VISIBLE
-            }
-            daysLeft <= 5 -> {
-                banner.text = getString(R.string.banner_expiring, daysLeft.toInt())
-                banner.visibility = View.VISIBLE
-            }
-            else -> banner.visibility = View.GONE
+        val ok = st.valid
+        activationText.text = when {
+            ok -> getString(R.string.active_short, com.iranunlocked.vpn.core.License.formatDate(this, st.expiresAt))
+            st.reason == com.iranunlocked.vpn.core.Activation.Reason.EXPIRED -> getString(R.string.expired_short)
+            else -> getString(R.string.not_active_short)
         }
-        banner.setOnClickListener { startActivity(Intent(this, ActivationActivity::class.java)) }
+        val days = (st.expiresAt - System.currentTimeMillis() / 1000) / 86400
+        val warn = !ok || days <= 5
+        val color = getColor(if (warn) R.color.primary else R.color.text_secondary)
+        activationText.setTextColor(color)
+        activationIcon.setColorFilter(color)
     }
 
     private fun renderTicker() {
         if (VpnState.status == VpnState.Status.CONNECTED) {
             val s = (System.currentTimeMillis() - VpnState.connectedAt) / 1000
-            timer.text = String.format(Locale.US, "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
+            timer.text = String.format(Locale.US, "· %02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
             val (rx, tx) = VpnState.traffic()
             downText.text = Ui.formatBytes(rx)
             upText.text = Ui.formatBytes(tx)
         } else {
-            timer.text = "00:00:00"
+            timer.text = "· 00:00:00"
             downText.text = "0 B"
             upText.text = "0 B"
-        }
-    }
-
-    // ------------------------------------------------------------ bottom navigation
-
-    private fun buildBottomNav() {
-        val nav = findViewById<LinearLayout>(R.id.bottomNav)
-        val items = listOf(
-            Triple(R.drawable.ic_home, R.string.nav_home, null),
-            Triple(R.drawable.ic_globe, R.string.nav_servers, ServersActivity::class.java),
-            Triple(R.drawable.ic_link, R.string.nav_subs, SubscriptionsActivity::class.java),
-            Triple(R.drawable.ic_grid, R.string.nav_more, SettingsActivity::class.java),
-        )
-        for ((i, item) in items.withIndex()) {
-            val (icon, label, target) = item
-            val active = i == 0
-            val col = LinearLayout(this)
-            col.orientation = LinearLayout.VERTICAL
-            col.gravity = Gravity.CENTER_HORIZONTAL
-            col.setPadding(0, Ui.dp(this, 4f), 0, Ui.dp(this, 4f))
-
-            val iv = ImageView(this)
-            iv.setImageResource(icon)
-            iv.setColorFilter(getColor(if (active) R.color.primary else R.color.off))
-            val ivp = Ui.dp(this, 8f)
-            iv.setPadding(Ui.dp(this, 18f), ivp, Ui.dp(this, 18f), ivp)
-            if (active) iv.setBackgroundResource(R.drawable.bg_nav_on)
-            col.addView(iv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 42f)))
-
-            val tv = TextView(this)
-            tv.setText(label)
-            tv.textSize = 11f
-            tv.gravity = Gravity.CENTER
-            tv.setTextColor(getColor(if (active) R.color.primary else R.color.off))
-            tv.typeface = if (active) Ui.bold(this) else Ui.regular(this)
-            col.addView(tv)
-
-            if (target != null) col.setOnClickListener { startActivity(Intent(this, target)) }
-            nav.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
     }
 

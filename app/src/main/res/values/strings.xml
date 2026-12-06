@@ -143,4 +143,9 @@
     <string name="edit_credentials">ویرایش نام کاربری و رمز</string>
     <string name="udp_no_ping">UDP</string>
     <string name="default_ovpn_sub_title">سرورهای OpenVPN رایگان IranUnlocked</string>
+    <string name="ping">پینگ</string>
+    <string name="change">تغییر</string>
+    <string name="active_short">فعال تا %1$s</string>
+    <string name="not_active_short">فعال نیست · فعال‌سازی رایگان</string>
+    <string name="expired_short">منقضی شده · تمدید</string>
 </resources>
