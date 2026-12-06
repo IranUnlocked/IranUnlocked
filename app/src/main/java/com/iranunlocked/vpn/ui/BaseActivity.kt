@@ -52,13 +52,6 @@ abstract class BaseActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // came back from "allow installs from this source" settings
-        pendingRelease?.let { r ->
-            if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
-                pendingRelease = null
-                downloadAndInstall(r)
-            }
-        }
         if (createdVersion != Prefs.version) {
             createdVersion = Prefs.version
             recreate()
@@ -148,8 +141,6 @@ abstract class BaseActivity : Activity() {
 
     // ------------------------------------------------------------ updates
 
-    private var pendingRelease: com.iranunlocked.vpn.data.Updater.Release? = null
-
     /** Looks for a newer release on GitHub. [manual] also reports "up to date" and errors. */
     fun checkForUpdate(manual: Boolean) {
         if (manual) toast(getString(R.string.update_checking))
@@ -172,32 +163,14 @@ abstract class BaseActivity : Activity() {
         }.start()
     }
 
+    /** Opens the APK link in the browser; the user installs it from the browser's downloads. */
     private fun startUpdate(r: com.iranunlocked.vpn.data.Updater.Release) {
-        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            pendingRelease = r
-            toast(getString(R.string.update_allow_install))
-            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                android.net.Uri.parse("package:$packageName")))
-            return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.apkUrl)))
+            toast(getString(R.string.update_download_started))
+        } catch (e: Exception) {
+            toast(r.apkUrl)
         }
-        downloadAndInstall(r)
-    }
-
-    private fun downloadAndInstall(r: com.iranunlocked.vpn.data.Updater.Release) {
-        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        bar.max = 100
-        val pad = Ui.dp(this, 20f)
-        bar.setPadding(pad, pad, pad, pad)
-        val dlg = AlertDialog.Builder(this).setTitle(R.string.update_downloading).setView(bar).setCancelable(false).show()
-        Thread {
-            try {
-                val apk = com.iranunlocked.vpn.data.Updater.download(this, r) { f -> main.post { bar.progress = (f * 100).toInt() } }
-                main.post { dlg.dismiss() }
-                com.iranunlocked.vpn.data.Updater.install(this, apk)
-            } catch (e: Exception) {
-                main.post { dlg.dismiss(); toast(getString(R.string.update_failed) + " " + (e.message ?: "")) }
-            }
-        }.start()
     }
 
     // ------------------------------------------------------------ ping

@@ -129,4 +129,5 @@
     <string name="update_downloading">در حال دانلود نسخه جدید…</string>
     <string name="update_failed">دانلود نسخه جدید ناموفق بود.</string>
     <string name="check_update">بررسی نسخه جدید</string>
+    <string name="update_download_started">دانلود در مرورگر شروع شد. بعد از پایان، فایل را باز کنید تا نصب شود.</string>
 </resources>

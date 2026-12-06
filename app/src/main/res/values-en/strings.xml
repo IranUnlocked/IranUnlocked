@@ -128,4 +128,5 @@
     <string name="update_downloading">Downloading the new version…</string>
     <string name="update_failed">Update download failed.</string>
     <string name="check_update">Check for updates</string>
+    <string name="update_download_started">The download opened in your browser. When it finishes, open the file to install.</string>
 </resources>
