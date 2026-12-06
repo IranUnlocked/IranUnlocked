@@ -340,11 +340,12 @@ abstract class BaseActivity : Activity() {
     fun showAddMenu() {
         if (store.engine == "openvpn") {
             rtlMenu(getString(R.string.add_config),
-                arrayOf(getString(R.string.import_ovpn), getString(R.string.from_clipboard))) { w ->
+                arrayOf(getString(R.string.import_ovpn), getString(R.string.paste_config), getString(R.string.from_clipboard))) { w ->
                 when (w) {
                     0 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_OVPN)
-                    1 -> importFromClipboard()
+                    1 -> promptConfigText()
+                    2 -> importFromClipboard()
                 }
             }
             return
@@ -362,6 +363,26 @@ abstract class BaseActivity : Activity() {
                 3 -> SubscriptionsActivity.showEditDialog(this, null) { updateSubscriptions(false) }
             }
         }
+    }
+
+    /** Lets the user paste OpenVPN (or V2Ray) config text directly into a box. */
+    fun promptConfigText() {
+        val input = android.widget.EditText(this)
+        input.hint = getString(R.string.config_text_hint)
+        input.minLines = 6
+        input.gravity = Gravity.TOP
+        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        input.textDirection = View.TEXT_DIRECTION_LTR
+        val pad = Ui.dp(this, 16f)
+        val wrap = android.widget.FrameLayout(this)
+        wrap.setPadding(pad, Ui.dp(this, 8f), pad, 0)
+        wrap.addView(input)
+        AlertDialog.Builder(this).setTitle(R.string.paste_config).setView(wrap)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val t = input.text.toString()
+                if (t.isNotBlank()) importText(t) else toast(getString(R.string.nothing_found))
+            }
+            .setNegativeButton(R.string.cancel, null).show()
     }
 
     fun importFromClipboard() {
@@ -396,20 +417,37 @@ abstract class BaseActivity : Activity() {
     /** Adds OpenVPN configs (text, file name) and switches the app to the OpenVPN list. */
     fun importOvpn(items: List<Pair<String, String?>>) {
         var added = 0
-        var first: Profile? = null
+        val addedProfiles = ArrayList<Profile>()
         for ((text, name) in items) {
             if (!com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) continue
             val p = com.iranunlocked.vpn.core.OvpnConfig.toProfile(text, name)
             if (store.profiles().any { it.link == p.link }) continue
             com.iranunlocked.vpn.core.OvpnConfig.save(this, p.id, text)
             store.addProfiles(listOf(p))
-            if (first == null) first = p
+            addedProfiles.add(p)
             added++
         }
         store.engine = "openvpn"
+        val first = addedProfiles.firstOrNull()
         if (first != null && store.profile(store.selectedId) == null) store.selectedId = first.id
         onDataChanged()
         toast(if (added > 0) getString(R.string.added_n, added) else getString(R.string.nothing_found))
+
+        // If the imported config(s) need a username/password, ask for it now and save it.
+        val needAuth = addedProfiles.filter { p ->
+            p.authUser.isEmpty() &&
+                com.iranunlocked.vpn.core.OvpnConfig.read(this, p.id)
+                    ?.let { com.iranunlocked.vpn.core.OvpnConfig.needsAuth(it) } == true
+        }
+        if (needAuth.isNotEmpty()) {
+            askCredentials(needAuth.first()) {
+                // reuse the same credentials for any other imported config that also needs auth
+                val u = needAuth.first().authUser
+                val pw = needAuth.first().authPass
+                needAuth.drop(1).forEach { it.authUser = u; it.authPass = pw; store.updateProfile(it) }
+                onDataChanged()
+            }
+        }
     }
 
     /** Reads shared/opened files: .ovpn configs, or text files with links. */
