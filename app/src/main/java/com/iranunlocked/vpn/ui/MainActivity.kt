@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -28,6 +30,8 @@ class MainActivity : BaseActivity() {
     private lateinit var pingText: TextView
     private lateinit var activationText: TextView
     private lateinit var activationIcon: ImageView
+    private var protocolText: TextView? = null
+    private var protocolIcon: ImageView? = null
     private lateinit var autoIcon: ImageView
     private lateinit var autoProgress: ProgressBar
 
@@ -62,10 +66,8 @@ class MainActivity : BaseActivity() {
         findViewById<View>(R.id.serverCard).setOnClickListener { openServers() }
         findViewById<View>(R.id.autoFab).setOnClickListener { runAuto() }
         findViewById<View>(R.id.autoLabel).setOnClickListener { runAuto() }
-        findViewById<View>(R.id.tabV2ray).setOnClickListener { switchEngine("v2ray") }
-        findViewById<View>(R.id.tabOpenvpn).setOnClickListener { switchEngine("openvpn") }
-        findViewById<View>(R.id.menuButton).setOnClickListener { showMenu(it) }
         findViewById<View>(R.id.activationRow).setOnClickListener { startActivity(Intent(this, ActivationActivity::class.java)) }
+        setupBottomBar()
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
@@ -175,39 +177,170 @@ class MainActivity : BaseActivity() {
         renderState()
     }
 
-    private fun renderTabs() {
-        val ovpn = store.engine == "openvpn"
-        val on = findViewById<TextView>(if (ovpn) R.id.tabOpenvpn else R.id.tabV2ray)
-        val off = findViewById<TextView>(if (ovpn) R.id.tabV2ray else R.id.tabOpenvpn)
-        on.setBackgroundResource(R.drawable.bg_pill_on)
-        on.setTextColor(0xFFFFFFFF.toInt())
-        on.typeface = Ui.bold(this)
-        off.background = null
-        off.setTextColor(getColor(R.color.text_secondary))
-        off.typeface = Ui.regular(this)
+    // ------------------------------------------------------------ bottom bar
+
+    /** Builds the bottom bar: menu button + protocol selector, placed by language. */
+    private fun setupBottomBar() {
+        val bar = findViewById<FrameLayout>(R.id.bottomBar)
+        bar.removeAllViews()
+        bar.layoutDirection = View.LAYOUT_DIRECTION_LTR // absolute placement; we flip in code
+
+        val menu = ImageView(this).apply {
+            setImageResource(R.drawable.ic_menu)
+            setColorFilter(getColor(R.color.primary))
+            setBackgroundResource(R.drawable.bg_row)
+            val p = Ui.dp(this@MainActivity, 9f); setPadding(p, p, p, p)
+            setOnClickListener { showDrawer() }
+            contentDescription = getString(R.string.nav_more)
+        }
+        val menuLp = FrameLayout.LayoutParams(Ui.dp(this, 42f), Ui.dp(this, 42f))
+
+        val proto = buildProtocolButton()
+        val protoLp = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 42f)
+        )
+
+        val menuLeft = store.language != "en" // Persian → menu on the left
+        menuLp.gravity = (if (menuLeft) Gravity.LEFT else Gravity.RIGHT) or Gravity.CENTER_VERTICAL
+        protoLp.gravity = (if (menuLeft) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL
+        bar.addView(menu, menuLp)
+        bar.addView(proto, protoLp)
+        renderProtocol()
     }
 
-    /** Overflow menu replacing the old bottom navigation. */
-    private fun showMenu(anchor: View) {
-        val m = android.widget.PopupMenu(this, anchor)
-        m.menu.add(0, 1, 0, R.string.nav_servers)
-        m.menu.add(0, 2, 1, R.string.subscriptions)
-        m.menu.add(0, 3, 2, R.string.per_app)
-        m.menu.add(0, 4, 3, R.string.activation)
-        m.menu.add(0, 5, 4, R.string.settings)
-        m.menu.add(0, 6, 5, R.string.telegram_channel)
-        m.setOnMenuItemClickListener {
-            when (it.itemId) {
-                1 -> openServers()
-                2 -> startActivity(Intent(this, SubscriptionsActivity::class.java))
-                3 -> startActivity(Intent(this, AppsActivity::class.java))
-                4 -> startActivity(Intent(this, ActivationActivity::class.java))
-                5 -> startActivity(Intent(this, SettingsActivity::class.java))
-                6 -> Ui.openTelegram(this, "IranUnlocked")
-            }
-            true
+    private fun buildProtocolButton(): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_pill_soft)
+            val h = Ui.dp(this@MainActivity, 12f); val v = Ui.dp(this@MainActivity, 8f)
+            setPadding(h, v, h, v)
+            setOnClickListener { showProtocolSheet() }
         }
-        m.show()
+        val icon = ImageView(this).apply { setImageResource(R.drawable.ic_shield_check) }
+        protocolIcon = icon
+        row.addView(icon, LinearLayout.LayoutParams(Ui.dp(this, 20f), Ui.dp(this, 20f)))
+        val label = TextView(this).apply {
+            textSize = 13f
+            typeface = Ui.bold(this@MainActivity)
+            setTextColor(getColor(R.color.text))
+            textDirection = View.TEXT_DIRECTION_LTR
+            val s = Ui.dp(this@MainActivity, 8f); setPadding(s, 0, s, 0)
+        }
+        protocolText = label
+        row.addView(label)
+        val chev = ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron)
+            rotation = 90f // point up (toward the sheet that opens above)
+            setColorFilter(getColor(R.color.text_secondary))
+        }
+        row.addView(chev, LinearLayout.LayoutParams(Ui.dp(this, 18f), Ui.dp(this, 18f)))
+        return row
+    }
+
+    private fun renderProtocol() {
+        val ovpn = store.engine == "openvpn"
+        protocolText?.text = if (ovpn) "OpenVPN" else "V2Ray"
+    }
+
+    /** Bottom-sheet protocol chooser. */
+    private fun showProtocolSheet() {
+        bottomSheet(getString(R.string.protocol), listOf(
+            SheetItem(R.drawable.ic_shield_check, 0xFF5BA6EE.toInt(), "V2Ray", null) { switchEngine("v2ray") },
+            SheetItem(R.drawable.ic_shield_check, 0xFF43C49E.toInt(), "OpenVPN", null) { switchEngine("openvpn") },
+        ))
+    }
+
+    /** Bottom-sheet menu (replaces the old overflow menu). */
+    private fun showDrawer() {
+        bottomSheet(getString(R.string.menu), listOf(
+            SheetItem(R.drawable.ic_menu, 0xFF5BA6EE.toInt(), getString(R.string.nav_servers), null) { openServers() },
+            SheetItem(R.drawable.ic_refresh, 0xFF43C49E.toInt(), getString(R.string.subscriptions), null) { startActivity(Intent(this, SubscriptionsActivity::class.java)) },
+            SheetItem(R.drawable.ic_apps, 0xFF9D96E8.toInt(), getString(R.string.per_app), null) { startActivity(Intent(this, AppsActivity::class.java)) },
+            SheetItem(R.drawable.ic_shield_check, 0xFFE0A23A.toInt(), getString(R.string.activation), null) { startActivity(Intent(this, ActivationActivity::class.java)) },
+            SheetItem(R.drawable.ic_menu, 0xFFB6B6B6.toInt(), getString(R.string.settings), null) { startActivity(Intent(this, SettingsActivity::class.java)) },
+            SheetItem(R.drawable.ic_send, 0xFF39B0E5.toInt(), getString(R.string.telegram_channel), null) { Ui.openTelegram(this, "IranUnlocked") },
+            SheetItem(R.drawable.ic_share, 0xFFF0384E.toInt(), getString(R.string.share_app), getString(R.string.share_app_sub)) { shareApp() },
+        ))
+    }
+
+    private class SheetItem(val icon: Int, val color: Int, val title: String, val sub: String?, val onClick: () -> Unit)
+
+    private fun bottomSheet(title: String, items: List<SheetItem>) {
+        val d = resources.displayMetrics.density
+        fun dp(v: Float) = (v * d + 0.5f).toInt()
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val bg = android.graphics.drawable.GradientDrawable()
+            bg.setColor(getColor(R.color.card))
+            bg.cornerRadii = floatArrayOf(dp(24f).toFloat(), dp(24f).toFloat(), dp(24f).toFloat(), dp(24f).toFloat(), 0f, 0f, 0f, 0f)
+            background = bg
+            setPadding(0, dp(10f), 0, dp(18f))
+        }
+        // grab handle
+        content.addView(View(this).apply {
+            setBackgroundColor(getColor(R.color.divider))
+        }, LinearLayout.LayoutParams(dp(40f), dp(5f)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12f)
+        })
+        // title
+        content.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            typeface = Ui.bold(this@MainActivity)
+            setTextColor(getColor(R.color.text))
+            setPadding(dp(20f), 0, dp(20f), dp(8f))
+        })
+
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+
+        for (item in items) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(18f), dp(11f), dp(18f), dp(11f))
+                isClickable = true
+                setBackgroundResource(R.drawable.bg_row)
+                setOnClickListener { dlg.dismiss(); item.onClick() }
+            }
+            val chip = FrameLayout(this).apply {
+                val g = android.graphics.drawable.GradientDrawable()
+                g.shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                g.cornerRadius = dp(12f).toFloat()
+                g.setColor((item.color and 0x00FFFFFF) or 0x2E000000) // ~18% alpha
+                background = g
+            }
+            val ic = ImageView(this).apply { setImageResource(item.icon); setColorFilter(item.color) }
+            chip.addView(ic, FrameLayout.LayoutParams(dp(21f), dp(21f)).apply { gravity = Gravity.CENTER })
+            row.addView(chip, LinearLayout.LayoutParams(dp(40f), dp(40f)))
+
+            val texts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                val s = dp(14f); setPadding(s, 0, s, 0)
+            }
+            texts.addView(TextView(this).apply {
+                text = item.title; textSize = 15f; typeface = Ui.regular(this@MainActivity)
+                setTextColor(getColor(R.color.text))
+            })
+            item.sub?.let {
+                texts.addView(TextView(this).apply {
+                    text = it; textSize = 11f; typeface = Ui.regular(this@MainActivity)
+                    setTextColor(getColor(R.color.text_secondary))
+                })
+            }
+            row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            content.addView(row)
+        }
+
+        dlg.setContentView(content)
+        dlg.window?.apply {
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setBackgroundDrawableResource(android.R.color.transparent)
+        }
+        dlg.show()
     }
 
     private fun runAuto() {
@@ -268,7 +401,7 @@ class MainActivity : BaseActivity() {
             else -> R.color.bad
         }))
         renderActivation()
-        renderTabs()
+        renderProtocol()
         renderTicker()
     }
 
