@@ -118,6 +118,7 @@
     <string name="banner_expiring">⏳ %1$d days left — tap to renew</string>
     <string name="default_sub_title">Free IranUnlocked servers</string>
     <string name="default_sub_desc">Updated automatically by the IranUnlocked channel</string>
+    <string name="free_subs">Free subscriptions</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Could not check for updates</string>
     <string name="update_latest">You have the latest version</string>

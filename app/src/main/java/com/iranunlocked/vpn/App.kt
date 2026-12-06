@@ -53,5 +53,20 @@ class App : Application() {
         const val DEFAULT_SUB = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/Sub-IranUnlocked.txt"
         const val DEFAULT_OVPN_SUB = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt"
         val DEFAULT_SUBS = setOf(DEFAULT_SUB, DEFAULT_OVPN_SUB)
+
+        /** Curated free V2Ray subscriptions, shown as on/off toggles (hidden from the list). */
+        val FREE_SUBS: List<Pair<String, String>> = listOf(
+            "VPN-cat" to "https://raw.githubusercontent.com/ShadowException/VPN/refs/heads/main/configs/VPN-cat",
+            "پترنیها" to "https://raw.githubusercontent.com/patterniha/Free-Configs/main/configs.txt",
+            "AzadNet" to "https://raw.githubusercontent.com/AzadNetCH/Clash/main/AzadNet.txt",
+            "hamedp71" to "https://zaya.link/hamedp71",
+            "Lantern" to "https://lantern.darkpx.workers.dev/sub",
+            "مهسا" to "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",
+            "انانیموس" to "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt",
+            "وارپ و سایفون" to "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/warp",
+        )
+
+        /** Built-in subscriptions hidden from the editable list (only toggleable). */
+        val HIDDEN_SUBS: Set<String> = DEFAULT_SUBS + FREE_SUBS.map { it.second }
     }
 }

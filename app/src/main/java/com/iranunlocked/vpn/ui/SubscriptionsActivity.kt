@@ -49,21 +49,33 @@ class SubscriptionsActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         val list = ListView(this)
         list.divider = null
-        list.setPadding(0, 16, 0, 16)
         list.clipToPadding = false
-        list.adapter = adapter
         list.setPadding(Ui.dp(this, 12f), 0, Ui.dp(this, 12f), Ui.dp(this, 16f))
+
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.VERTICAL
+        header.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_SUB))
+        header.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB))
+        header.addView(freeSubsLabel())
+        for ((name, url) in com.iranunlocked.vpn.App.FREE_SUBS)
+            header.addView(builtinRow(name, hostOf(url), url))
+        list.addHeaderView(header, null, false)
+        list.adapter = adapter
+
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.addView(defaultSubSwitch(com.iranunlocked.vpn.App.DEFAULT_SUB, R.string.default_sub_title, R.string.default_sub_desc))
-        root.addView(defaultSubSwitch(com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB, R.string.default_ovpn_sub_title, R.string.default_sub_desc))
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(screen(R.string.subscriptions, root,
             R.drawable.ic_add to { showEditDialog(this, null) { refresh(); update(store.subscriptions().takeLast(1)) } },
             R.drawable.ic_refresh to { update(store.subscriptions().filter { it.enabled }) }))
-        list.setOnItemClickListener { _, _, pos, _ -> showEditDialog(this, subs[pos]) { refresh() } }
+        list.setOnItemClickListener { _, _, pos, _ ->
+            val i = pos - list.headerViewsCount
+            if (i in subs.indices) showEditDialog(this, subs[i]) { refresh() }
+        }
         list.setOnItemLongClickListener { _, _, pos, _ ->
-            val s = subs[pos]
+            val i = pos - list.headerViewsCount
+            if (i !in subs.indices) return@setOnItemLongClickListener true
+            val s = subs[i]
             AlertDialog.Builder(this).setTitle(s.name)
                 .setItems(arrayOf(getString(R.string.update), getString(R.string.edit), getString(R.string.delete))) { _, w ->
                     when (w) {
@@ -82,7 +94,22 @@ class SubscriptionsActivity : BaseActivity() {
     }
 
     /** The built-in IranUnlocked subscription is not listed; users can only switch it on or off. */
-    private fun defaultSubSwitch(url: String, title: Int, desc: Int): View {
+    private fun hostOf(url: String): String =
+        try { android.net.Uri.parse(url).host ?: url } catch (_: Exception) { url }
+
+    private fun freeSubsLabel(): View {
+        val d = resources.displayMetrics.density
+        val t = TextView(this)
+        t.setText(R.string.free_subs)
+        t.textSize = 11f
+        t.typeface = Ui.bold(this)
+        t.setTextColor(getColor(R.color.primary))
+        t.setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (6 * d).toInt())
+        return t
+    }
+
+    /** A built-in subscription row (default or free): shown as a labelled on/off switch. */
+    private fun builtinRow(name: String, desc: String, url: String): View {
         val d = resources.displayMetrics.density
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
@@ -100,12 +127,12 @@ class SubscriptionsActivity : BaseActivity() {
         texts.orientation = LinearLayout.VERTICAL
         texts.setPadding((12 * d).toInt(), 0, (8 * d).toInt(), 0)
         val t1 = TextView(this)
-        t1.setText(title)
+        t1.text = name
         t1.textSize = 14f
         t1.typeface = Ui.bold(this)
         t1.setTextColor(getColor(R.color.text))
         val t2 = TextView(this)
-        t2.setText(desc)
+        t2.text = desc
         t2.textSize = 11f
         t2.typeface = Ui.regular(this)
         t2.setTextColor(getColor(R.color.text_secondary))
@@ -114,17 +141,17 @@ class SubscriptionsActivity : BaseActivity() {
 
         val sw = android.widget.Switch(this)
         sw.isChecked = store.subscriptions().firstOrNull { it.url == url }?.enabled ?: false
-        sw.setOnCheckedChangeListener { _, on -> setDefaultSub(url, on) }
+        sw.setOnCheckedChangeListener { _, on -> setBuiltinSub(url, name, on) }
         row.addView(sw)
         row.setOnClickListener { sw.toggle() }
         return row
     }
 
-    private fun setDefaultSub(url: String, on: Boolean) {
+    private fun setBuiltinSub(url: String, name: String, on: Boolean) {
         val list = store.subscriptions()
         var sub = list.firstOrNull { it.url == url }
         if (sub == null) {
-            sub = Subscription(name = if (url == com.iranunlocked.vpn.App.DEFAULT_SUB) "IranUnlocked" else "IranUnlocked OpenVPN", url = url)
+            sub = Subscription(name = name, url = url)
             list.add(0, sub)
         }
         sub.enabled = on
@@ -140,7 +167,7 @@ class SubscriptionsActivity : BaseActivity() {
     }
 
     private fun refresh() {
-        subs = store.subscriptions().filter { it.url !in com.iranunlocked.vpn.App.DEFAULT_SUBS }
+        subs = store.subscriptions().filter { it.url !in com.iranunlocked.vpn.App.HIDDEN_SUBS }
         adapter.notifyDataSetChanged()
     }
 

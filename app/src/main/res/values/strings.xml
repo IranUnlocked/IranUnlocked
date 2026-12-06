@@ -119,6 +119,7 @@
     <string name="banner_expiring">⏳ %1$d روز تا پایان اعتبار — برای تمدید لمس کنید</string>
     <string name="default_sub_title">سرورهای رایگان IranUnlocked</string>
     <string name="default_sub_desc">به‌روزرسانی خودکار از کانال IranUnlocked</string>
+    <string name="free_subs">ساب‌های رایگان</string>
     <string name="update_checking">در حال بررسی نسخه جدید…</string>
     <string name="update_check_failed">بررسی نسخه جدید ناموفق بود</string>
     <string name="update_latest">آخرین نسخه را دارید</string>
