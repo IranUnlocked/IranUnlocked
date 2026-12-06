@@ -163,7 +163,7 @@ class XrayVpnService : VpnService() {
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
         else Notification.Builder(this)
-        val n = b.setSmallIcon(R.drawable.ic_shield)
+        val n = b.setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(getString(if (connected) R.string.connected else R.string.connecting))
             .setContentText(name)
             .setContentIntent(open)

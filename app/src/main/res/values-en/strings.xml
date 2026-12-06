@@ -98,4 +98,5 @@
     <string name="app_version">App version</string>
     <string name="core_version_label">Xray core version</string>
     <string name="crash_title">The app crashed last time — please send this report to the developer</string>
+    <string name="telegram_channel">Telegram channel</string>
 </resources>

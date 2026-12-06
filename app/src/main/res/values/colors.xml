@@ -22,4 +22,5 @@
     <color name="button_bottom">#ECEDF1</color>
     <color name="chip_off">#F1F1F4</color>
     <color name="icon_idle">#FFFFFF</color>
+    <color name="icon_bg">#000000</color>
 </resources>

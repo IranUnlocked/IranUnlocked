@@ -73,6 +73,12 @@ class SettingsActivity : BaseActivity() {
         // ---- about
         box.addView(section(R.string.about))
         val about = card()
+        about.addView(choiceRow(R.string.telegram_channel, "@IranUnlocked") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(TELEGRAM_URL)))
+            } catch (e: Exception) { toast(TELEGRAM_URL) }
+        })
+        about.addView(divider())
         about.addView(infoRow(R.string.app_version, BuildConfig.VERSION_NAME))
         about.addView(divider())
         val core = infoRow(R.string.core_version_label, "…")
@@ -255,5 +261,9 @@ class SettingsActivity : BaseActivity() {
             Toast.makeText(this, R.string.reconnect_needed, Toast.LENGTH_LONG).show()
             changed = false
         }
+    }
+
+    companion object {
+        const val TELEGRAM_URL = "https://t.me/IranUnlocked"
     }
 }
