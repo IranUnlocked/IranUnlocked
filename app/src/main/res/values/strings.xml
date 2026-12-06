@@ -100,4 +100,21 @@
     <string name="core_version_label">نسخه هسته Xray</string>
     <string name="crash_title">برنامه دفعه قبل بسته شد — این گزارش را برای سازنده بفرستید</string>
     <string name="telegram_channel">کانال تلگرام</string>
+    <string name="activation">فعال‌سازی</string>
+    <string name="activation_help">برای استفاده از برنامه باید عضو کانال تلگرام @IranUnlocked باشید.\n۱. دکمه «دریافت کد از ربات» را بزنید.\n۲. در ربات، Start را بزنید و اگر عضو کانال نیستید عضو شوید.\n۳. کد فعال‌سازی را کپی کنید و به برنامه برگردید؛ کد خودکار وارد می‌شود.</string>
+    <string name="device_code">کد دستگاه شما</string>
+    <string name="get_code_from_bot">دریافت کد از ربات تلگرام</string>
+    <string name="activation_code_hint">کد فعال‌سازی (IU-…)</string>
+    <string name="paste">چسباندن</string>
+    <string name="activate">فعال‌سازی</string>
+    <string name="activation_ok">برنامه فعال شد ✅</string>
+    <string name="activation_expired">کد فعال‌سازی منقضی شده؛ از ربات کد جدید بگیرید</string>
+    <string name="activation_other_device">این کد برای دستگاه دیگری صادر شده است</string>
+    <string name="activation_invalid">کد فعال‌سازی معتبر نیست</string>
+    <string name="not_activated">فعال نشده</string>
+    <string name="active_until">فعال تا %1$s</string>
+    <string name="need_activation">ابتدا برنامه را فعال کنید</string>
+    <string name="banner_not_active">🔒 برنامه فعال نیست — برای فعال‌سازی رایگان لمس کنید</string>
+    <string name="banner_expired">⏳ اعتبار فعال‌سازی تمام شده — برای تمدید لمس کنید</string>
+    <string name="banner_expiring">⏳ %1$d روز تا پایان اعتبار — برای تمدید لمس کنید</string>
 </resources>

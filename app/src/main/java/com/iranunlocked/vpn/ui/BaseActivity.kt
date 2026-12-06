@@ -109,6 +109,11 @@ abstract class BaseActivity : Activity() {
     // ------------------------------------------------------------ connection
 
     fun connect() {
+        if (!com.iranunlocked.vpn.core.License.isActive(this)) {
+            toast(getString(R.string.need_activation))
+            startActivity(Intent(this, ActivationActivity::class.java))
+            return
+        }
         if (store.profile(store.selectedId) == null) {
             store.profiles().firstOrNull()?.let { store.selectedId = it.id } ?: run {
                 toast(getString(R.string.no_server_selected)); return

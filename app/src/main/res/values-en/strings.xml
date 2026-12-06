@@ -99,4 +99,21 @@
     <string name="core_version_label">Xray core version</string>
     <string name="crash_title">The app crashed last time — please send this report to the developer</string>
     <string name="telegram_channel">Telegram channel</string>
+    <string name="activation">Activation</string>
+    <string name="activation_help">To use the app you must be a member of the Telegram channel @IranUnlocked.\n1. Tap “Get code from bot”.\n2. Press Start in the bot and join the channel if you haven’t.\n3. Copy the activation code and come back; it is filled in automatically.</string>
+    <string name="device_code">Your device code</string>
+    <string name="get_code_from_bot">Get code from the Telegram bot</string>
+    <string name="activation_code_hint">Activation code (IU-…)</string>
+    <string name="paste">Paste</string>
+    <string name="activate">Activate</string>
+    <string name="activation_ok">Activated ✅</string>
+    <string name="activation_expired">The activation code has expired — get a new one from the bot</string>
+    <string name="activation_other_device">This code was issued for another device</string>
+    <string name="activation_invalid">Invalid activation code</string>
+    <string name="not_activated">Not activated</string>
+    <string name="active_until">Active until %1$s</string>
+    <string name="need_activation">Please activate the app first</string>
+    <string name="banner_not_active">🔒 The app is not activated — tap to activate for free</string>
+    <string name="banner_expired">⏳ Activation expired — tap to renew</string>
+    <string name="banner_expiring">⏳ %1$d days left — tap to renew</string>
 </resources>

@@ -156,6 +156,10 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getString("theme", "system") ?: "system"
         set(v) = prefs.edit().putString("theme", v).commit().let { }
 
+    var activationCode: String
+        get() = prefs.getString("activation_code", "") ?: ""
+        set(v) = prefs.edit().putString("activation_code", v).apply()
+
     /** "first" = first responder, "best" = best ping */
     var autoMode: String
         get() = prefs.getString("auto_mode", "first") ?: "first"

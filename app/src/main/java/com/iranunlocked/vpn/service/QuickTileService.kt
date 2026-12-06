@@ -28,7 +28,7 @@ class QuickTileService : TileService() {
             XrayVpnService.stop(this)
             return
         }
-        if (VpnService.prepare(this) != null) {
+        if (!com.iranunlocked.vpn.core.License.isActive(this) || VpnService.prepare(this) != null) {
             val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (Build.VERSION.SDK_INT >= 34) {
                 startActivityAndCollapse(

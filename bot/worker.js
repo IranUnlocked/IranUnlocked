@@ -1,0 +1,223 @@
+/**
+ * IranUnlocked activation bot — Cloudflare Worker (single file, no build step).
+ *
+ * Flow: the app shows a device code and opens  t.me/<bot>?start=<DEVICECODE>.
+ * The bot checks that the user is a member of the channel and replies with an
+ * activation code signed (ECDSA P-256 / SHA-256) for that device, valid VALID_DAYS days.
+ * The app verifies the signature offline with the embedded public key.
+ *
+ * Secrets / variables (Workers → Settings → Variables and Secrets):
+ *   BOT_TOKEN        (secret)  token from @BotFather
+ *   PRIVATE_KEY      (secret)  the private key JWK (contents of private.jwk.json)
+ *   WEBHOOK_SECRET   (secret)  any random string (letters/digits/_-), also protects /setup
+ *   CHANNEL          (text)    @IranUnlocked
+ *   VALID_DAYS       (text)    30
+ */
+
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // One-time setup: open https://<worker>/setup?key=<WEBHOOK_SECRET> in a browser.
+    if (url.pathname === "/setup") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      const hook = `${url.origin}/telegram`;
+      const r = await tg(env, "setWebhook", {
+        url: hook,
+        secret_token: env.WEBHOOK_SECRET,
+        allowed_updates: ["message", "callback_query"],
+        drop_pending_updates: true,
+      });
+      await tg(env, "setMyCommands", { commands: [{ command: "start", description: "Activation / فعال‌سازی" }] });
+      return new Response(JSON.stringify(r, null, 2), { headers: { "content-type": "application/json" } });
+    }
+
+    if (url.pathname === "/telegram" && request.method === "POST") {
+      if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const update = await request.json();
+      try {
+        await handleUpdate(update, env);
+      } catch (e) {
+        console.log("error", e && e.stack ? e.stack : e);
+      }
+      return new Response("ok");
+    }
+
+    return new Response("IranUnlocked activation bot is running.");
+  },
+};
+
+// ---------------------------------------------------------------- telegram
+
+async function tg(env, method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return r.json();
+}
+
+function t(lang, key, ...args) {
+  const fa = {
+    welcome:
+      "سلام! 👋\nبرای فعال‌سازی برنامه IranUnlocked:\n\n" +
+      "۱. برنامه را باز کنید و وارد صفحه فعال‌سازی شوید.\n" +
+      "۲. دکمه «دریافت کد از ربات» را بزنید، یا کد دستگاه را همین‌جا بفرستید.",
+    badCode: "کد دستگاه معتبر نیست. کد ۱۰ حرفی داخل برنامه را دقیقاً بفرستید (مثل ABCDE-12345).",
+    join: "برای دریافت کد فعال‌سازی باید عضو کانال {0} باشید.\nبعد از عضویت، دکمه «عضو شدم» را بزنید.",
+    joinBtn: "📢 عضویت در کانال",
+    checkBtn: "✅ عضو شدم",
+    notYet: "هنوز عضو کانال نیستید.",
+    code:
+      "✅ کد فعال‌سازی شما (برای کپی روی آن بزنید):\n\n<code>{0}</code>\n\n" +
+      "این کد فقط روی همین دستگاه کار می‌کند و تا {1} روز معتبر است.\n" +
+      "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.",
+    error: "خطایی رخ داد، لطفاً دوباره تلاش کنید.",
+  };
+  const en = {
+    welcome:
+      "Hi! 👋\nTo activate the IranUnlocked app:\n\n" +
+      "1. Open the app and go to the activation screen.\n" +
+      "2. Tap “Get code from bot”, or send your device code here.",
+    badCode: "That device code is not valid. Send the exact 10-character code shown in the app (like ABCDE-12345).",
+    join: "You need to join {0} to get an activation code.\nAfter joining, tap “I joined”.",
+    joinBtn: "📢 Join the channel",
+    checkBtn: "✅ I joined",
+    notYet: "You are not a member of the channel yet.",
+    code:
+      "✅ Your activation code (tap to copy):\n\n<code>{0}</code>\n\n" +
+      "It only works on this device and is valid for {1} days.\n" +
+      "Copy it, then tap “Activate” on the app’s activation screen.",
+    error: "Something went wrong, please try again.",
+  };
+  const dict = lang && lang.startsWith("fa") ? fa : lang ? en : fa;
+  let s = dict[key] || fa[key];
+  args.forEach((a, i) => (s = s.replace(`{${i}}`, a)));
+  return s;
+}
+
+async function handleUpdate(update, env) {
+  if (update.message) {
+    const m = update.message;
+    if (m.chat.type !== "private") return;
+    const lang = m.from && m.from.language_code;
+    const text = (m.text || "").trim();
+    let candidate = text;
+    if (text.startsWith("/start")) {
+      candidate = text.slice(6).trim();
+      if (!candidate) {
+        await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "welcome") });
+        return;
+      }
+    }
+    const device = parseDevice(candidate);
+    if (!device) {
+      await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "badCode") });
+      return;
+    }
+    await issue(env, m.chat.id, m.from.id, device, lang);
+    return;
+  }
+
+  if (update.callback_query) {
+    const q = update.callback_query;
+    const lang = q.from && q.from.language_code;
+    const data = q.data || "";
+    if (data.startsWith("chk:")) {
+      const device = parseDevice(data.slice(4));
+      const member = device && (await isMember(env, q.from.id));
+      if (!member) {
+        await tg(env, "answerCallbackQuery", { callback_query_id: q.id, text: t(lang, "notYet"), show_alert: true });
+        return;
+      }
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      await issue(env, q.message.chat.id, q.from.id, device, lang);
+    }
+  }
+}
+
+async function isMember(env, userId) {
+  const r = await tg(env, "getChatMember", { chat_id: env.CHANNEL, user_id: userId });
+  if (!r.ok) {
+    console.log("getChatMember failed", JSON.stringify(r));
+    return false;
+  }
+  const st = r.result.status;
+  return st === "creator" || st === "administrator" || st === "member" || (st === "restricted" && r.result.is_member);
+}
+
+async function issue(env, chatId, userId, device, lang) {
+  const channel = env.CHANNEL || "@IranUnlocked";
+  if (!(await isMember(env, userId))) {
+    await tg(env, "sendMessage", {
+      chat_id: chatId,
+      text: t(lang, "join", channel),
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: t(lang, "joinBtn"), url: `https://t.me/${channel.replace(/^@/, "")}` }],
+          [{ text: t(lang, "checkBtn"), callback_data: `chk:${encodeDevice(device)}` }],
+        ],
+      },
+    });
+    return;
+  }
+  const days = parseInt(env.VALID_DAYS || "30", 10);
+  const code = await makeCode(env, device, userId, days);
+  await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "code", code, String(days)), parse_mode: "HTML" });
+}
+
+// ---------------------------------------------------------------- codes
+
+/** 10 Crockford base32 chars (dashes/spaces ignored) -> 6 bytes, or null */
+function parseDevice(s) {
+  const clean = (s || "").toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  if (!/^[0-9A-HJKMNP-TV-Z]{10}$/.test(clean)) return null;
+  let bits = 0n;
+  for (const ch of clean) bits = (bits << 5n) | BigInt(CROCKFORD.indexOf(ch));
+  const out = new Uint8Array(6);
+  for (let i = 5; i >= 0; i--) { out[i] = Number(bits & 0xffn); bits >>= 8n; }
+  return out;
+}
+
+function encodeDevice(bytes) {
+  let bits = 0n;
+  for (const b of bytes) bits = (bits << 8n) | BigInt(b);
+  let s = "";
+  for (let i = 0; i < 10; i++) { s = CROCKFORD[Number(bits & 31n)] + s; bits >>= 5n; }
+  return s;
+}
+
+function b64url(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+let cachedKey = null;
+async function signingKey(env) {
+  if (!cachedKey) {
+    const jwk = typeof env.PRIVATE_KEY === "string" ? JSON.parse(env.PRIVATE_KEY) : env.PRIVATE_KEY;
+    cachedKey = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  }
+  return cachedKey;
+}
+
+/** payload = ver(1) | device(6) | expiry unix seconds (4, BE) | telegram user id (8, BE); code = "IU-" + b64url(payload | sig64) */
+async function makeCode(env, device, userId, days) {
+  const payload = new Uint8Array(19);
+  const dv = new DataView(payload.buffer);
+  payload[0] = 1;
+  payload.set(device, 1);
+  dv.setUint32(7, Math.floor(Date.now() / 1000) + days * 86400);
+  dv.setBigUint64(11, BigInt(userId));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await signingKey(env), payload));
+  const all = new Uint8Array(payload.length + sig.length);
+  all.set(payload);
+  all.set(sig, payload.length);
+  return "IU-" + b64url(all);
+}

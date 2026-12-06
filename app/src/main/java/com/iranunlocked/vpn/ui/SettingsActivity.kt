@@ -73,6 +73,11 @@ class SettingsActivity : BaseActivity() {
         // ---- about
         box.addView(section(R.string.about))
         val about = card()
+        val lic = com.iranunlocked.vpn.core.License.status(this)
+        about.addView(choiceRow(R.string.activation,
+            if (lic.valid) getString(R.string.active_until, com.iranunlocked.vpn.core.License.formatDate(this, lic.expiresAt))
+            else getString(R.string.not_activated)) { startActivity(Intent(this, ActivationActivity::class.java)) })
+        about.addView(divider())
         about.addView(choiceRow(R.string.telegram_channel, "@IranUnlocked") {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(TELEGRAM_URL)))

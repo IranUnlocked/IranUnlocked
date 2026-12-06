@@ -190,8 +190,28 @@ class MainActivity : BaseActivity() {
             val ping = if (p.delay > 0) " · " + getString(R.string.ping_ms, p.delay.toInt()) else ""
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
         }
+        renderActivation()
         autoSubtitle.setText(if (store.autoMode == "best") R.string.auto_best_desc else R.string.auto_first_desc)
         renderTicker()
+    }
+
+    private fun renderActivation() {
+        val banner = findViewById<TextView>(R.id.activationBanner)
+        val st = com.iranunlocked.vpn.core.License.status(this)
+        val daysLeft = (st.expiresAt - System.currentTimeMillis() / 1000) / 86400
+        when {
+            !st.valid -> {
+                banner.setText(if (st.reason == com.iranunlocked.vpn.core.Activation.Reason.EXPIRED)
+                    R.string.banner_expired else R.string.banner_not_active)
+                banner.visibility = View.VISIBLE
+            }
+            daysLeft <= 5 -> {
+                banner.text = getString(R.string.banner_expiring, daysLeft.toInt())
+                banner.visibility = View.VISIBLE
+            }
+            else -> banner.visibility = View.GONE
+        }
+        banner.setOnClickListener { startActivity(Intent(this, ActivationActivity::class.java)) }
     }
 
     private fun renderTicker() {
