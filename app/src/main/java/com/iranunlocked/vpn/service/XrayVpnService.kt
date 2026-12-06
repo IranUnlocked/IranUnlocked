@@ -21,6 +21,10 @@ import com.iranunlocked.vpn.ui.MainActivity
 class XrayVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.iranunlocked.vpn.ui.LocaleHelper.wrap(newBase))
+    }
     private val lock = Any()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -37,3 +37,6 @@
 - `core/XrayCore.kt` — ارتباط با libv2ray
 - `service/XrayVpnService.kt` — سرویس VPN اندروید
 - `ui/` — صفحه‌ها
+
+## فونت
+فونت [Vazirmatn](https://github.com/rastikerdar/vazirmatn) با مجوز SIL Open Font License 1.1 استفاده شده است.

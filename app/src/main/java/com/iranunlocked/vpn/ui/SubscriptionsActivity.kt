@@ -23,11 +23,9 @@ import com.iranunlocked.vpn.data.SubscriptionUpdater
 import java.text.DateFormat
 import java.util.Date
 
-class SubscriptionsActivity : Activity() {
+class SubscriptionsActivity : BaseActivity() {
 
-    private lateinit var store: Store
     private var subs: List<Subscription> = emptyList()
-    private val main = Handler(Looper.getMainLooper())
     private val adapter = object : BaseAdapter() {
         override fun getCount() = subs.size
         override fun getItem(position: Int) = subs[position]
@@ -49,14 +47,15 @@ class SubscriptionsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        actionBar?.setDisplayHomeAsUpEnabled(true)
-        store = Store.get(this)
         val list = ListView(this)
         list.divider = null
         list.setPadding(0, 16, 0, 16)
         list.clipToPadding = false
         list.adapter = adapter
-        setContentView(list)
+        list.setPadding(Ui.dp(this, 12f), 0, Ui.dp(this, 12f), Ui.dp(this, 16f))
+        setContentView(screen(R.string.subscriptions, list,
+            R.drawable.ic_add to { showEditDialog(this, null) { refresh(); update(store.subscriptions().takeLast(1)) } },
+            R.drawable.ic_refresh to { update(store.subscriptions().filter { it.enabled }) }))
         list.setOnItemClickListener { _, _, pos, _ -> showEditDialog(this, subs[pos]) { refresh() } }
         list.setOnItemLongClickListener { _, _, pos, _ ->
             val s = subs[pos]
@@ -83,7 +82,7 @@ class SubscriptionsActivity : Activity() {
     }
 
     private fun update(list: List<Subscription>) {
-        Toast.makeText(this, R.string.updating, Toast.LENGTH_SHORT).show()
+        toast(getString(R.string.updating))
         Thread {
             val results = list.map { SubscriptionUpdater.update(this, it) }
             main.post {
@@ -92,28 +91,11 @@ class SubscriptionsActivity : Activity() {
                     if (it.error == null) getString(R.string.sub_result, it.sub.name, it.count)
                     else getString(R.string.sub_error, it.sub.name, it.error)
                 }
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                toast(msg)
             }
         }.start()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, 1, 0, R.string.add_subscription).setIcon(R.drawable.ic_add)
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        menu.add(0, 2, 1, R.string.update_subs).setIcon(R.drawable.ic_refresh)
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            android.R.id.home -> finish()
-            1 -> showEditDialog(this, null) { refresh(); update(store.subscriptions().takeLast(1)) }
-            2 -> update(store.subscriptions().filter { it.enabled })
-            else -> return super.onOptionsItemSelected(item)
-        }
-        return true
-    }
 
     companion object {
         /** Add (sub == null) or edit a subscription. */

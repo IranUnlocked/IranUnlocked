@@ -19,6 +19,19 @@ object VpnState {
 
     val running: Boolean get() = status == Status.CONNECTED
 
+    private var rxBase = 0L
+    private var txBase = 0L
+
+    /** Bytes received/sent through the tunnel since connecting (the core runs in our uid). */
+    fun traffic(): Pair<Long, Long> {
+        if (status != Status.CONNECTED) return 0L to 0L
+        val uid = android.os.Process.myUid()
+        val rx = android.net.TrafficStats.getUidRxBytes(uid)
+        val tx = android.net.TrafficStats.getUidTxBytes(uid)
+        if (rx < 0 || tx < 0) return 0L to 0L
+        return (rx - rxBase).coerceAtLeast(0) to (tx - txBase).coerceAtLeast(0)
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
@@ -29,7 +42,12 @@ object VpnState {
         status = s
         profileName = name
         lastError = error
-        if (s == Status.CONNECTED) connectedAt = System.currentTimeMillis()
+        if (s == Status.CONNECTED) {
+            connectedAt = System.currentTimeMillis()
+            val uid = android.os.Process.myUid()
+            rxBase = android.net.TrafficStats.getUidRxBytes(uid)
+            txBase = android.net.TrafficStats.getUidTxBytes(uid)
+        }
         main.post { listeners.forEach { it() } }
     }
 }

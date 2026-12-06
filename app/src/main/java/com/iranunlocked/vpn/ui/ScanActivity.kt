@@ -30,6 +30,10 @@ class ScanActivity : Activity(), SurfaceHolder.Callback {
     private var previewW = 0
     private var previewH = 0
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = FrameLayout(this)

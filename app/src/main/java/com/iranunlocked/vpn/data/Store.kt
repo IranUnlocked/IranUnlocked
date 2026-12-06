@@ -146,6 +146,21 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("sort_by_ping", false)
         set(v) = prefs.edit().putBoolean("sort_by_ping", v).apply()
 
+    /** "system", "fa" or "en" */
+    var language: String
+        get() = prefs.getString("language", "fa") ?: "fa"
+        set(v) = prefs.edit().putString("language", v).commit().let { }
+
+    /** "system", "light" or "dark" */
+    var theme: String
+        get() = prefs.getString("theme", "system") ?: "system"
+        set(v) = prefs.edit().putString("theme", v).commit().let { }
+
+    /** "first" = first responder, "best" = best ping */
+    var autoMode: String
+        get() = prefs.getString("auto_mode", "first") ?: "first"
+        set(v) = prefs.edit().putString("auto_mode", v).apply()
+
     fun coreOptions() = CoreOptions(
         bypassIran = bypassIran,
         blockAds = blockAds,

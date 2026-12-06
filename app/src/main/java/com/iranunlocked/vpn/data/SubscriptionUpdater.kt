@@ -47,7 +47,7 @@ object SubscriptionUpdater {
         return try {
             val body = fetch(sub.url)
             val parsed = LinkParser.parseMany(body)
-            if (parsed.isEmpty()) return Result(sub, 0, "هیچ کانفیگی پیدا نشد")
+            if (parsed.isEmpty()) return Result(sub, 0, ctx.getString(com.iranunlocked.vpn.R.string.nothing_found))
             parsed.forEach { it.subscriptionId = sub.id }
             synchronized(store) {
                 val selected = store.profile(store.selectedId)

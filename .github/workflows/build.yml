@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build:
@@ -58,8 +59,14 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION_NAME="${GITHUB_REF_NAME#v}"; else export VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"; fi
+          # Version = date (Tehran time) + build number of that day, e.g. "2026.12.6 - b1"
+          DAY=$(TZ=Asia/Tehran date +%Y-%m-%d)
+          COUNT=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --created ">=${DAY}T00:00:00+03:30" --limit 500 --json databaseId --jq length || echo 1)
+          if ! [[ "$COUNT" =~ ^[0-9]+$ ]] || [ "$COUNT" -lt 1 ]; then COUNT=1; fi
+          export VERSION_NAME="$(TZ=Asia/Tehran date +%Y.%-m.%-d) - b${COUNT}"
+          echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
           mkdir -p out

@@ -25,11 +25,10 @@ import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
 import com.iranunlocked.vpn.service.VpnState
 
-class AppsActivity : Activity() {
+class AppsActivity : BaseActivity() {
 
     private class AppItem(val pkg: String, val label: String, val icon: Drawable?, val system: Boolean)
 
-    private lateinit var store: Store
     private var apps: List<AppItem> = emptyList()
     private var shown: List<AppItem> = emptyList()
     private val selected = HashSet<String>()
@@ -67,6 +66,7 @@ class AppsActivity : Activity() {
         texts.setPadding(dp(12), 0, dp(12), 0)
         val l = TextView(this); l.textSize = 15f; l.setTextColor(getColor(R.color.text)); l.setSingleLine()
         val p = TextView(this); p.textSize = 11f; p.setTextColor(getColor(R.color.text_secondary)); p.setSingleLine()
+        l.typeface = Ui.regular(this); p.typeface = Ui.regular(this)
         texts.addView(l); texts.addView(p)
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val cb = CheckBox(this)
@@ -78,8 +78,6 @@ class AppsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        actionBar?.setDisplayHomeAsUpEnabled(true)
-        store = Store.get(this)
         density = resources.displayMetrics.density
         selected.addAll(store.perAppList)
 
@@ -131,7 +129,7 @@ class AppsActivity : Activity() {
             adapter.notifyDataSetChanged()
         }
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        setContentView(screen(R.string.per_app, root))
 
         Thread {
             val pm = packageManager
@@ -158,8 +156,4 @@ class AppsActivity : Activity() {
         adapter.notifyDataSetChanged()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) { finish(); return true }
-        return super.onOptionsItemSelected(item)
-    }
 }
