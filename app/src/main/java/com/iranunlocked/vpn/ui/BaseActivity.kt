@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -362,6 +363,26 @@ abstract class BaseActivity : Activity() {
                     Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_IMAGE)
                 3 -> SubscriptionsActivity.showEditDialog(this, null) { updateSubscriptions(false) }
             }
+        }
+    }
+
+    /** Copies the installed APK out and opens the system share sheet so the user can send it. */
+    fun shareApp() {
+        try {
+            val src = java.io.File(applicationInfo.sourceDir)
+            val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
+            val safeName = "IranUnlocked-${com.iranunlocked.vpn.BuildConfig.VERSION_NAME}.apk"
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val out = java.io.File(dir, safeName)
+            src.copyTo(out, overwrite = true)
+            val uri = Uri.parse("content://${packageName}.share/${out.name}")
+            val i = Intent(Intent.ACTION_SEND)
+                .setType("application/vnd.android.package-archive")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, getString(R.string.share_app)))
+        } catch (e: Exception) {
+            toast(e.message ?: "share error")
         }
     }
 

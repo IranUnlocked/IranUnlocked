@@ -136,6 +136,9 @@
     <string name="ovpn_failed">اتصال OpenVPN برقرار نشد</string>
     <string name="import_ovpn">ورود فایل ‎.ovpn</string>
     <string name="paste_config">وارد کردن متن کانفیگ</string>
+    <string name="share_app">اشتراک‌گذاری برنامه</string>
+    <string name="connect_on_boot">اتصال خودکار هنگام روشن شدن</string>
+    <string name="connect_on_boot_desc">با روشن شدن گوشی، به آخرین سرور وصل شود</string>
     <string name="config_text_hint">متن کانفیگ OpenVPN را اینجا بچسبانید…</string>
     <string name="ovpn_credentials">نام کاربری و رمز OpenVPN</string>
     <string name="username">نام کاربری</string>

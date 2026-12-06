@@ -53,6 +53,8 @@ class SettingsActivity : BaseActivity() {
         conn.addView(divider())
         conn.addView(switchRow(R.string.ipv6, 0, store.ipv6) { store.ipv6 = it })
         conn.addView(divider())
+        conn.addView(switchRow(R.string.connect_on_boot, R.string.connect_on_boot_desc, store.connectOnBoot) { store.connectOnBoot = it })
+        conn.addView(divider())
         conn.addView(choiceRow(R.string.per_app, "") { startActivity(Intent(this, AppsActivity::class.java)) })
         box.addView(conn)
 
@@ -81,6 +83,8 @@ class SettingsActivity : BaseActivity() {
         about.addView(choiceRow(R.string.telegram_channel, "@IranUnlocked") {
             Ui.openTelegram(this, "IranUnlocked")
         })
+        about.addView(divider())
+        about.addView(choiceRow(R.string.share_app, "") { shareApp() })
         about.addView(divider())
         about.addView(choiceRow(R.string.check_update, BuildConfig.VERSION_NAME) { checkForUpdate(manual = true) })
         about.addView(divider())

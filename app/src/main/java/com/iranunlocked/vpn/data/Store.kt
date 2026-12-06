@@ -177,6 +177,11 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("auto_update_subs", true)
         set(v) = prefs.edit().putBoolean("auto_update_subs", v).apply()
 
+    /** Auto-connect the last server when the device finishes booting. */
+    var connectOnBoot: Boolean
+        get() = prefs.getBoolean("connect_on_boot", false)
+        set(v) = prefs.edit().putBoolean("connect_on_boot", v).apply()
+
     var sortByPing: Boolean
         get() = prefs.getBoolean("sort_by_ping", true)
         set(v) = prefs.edit().putBoolean("sort_by_ping", v).apply()
