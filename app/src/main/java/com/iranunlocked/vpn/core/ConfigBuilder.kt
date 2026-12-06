@@ -102,6 +102,17 @@ object ConfigBuilder {
         return root.toString()
     }
 
+    /** Config with only a local SOCKS inbound, used to find a server's real exit country. */
+    fun buildProbe(p: Profile, socksPort: Int): String {
+        val root = JSONObject()
+        root.put("log", JSONObject().put("loglevel", "none"))
+        root.put("inbounds", JSONArray().put(JSONObject()
+            .put("tag", "probe").put("listen", "127.0.0.1").put("port", socksPort).put("protocol", "socks")
+            .put("settings", JSONObject().put("auth", "noauth").put("udp", false))))
+        root.put("outbounds", JSONArray().put(outbound(p)))
+        return root.toString()
+    }
+
     private fun rule() = JSONObject().put("type", "field")
 
     private fun csv(s: String): JSONArray =

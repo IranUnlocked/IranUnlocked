@@ -91,6 +91,44 @@ object XrayCore {
         }
     }
 
+    /**
+     * Real exit country of a server: runs a short-lived core with a local SOCKS port and asks
+     * Cloudflare's trace endpoint (by IP, so no DNS is needed) which country the request came from.
+     */
+    fun probeCountry(ctx: Context, p: Profile): String? {
+        init(ctx)
+        val port = try { java.net.ServerSocket(0).use { it.localPort } } catch (e: Exception) { return null }
+        val ctl = Libv2ray.newCoreController(object : CoreCallbackHandler {
+            override fun startup(): Long = 0
+            override fun shutdown(): Long = 0
+            override fun onEmitStatus(code: Long, msg: String?): Long = 0
+        })
+        try {
+            // StartLoop sets a process-wide env var for the tun fd; never overlap with the VPN start
+            synchronized(this) { ctl.startLoop(ConfigBuilder.buildProbe(p, port), 0) }
+            val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
+            for (url in listOf("https://1.1.1.1/cdn-cgi/trace", "https://1.0.0.1/cdn-cgi/trace")) {
+                try {
+                    val conn = java.net.URL(url).openConnection(proxy) as java.net.HttpURLConnection
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 8000
+                    try {
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        val loc = body.lines().firstOrNull { it.startsWith("loc=") }?.substringAfter('=')?.trim()
+                        if (loc != null && loc.length == 2 && loc != "XX") return loc.uppercase()
+                    } finally {
+                        conn.disconnect()
+                    }
+                } catch (_: Exception) { }
+            }
+            return null
+        } catch (e: Exception) {
+            return null
+        } finally {
+            try { ctl.stopLoop() } catch (_: Exception) { }
+        }
+    }
+
     fun version(ctx: Context): String = try {
         init(ctx); Libv2ray.checkVersionX()
     } catch (e: Exception) {

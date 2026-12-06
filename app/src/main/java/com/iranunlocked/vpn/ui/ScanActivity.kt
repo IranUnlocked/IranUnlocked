@@ -48,7 +48,7 @@ class ScanActivity : Activity(), SurfaceHolder.Callback {
         val hint = TextView(this)
         hint.setText(R.string.scan_hint)
         hint.setTextColor(0xFFFFFFFF.toInt())
-        hint.textSize = 15f
+        hint.textSize = 13f
         hint.setShadowLayer(4f, 0f, 0f, 0xFF000000.toInt())
         val lp = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         lp.bottomMargin = (64 * resources.displayMetrics.density).toInt()

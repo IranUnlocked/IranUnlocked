@@ -84,7 +84,7 @@
     <string name="select_server">انتخاب سرور</string>
     <string name="tap_choose_server">برای دیدن فهرست سرورها لمس کنید</string>
     <string name="openvpn_soon">OpenVPN در نسخه بعدی اضافه می‌شود</string>
-    <string name="other_country">سایر</string>
+    <string name="other_country">نامشخص (تست پینگ بگیرید)</string>
     <string name="appearance">ظاهر</string>
     <string name="language">زبان</string>
     <string name="theme">تم</string>
@@ -117,4 +117,6 @@
     <string name="banner_not_active">🔒 برنامه فعال نیست — برای فعال‌سازی رایگان لمس کنید</string>
     <string name="banner_expired">⏳ اعتبار فعال‌سازی تمام شده — برای تمدید لمس کنید</string>
     <string name="banner_expiring">⏳ %1$d روز تا پایان اعتبار — برای تمدید لمس کنید</string>
+    <string name="default_sub_title">سرورهای رایگان IranUnlocked</string>
+    <string name="default_sub_desc">به‌روزرسانی خودکار از کانال IranUnlocked</string>
 </resources>

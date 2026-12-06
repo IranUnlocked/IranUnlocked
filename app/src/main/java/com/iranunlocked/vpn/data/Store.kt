@@ -70,6 +70,17 @@ class Store private constructor(private val ctx: Context) {
     }
 
     @Synchronized
+    fun updateCountries(exit: Map<String, String>, geo: Map<String, String>) {
+        if (exit.isEmpty() && geo.isEmpty()) return
+        val list = profiles()
+        list.forEach { p ->
+            exit[p.id]?.let { p.country = it }
+            geo[p.id]?.let { p.geoCountry = it }
+        }
+        saveProfiles(list)
+    }
+
+    @Synchronized
     fun deleteProfile(id: String) = saveProfiles(profiles().filter { it.id != id })
 
     fun profile(id: String?): Profile? = if (id == null) null else profiles().firstOrNull { it.id == id }

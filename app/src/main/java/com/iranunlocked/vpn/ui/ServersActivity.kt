@@ -51,7 +51,7 @@ class ServersActivity : BaseActivity() {
         header.addView(iconButton(R.drawable.ic_back) { finish() })
         val title = TextView(this)
         title.setText(R.string.servers_title)
-        title.textSize = 22f
+        title.textSize = 19f
         title.setTextColor(getColor(R.color.text))
         title.gravity = Gravity.CENTER
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -91,21 +91,33 @@ class ServersActivity : BaseActivity() {
         body.addView(content)
 
         setContentView(root)
-        store.profile(store.selectedId)?.let { expanded.add(Ui.countryCode(it.name) ?: OTHER) }
+        store.profile(store.selectedId)?.let { expanded.add(it.countryCode ?: OTHER) }
     }
 
     override fun onResume() {
         super.onResume()
         VpnState.addListener(stateListener)
         rebuild()
+        classify()
     }
+
+    /** Looks up server countries from their IPs (offline) and regroups when done. */
+    private fun classify() {
+        val list = store.profiles()
+        if (list.none { it.geoCountry.isEmpty() }) return
+        Thread {
+            val changed = com.iranunlocked.vpn.core.CountryDetector.classifyOffline(this, list)
+            if (changed) main.post { if (!isFinishing) rebuild() }
+        }.start()
+    }
+
+    override fun onDataChanged() { rebuild(); classify() }
 
     override fun onPause() {
         VpnState.removeListener(stateListener)
         super.onPause()
     }
 
-    override fun onDataChanged() = rebuild()
 
     // ------------------------------------------------------------ pieces
 
@@ -144,12 +156,12 @@ class ServersActivity : BaseActivity() {
         texts.setPadding(dp(14f), 0, 0, 0)
         val t1 = TextView(this)
         t1.setText(R.string.auto_connect)
-        t1.textSize = 18f
+        t1.textSize = 16f
         t1.typeface = Ui.bold(this)
         t1.setTextColor(getColor(R.color.primary))
         val t2 = TextView(this)
         t2.setText(R.string.auto_card_desc)
-        t2.textSize = 13f
+        t2.textSize = 11f
         t2.setTextColor(getColor(R.color.text_secondary))
         texts.addView(t1); texts.addView(t2)
         top.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -174,7 +186,7 @@ class ServersActivity : BaseActivity() {
         val tv = TextView(this)
         tv.setText(text)
         tv.gravity = Gravity.CENTER
-        tv.textSize = 15f
+        tv.textSize = 13f
         tv.typeface = Ui.bold(this)
         val d = getDrawable(icon)!!.mutate()
         d.setBounds(0, 0, dp(20f), dp(20f))
@@ -209,7 +221,7 @@ class ServersActivity : BaseActivity() {
     private fun pingAll() {
         if (busy) return
         setBusy(true)
-        ping(visible, { updatePing(it) }) { setBusy(false); rebuild() }
+        ping(visible, { updatePing(it); scheduleRegroup() }) { setBusy(false); rebuild() }
         visible.forEach { updatePing(it) }
     }
 
@@ -231,7 +243,7 @@ class ServersActivity : BaseActivity() {
             for ((id, label) in groups) {
                 val tv = TextView(this)
                 tv.text = label
-                tv.textSize = 13f
+                tv.textSize = 11f
                 tv.typeface = Ui.regular(this)
                 tv.setPadding(dp(14f), dp(7f), dp(14f), dp(7f))
                 val on = id == group
@@ -256,7 +268,7 @@ class ServersActivity : BaseActivity() {
             val empty = TextView(this)
             empty.setText(R.string.empty_list)
             empty.gravity = Gravity.CENTER
-            empty.textSize = 15f
+            empty.textSize = 13f
             empty.typeface = Ui.regular(this)
             empty.setTextColor(getColor(R.color.text_secondary))
             empty.setPadding(dp(24f), dp(48f), dp(24f), dp(24f))
@@ -264,7 +276,7 @@ class ServersActivity : BaseActivity() {
             return
         }
 
-        val byCountry = visible.groupBy { Ui.countryCode(it.name) ?: OTHER }
+        val byCountry = visible.groupBy { it.countryCode ?: OTHER }
         val ordered = byCountry.entries.sortedWith(
             compareBy<Map.Entry<String, List<Profile>>> { it.key == OTHER }.thenByDescending { it.value.size }
         )
@@ -294,14 +306,14 @@ class ServersActivity : BaseActivity() {
         texts.setPadding(dp(16f), 0, dp(8f), 0)
         val name = TextView(this)
         name.text = Ui.countryName(this, realCode)
-        name.textSize = 18f
+        name.textSize = 16f
         name.typeface = Ui.bold(this)
         name.setTextColor(getColor(R.color.text))
         val count = TextView(this)
         val best = list.filter { it.delay > 0 }.minByOrNull { it.delay }
         count.text = getString(R.string.servers_count, list.size) +
             (if (best != null) "  ·  " + getString(R.string.ping_ms, best.delay.toInt()) else "")
-        count.textSize = 13f
+        count.textSize = 11f
         count.typeface = Ui.regular(this)
         count.setTextColor(getColor(R.color.text_secondary))
         texts.addView(name); texts.addView(count)
@@ -344,7 +356,7 @@ class ServersActivity : BaseActivity() {
         texts.orientation = LinearLayout.VERTICAL
         val name = TextView(this)
         name.text = p.name
-        name.textSize = 14f
+        name.textSize = 12f
         name.typeface = Ui.bold(this)
         name.setTextColor(getColor(R.color.text))
         name.maxLines = 1
@@ -352,7 +364,7 @@ class ServersActivity : BaseActivity() {
         name.textDirection = View.TEXT_DIRECTION_ANY_RTL
         val info = TextView(this)
         info.text = p.displayProtocol
-        info.textSize = 12f
+        info.textSize = 11f
         info.typeface = Ui.regular(this)
         info.setTextColor(getColor(R.color.primary))
         info.maxLines = 1
@@ -360,7 +372,7 @@ class ServersActivity : BaseActivity() {
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         val ping = TextView(this)
-        ping.textSize = 13f
+        ping.textSize = 11f
         ping.typeface = Ui.bold(this)
         ping.gravity = Gravity.CENTER
         ping.minWidth = dp(64f)
@@ -375,6 +387,14 @@ class ServersActivity : BaseActivity() {
         }
         row.setOnLongClickListener { showProfileMenu(p) { updatePing(p) }; true }
         return row
+    }
+
+    private val regroup = Runnable { if (!isFinishing) rebuild() }
+
+    /** Countries arrive one by one from probes; regroup at most every 1.5 s. */
+    private fun scheduleRegroup() {
+        main.removeCallbacks(regroup)
+        main.postDelayed(regroup, 1500)
     }
 
     private fun updatePing(p: Profile) {

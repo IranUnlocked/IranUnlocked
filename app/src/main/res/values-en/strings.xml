@@ -83,7 +83,7 @@
     <string name="select_server">Choose a server</string>
     <string name="tap_choose_server">Tap to see the server list</string>
     <string name="openvpn_soon">OpenVPN is coming in the next version</string>
-    <string name="other_country">Other</string>
+    <string name="other_country">Unknown (run a ping test)</string>
     <string name="appearance">Appearance</string>
     <string name="language">Language</string>
     <string name="theme">Theme</string>
@@ -116,4 +116,6 @@
     <string name="banner_not_active">🔒 The app is not activated — tap to activate for free</string>
     <string name="banner_expired">⏳ Activation expired — tap to renew</string>
     <string name="banner_expiring">⏳ %1$d days left — tap to renew</string>
+    <string name="default_sub_title">Free IranUnlocked servers</string>
+    <string name="default_sub_desc">Updated automatically by the IranUnlocked channel</string>
 </resources>

@@ -39,7 +39,7 @@ class ActivationActivity : BaseActivity() {
         box.addView(logo, LinearLayout.LayoutParams(dp(96f), dp(96f)))
 
         statusView = TextView(this)
-        statusView.textSize = 15f
+        statusView.textSize = 13f
         statusView.typeface = Ui.bold(this)
         statusView.gravity = Gravity.CENTER
         statusView.setPadding(0, dp(14f), 0, dp(4f))
@@ -47,7 +47,7 @@ class ActivationActivity : BaseActivity() {
 
         val help = TextView(this)
         help.setText(R.string.activation_help)
-        help.textSize = 14f
+        help.textSize = 12f
         help.typeface = Ui.regular(this)
         help.setTextColor(getColor(R.color.text_secondary))
         help.setLineSpacing(0f, 1.25f)
@@ -62,14 +62,14 @@ class ActivationActivity : BaseActivity() {
         card.setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
         val l1 = TextView(this)
         l1.setText(R.string.device_code)
-        l1.textSize = 13f
+        l1.textSize = 11f
         l1.typeface = Ui.regular(this)
         l1.setTextColor(getColor(R.color.text_secondary))
         card.addView(l1)
         val code = Activation.formatDeviceCode(License.deviceCode(this))
         val codeView = TextView(this)
         codeView.text = code
-        codeView.textSize = 28f
+        codeView.textSize = 25f
         codeView.typeface = Typeface.MONOSPACE
         codeView.textDirection = View.TEXT_DIRECTION_LTR
         codeView.setTextColor(getColor(R.color.text))
@@ -78,7 +78,7 @@ class ActivationActivity : BaseActivity() {
         card.addView(codeView)
         val copy = TextView(this)
         copy.setText(R.string.copy_link)
-        copy.textSize = 13f
+        copy.textSize = 11f
         copy.typeface = Ui.bold(this)
         copy.setTextColor(getColor(R.color.primary))
         copy.setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
@@ -101,7 +101,7 @@ class ActivationActivity : BaseActivity() {
         input.hint = getString(R.string.activation_code_hint)
         input.textDirection = View.TEXT_DIRECTION_LTR
         input.typeface = Typeface.MONOSPACE
-        input.textSize = 13f
+        input.textSize = 11f
         input.minLines = 2
         box.addView(input, full(top = 18f))
 
@@ -190,7 +190,7 @@ class ActivationActivity : BaseActivity() {
         val b = TextView(this)
         b.text = text
         b.gravity = Gravity.CENTER
-        b.textSize = 16f
+        b.textSize = 14f
         b.typeface = Ui.bold(this)
         b.setTextColor(0xFFFFFFFF.toInt())
         b.setBackgroundResource(R.drawable.bg_segment_on)

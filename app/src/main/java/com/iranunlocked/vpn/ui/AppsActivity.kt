@@ -64,8 +64,8 @@ class AppsActivity : BaseActivity() {
         val texts = LinearLayout(this)
         texts.orientation = LinearLayout.VERTICAL
         texts.setPadding(dp(12), 0, dp(12), 0)
-        val l = TextView(this); l.textSize = 15f; l.setTextColor(getColor(R.color.text)); l.setSingleLine()
-        val p = TextView(this); p.textSize = 11f; p.setTextColor(getColor(R.color.text_secondary)); p.setSingleLine()
+        val l = TextView(this); l.textSize = 13f; l.setTextColor(getColor(R.color.text)); l.setSingleLine()
+        val p = TextView(this); p.textSize = 10f; p.setTextColor(getColor(R.color.text_secondary)); p.setSingleLine()
         l.typeface = Ui.regular(this); p.typeface = Ui.regular(this)
         texts.addView(l); texts.addView(p)
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

@@ -138,7 +138,7 @@ class SettingsActivity : BaseActivity() {
     private fun section(title: Int): View {
         val t = TextView(this)
         t.setText(title)
-        t.textSize = 13f
+        t.textSize = 11f
         t.typeface = Ui.bold(this)
         t.setTextColor(getColor(R.color.primary))
         t.setPadding(dp(8f), dp(18f), dp(8f), dp(8f))
@@ -167,14 +167,14 @@ class SettingsActivity : BaseActivity() {
         col.orientation = LinearLayout.VERTICAL
         val t = TextView(this)
         t.setText(text)
-        t.textSize = 15f
+        t.textSize = 13f
         t.typeface = Ui.regular(this)
         t.setTextColor(getColor(R.color.text))
         col.addView(t)
         if (desc != 0) {
             val d = TextView(this)
             d.setText(desc)
-            d.textSize = 12f
+            d.textSize = 11f
             d.typeface = Ui.regular(this)
             d.setTextColor(getColor(R.color.text_secondary))
             col.addView(d)
@@ -205,7 +205,7 @@ class SettingsActivity : BaseActivity() {
         row.addView(titleView(title, 0), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val v = TextView(this)
         v.text = value
-        v.textSize = 14f
+        v.textSize = 12f
         v.typeface = Ui.regular(this)
         v.setTextColor(getColor(R.color.primary))
         row.addView(v)
@@ -225,7 +225,7 @@ class SettingsActivity : BaseActivity() {
         row.addView(titleView(title, 0), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val v = TextView(this)
         v.text = value
-        v.textSize = 13f
+        v.textSize = 11f
         v.typeface = Ui.regular(this)
         v.textDirection = View.TEXT_DIRECTION_LTR
         v.setTextColor(getColor(R.color.text_secondary))
@@ -239,7 +239,7 @@ class SettingsActivity : BaseActivity() {
         wrap.setPadding(dp(14f), dp(10f), dp(14f), dp(4f))
         val t = TextView(this)
         t.setText(title)
-        t.textSize = 13f
+        t.textSize = 11f
         t.typeface = Ui.regular(this)
         t.setTextColor(getColor(R.color.text_secondary))
         wrap.addView(t)

@@ -51,6 +51,10 @@ object SubscriptionUpdater {
             parsed.forEach { it.subscriptionId = sub.id }
             synchronized(store) {
                 val selected = store.profile(store.selectedId)
+                val old = store.profiles().filter { it.subscriptionId == sub.id }.associateBy { it.link }
+                parsed.forEach { p ->
+                    old[p.link]?.let { o -> p.country = o.country; p.geoCountry = o.geoCountry; p.delay = o.delay }
+                }
                 val others = store.profiles().filter { it.subscriptionId != sub.id }
                 // keep the selection if the same link still exists
                 if (selected != null && selected.subscriptionId == sub.id) {

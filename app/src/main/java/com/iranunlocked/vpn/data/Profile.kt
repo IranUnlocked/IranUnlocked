@@ -39,7 +39,15 @@ data class Profile(
     /** last measured delay in ms; -1 = not tested, -2 = failed */
     var delay: Long = -1,
     var link: String = "",
+    /** exit country measured through the proxy (most reliable), e.g. "DE" */
+    var country: String = "",
+    /** country of the server IP from the offline database; "CDN" when behind a CDN */
+    var geoCountry: String = "",
 ) {
+    /** Best known country code, or null when unknown. */
+    val countryCode: String?
+        get() = country.ifEmpty { geoCountry.takeIf { it.length == 2 } ?: "" }.ifEmpty { null }
+
     val displayProtocol: String
         get() = when (protocol) {
             "shadowsocks" -> "SS"
@@ -60,6 +68,7 @@ data class Profile(
         put("shortId", shortId); put("spiderX", spiderX)
         put("allowInsecure", allowInsecure); put("obfsPassword", obfsPassword)
         put("subscriptionId", subscriptionId); put("delay", delay); put("link", link)
+        put("country", country); put("geoCountry", geoCountry)
     }
 
     companion object {
@@ -91,6 +100,8 @@ data class Profile(
             subscriptionId = o.optString("subscriptionId"),
             delay = o.optLong("delay", -1),
             link = o.optString("link"),
+            country = o.optString("country"),
+            geoCountry = o.optString("geoCountry"),
         )
     }
 }

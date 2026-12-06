@@ -11,6 +11,7 @@ import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
@@ -43,13 +44,13 @@ class FlagView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         canvas.clipPath(clip)
         canvas.drawColor(context.getColor(R.color.primary_light))
         // measure at a reference size, then scale so the glyph covers the circle
-        paint.textSize = 100f
+        paint.textSize = 88f
         paint.getTextBounds(emoji, 0, emoji.length, bounds)
         if (bounds.width() > 0 && bounds.height() > 0) {
             val isFlag = emoji != "🌐"
             val scale = if (isFlag) (2 * r) / min(bounds.width(), bounds.height()) * 1.12f
             else (2 * r) * 0.7f / bounds.height()
-            paint.textSize = 100f * scale
+            paint.textSize = 88f * scale
             paint.getTextBounds(emoji, 0, emoji.length, bounds)
             val x = w / 2 - bounds.exactCenterX()
             val y = h / 2 - bounds.exactCenterY()
@@ -62,9 +63,10 @@ class FlagView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
 }
 
 /**
- * Big round connect button with an "energy burst" animation:
- * OFF = slowly rotating dashed ring, CONNECTING = shockwaves + orbiting sparks,
- * ON = a one-time explosion of particles, then a glowing core that keeps emitting rings.
+ * "Reactor" connect button.
+ * OFF: dim bezel and dark glass core. CONNECTING: bezel chase, counter-rotating energy rings,
+ * particles spiralling into the core. ON: shockwave, then a living plasma core and a lit bezel.
+ * Everything is drawn with gradients (no shadow layers) so it stays hardware accelerated.
  */
 class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
 
@@ -72,32 +74,29 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
     var state: State = State.OFF
         set(v) {
-            if (v == State.ON && field == State.CONNECTING) explode()
+            if (v == State.ON && field != State.ON && isAttachedToWindow) boom = 1f
             field = v
             invalidate()
         }
 
-    private class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float, var life: Float, val size: Float)
+    private class Particle(var a: Float, var r: Float, val v: Float, val size: Float)
 
     private val particles = ArrayList<Particle>()
     private val rnd = java.util.Random()
     private var time = 0f
-    private var fill = 0f          // 0 = grey core, 1 = fully lit core
-    private var flash = 0f         // white flash right after the explosion
+    private var fill = 0f
+    private var boom = 0f
     private var pressScale = 1f
     private var lastFrame = 0L
-    private val density = resources.displayMetrics.density
 
-    private val body = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val lit = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
-    private val arc = RectF()
+    private val fillP = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val clip = Path()
+    private val oval = RectF()
+    private val matrix = android.graphics.Matrix()
 
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1000
@@ -106,21 +105,17 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         addUpdateListener { step() }
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        lastFrame = 0L
-        animator.start()
-    }
-
-    override fun onDetachedFromWindow() {
-        animator.cancel()
-        super.onDetachedFromWindow()
-    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); lastFrame = 0L; animator.start() }
+    override fun onDetachedFromWindow() { animator.cancel(); super.onDetachedFromWindow() }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { pressScale = 0.95f; invalidate() }
-            MotionEvent.ACTION_UP -> { pressScale = 1f; invalidate(); performClick() }
+            MotionEvent.ACTION_DOWN -> { pressScale = 0.96f; invalidate() }
+            MotionEvent.ACTION_UP -> {
+                pressScale = 1f; invalidate()
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                performClick()
+            }
             MotionEvent.ACTION_CANCEL -> { pressScale = 1f; invalidate() }
         }
         return true
@@ -128,113 +123,168 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
     override fun performClick(): Boolean = super.performClick()
 
-    private fun explode() {
-        val r = min(width, height) / 2f * 0.62f
-        val cx = width / 2f
-        val cy = height / 2f
-        for (i in 0 until 46) {
-            val a = rnd.nextFloat() * 2 * PI.toFloat()
-            val speed = (0.9f + rnd.nextFloat() * 1.6f) * r
-            particles.add(Particle(cx + kotlin.math.cos(a) * r * 0.3f, cy + sin(a) * r * 0.3f,
-                kotlin.math.cos(a) * speed, sin(a) * speed, 1f, (1.5f + rnd.nextFloat() * 3f) * density))
-        }
-        flash = 1f
-    }
-
     private fun step() {
         val now = System.nanoTime()
         val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame) / 1e9f).coerceIn(0f, 0.05f)
         lastFrame = now
         time += dt
-        val target = when (state) { State.ON -> 1f; State.CONNECTING -> 0.35f; State.OFF -> 0f }
-        fill += (target - fill) * (dt * 4f).coerceAtMost(1f)
-        flash = (flash - dt * 2.2f).coerceAtLeast(0f)
+        val target = when (state) { State.ON -> 1f; State.CONNECTING -> 0.25f; State.OFF -> 0f }
+        fill += (target - fill) * (dt * 3.5f).coerceAtMost(1f)
+        boom = (boom - dt * 1.6f).coerceAtLeast(0f)
 
+        val outer = min(width, height) / 2f
+        if (state == State.CONNECTING) {
+            repeat(2) {
+                if (rnd.nextFloat() < 0.9f) particles.add(Particle(rnd.nextFloat() * 6.283f, outer * 0.94f,
+                    outer * (0.37f + rnd.nextFloat() * 0.25f), outer * (0.006f + rnd.nextFloat() * 0.009f)))
+            }
+        }
+        val core = outer * 0.42f
         val it = particles.iterator()
         while (it.hasNext()) {
             val p = it.next()
-            p.x += p.vx * dt
-            p.y += p.vy * dt
-            p.vx *= 0.96f
-            p.vy *= 0.96f
-            p.life -= dt * 0.9f
-            if (p.life <= 0f) it.remove()
-        }
-        // sparks orbiting while connecting
-        if (state == State.CONNECTING && rnd.nextFloat() < 0.5f) {
-            val r = min(width, height) / 2f * 0.62f
-            val a = rnd.nextFloat() * 2 * PI.toFloat()
-            val cx = width / 2f
-            val cy = height / 2f
-            particles.add(Particle(cx + kotlin.math.cos(a) * r, cy + sin(a) * r,
-                -sin(a) * r * 1.4f, kotlin.math.cos(a) * r * 1.4f, 0.6f, (1.2f + rnd.nextFloat() * 1.8f) * density))
+            p.r -= p.v * dt
+            p.a += dt * 2.2f
+            if (p.r < core) it.remove()
         }
         invalidate()
     }
 
+    /** theme text color with alpha: grey ticks on light backgrounds, white-ish on dark */
+    private fun idle(a: Float): Int {
+        val c = context.getColor(R.color.text)
+        return Color.argb((a * 255).toInt(), Color.red(c), Color.green(c), Color.blue(c))
+    }
+
+    private fun argb(a: Float, r: Int, g: Int, b: Int) =
+        Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
+
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
-        val outer = min(width, height) / 2f
-        val r = outer * 0.62f * pressScale
-        val primary = context.getColor(R.color.primary)
-        val primaryDark = context.getColor(R.color.primary_dark)
+        val outer = min(width, height) / 2f * pressScale
+        val r = outer * 0.42f
 
-        // outer glow (stronger when connected)
-        val glowAlpha = (40 + 120 * fill).toInt().coerceIn(0, 255)
-        glow.shader = RadialGradient(cx, cy, outer,
-            intArrayOf(withAlpha(primary, glowAlpha), withAlpha(primary, 0)),
-            floatArrayOf(0.55f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, outer, glow)
+        // ---- soft bloom behind everything
+        val bloomA = 0.06f + 0.30f * fill * (0.85f + 0.15f * sin(time * 2f))
+        fillP.shader = RadialGradient(cx, cy, outer, intArrayOf(argb(bloomA, 240, 56, 78), argb(0f, 240, 56, 78)),
+            floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, outer, fillP)
 
-        // shockwave rings
-        val waves = when (state) { State.CONNECTING -> 3; State.ON -> 2; State.OFF -> 0 }
-        val period = if (state == State.CONNECTING) 1.1f else 2.6f
-        for (i in 0 until waves) {
-            val t = ((time / period) + i.toFloat() / waves) % 1f
-            ring.strokeWidth = (3f - 2f * t) * density
-            ring.color = withAlpha(primary, ((1f - t) * 200).toInt())
-            canvas.drawCircle(cx, cy, r + (outer - r) * t, ring)
+        // ---- bezel ticks
+        val n = 96
+        for (i in 0 until n) {
+            val a = i / n.toFloat() * 2 * PI.toFloat() - PI.toFloat() / 2
+            val frac = i / n.toFloat()
+            val on = when (state) {
+                State.OFF -> 0f
+                State.CONNECTING -> (1f - (((frac - (time * 0.9f) % 1f) + 1f) % 1f) * 5f).coerceAtLeast(0f)
+                State.ON -> 0.35f + 0.65f * Math.pow(kotlin.math.max(0.0, kotlin.math.cos((frac - time * 0.15f) * 2 * PI)), 6.0).toFloat()
+            }
+            val major = i % 8 == 0
+            val r1 = outer * 0.82f
+            val r2 = outer * (if (major) 0.90f else 0.875f)
+            tick.strokeWidth = outer * (if (major) 0.016f else 0.009f)
+            tick.color = if (on > 0.2f) argb(on, 255, (70 + on * 110).toInt(), 90) else idle(0.14f)
+            val ca = kotlin.math.cos(a)
+            val sa = sin(a)
+            canvas.drawLine(cx + ca * r1, cy + sa * r1, cx + ca * r2, cy + sa * r2, tick)
         }
 
-        // rotating dashed ring when idle
-        if (state == State.OFF) {
-            ring.strokeWidth = 2.5f * density
-            ring.color = context.getColor(R.color.off)
-            arc.set(cx - r * 1.22f, cy - r * 1.22f, cx + r * 1.22f, cy + r * 1.22f)
-            val base = (time * 40f) % 360f
-            for (k in 0 until 6) canvas.drawArc(arc, base + k * 60f, 34f, false, ring)
+        // ---- energy rings (counter-rotating comet arcs)
+        val speed = when (state) { State.CONNECTING -> 2.4f; State.ON -> 0.6f; State.OFF -> 0.15f }
+        val rings = arrayOf(floatArrayOf(0.53f, 1f, 1.3f), floatArrayOf(0.62f, -1.4f, 0.8f), floatArrayOf(0.71f, 0.8f, 2.0f))
+        for ((k, rg) in rings.withIndex()) {
+            val radius = outer * rg[0]
+            val rot = Math.toDegrees((time * speed * rg[1] + k).toDouble()).toFloat()
+            val width = outer * (if (k == 1) 0.010f else 0.019f)
+            oval.set(cx - radius, cy - radius, cx + radius, cy + radius)
+            if (state == State.OFF) {
+                ring.shader = null
+                ring.color = idle(0.10f)
+                ring.strokeWidth = width
+                canvas.drawCircle(cx, cy, radius, ring)
+                continue
+            }
+            val a = if (state == State.CONNECTING) 0.9f else 0.7f
+            val sweep = SweepGradient(cx, cy,
+                intArrayOf(argb(a, 255, 80, 90), argb(0f, 255, 170, 90), argb(0f, 255, 80, 90)),
+                floatArrayOf(0f, rg[2] / 6.283f, 1f))
+            matrix.setRotate(rot, cx, cy)
+            sweep.setLocalMatrix(matrix)
+            ring.shader = sweep
+            // wide faint pass = glow, thin pass = core of the beam
+            ring.strokeWidth = width * 3.2f
+            ring.alpha = 70
+            canvas.drawCircle(cx, cy, radius, ring)
+            ring.strokeWidth = width
+            ring.alpha = 255
+            canvas.drawCircle(cx, cy, radius, ring)
         }
+        ring.shader = null
 
-        // core body (grey) and lit core (primary) blended by fill
-        body.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r,
-            context.getColor(R.color.button_top), context.getColor(R.color.button_bottom), Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, r, body)
-        if (fill > 0.01f) {
-            lit.shader = RadialGradient(cx, cy - r * 0.3f, r * 1.4f,
-                intArrayOf(withAlpha(primary, (255 * fill).toInt()), withAlpha(primaryDark, (255 * fill).toInt())),
-                null, Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy, r * (0.35f + 0.65f * fill), lit)
-        }
-        if (flash > 0f) {
-            dot.color = withAlpha(0xFFFFFFFF.toInt(), (flash * 180).toInt())
-            canvas.drawCircle(cx, cy, r * (1f + (1f - flash) * 0.4f), dot)
-        }
-
-        // particles
+        // ---- particles spiralling in
+        fillP.shader = null
         for (p in particles) {
-            dot.color = withAlpha(if (p.size > 3 * density) 0xFFFFFFFF.toInt() else primary, (p.life.coerceIn(0f, 1f) * 255).toInt())
-            canvas.drawCircle(p.x, p.y, p.size, dot)
+            fillP.color = argb(((outer * 0.94f - p.r) / (outer * 0.2f)).coerceIn(0f, 1f), 255, 180, 160)
+            canvas.drawCircle(cx + kotlin.math.cos(p.a) * p.r, cy + sin(p.a) * p.r, p.size, fillP)
         }
 
-        // power icon
-        val ir = r * 0.32f
-        icon.strokeWidth = r * 0.085f
-        icon.color = if (fill > 0.5f) 0xFFFFFFFF.toInt() else context.getColor(R.color.icon_idle)
-        arc.set(cx - ir, cy - ir, cx + ir, cy + ir)
-        canvas.drawArc(arc, -55f, 290f, false, icon)
-        canvas.drawLine(cx, cy - ir * 1.25f, cx, cy - ir * 0.2f, icon)
-    }
+        // ---- glass core
+        // the core is always dark glass, in light and dark theme
+        fillP.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.4f, r * 1.2f,
+            0xFF2E2F37.toInt(), 0xFF0E0E12.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, r, fillP)
 
-    private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
+        // ---- plasma (three drifting hot spots, clipped to the core)
+        if (fill > 0.02f) {
+            clip.reset()
+            clip.addCircle(cx, cy, r, Path.Direction.CW)
+            canvas.save()
+            canvas.clipPath(clip)
+            val cols = arrayOf(intArrayOf(255, 70, 80), intArrayOf(255, 140, 70), intArrayOf(240, 40, 60))
+            for (k in 0 until 3) {
+                val a = time * (0.7f + k * 0.4f) * (if (k % 2 == 1) -1 else 1) + k * 2
+                val px = cx + kotlin.math.cos(a) * r * 0.35f
+                val py = cy + sin(a) * r * 0.35f
+                fillP.shader = RadialGradient(px, py, r * 1.1f,
+                    intArrayOf(argb(0.85f * fill, cols[k][0], cols[k][1], cols[k][2]), argb(0f, 120, 10, 25)),
+                    null, Shader.TileMode.CLAMP)
+                canvas.drawRect(cx - r, cy - r, cx + r, cy + r, fillP)
+            }
+            canvas.restore()
+        }
+
+        // ---- specular highlight + rim
+        fillP.shader = LinearGradient(cx, cy - r, cx, cy, argb(0.18f, 255, 255, 255), argb(0f, 255, 255, 255), Shader.TileMode.CLAMP)
+        oval.set(cx - r * 0.62f, cy - r * 0.83f, cx + r * 0.62f, cy - r * 0.07f)
+        canvas.drawOval(oval, fillP)
+        fillP.shader = null
+        line.strokeWidth = outer * 0.004f
+        line.color = argb(0.12f, 255, 255, 255)
+        canvas.drawCircle(cx, cy, r, line)
+
+        // ---- shockwave
+        if (boom > 0f) {
+            line.strokeWidth = outer * 0.03f * boom
+            line.color = argb(boom, 255, 200, 190)
+            canvas.drawCircle(cx, cy, r + (1 - boom) * outer * 0.72f, line)
+            fillP.color = argb(boom * 0.35f, 255, 255, 255)
+            canvas.drawCircle(cx, cy, r, fillP)
+        }
+
+        // ---- power icon (with a soft halo when lit)
+        val ir = r * 0.32f
+        val lit = fill > 0.45f
+        if (lit) {
+            fillP.shader = RadialGradient(cx, cy, ir * 2f, argb(0.45f, 255, 120, 130), argb(0f, 255, 120, 130), Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, ir * 2f, fillP)
+            fillP.shader = null
+        }
+        icon.strokeWidth = r * 0.09f
+        icon.color = if (lit) Color.WHITE else 0xFF8A8C96.toInt()
+        oval.set(cx - ir, cy - ir, cx + ir, cy + ir)
+        canvas.drawArc(oval, -55f, 290f, false, icon)
+        canvas.drawLine(cx, cy - r * 0.42f, cx, cy - r * 0.10f, icon)
+    }
 }

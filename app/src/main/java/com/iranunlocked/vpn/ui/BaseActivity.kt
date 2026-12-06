@@ -79,7 +79,7 @@ abstract class BaseActivity : Activity() {
         header.addView(headerIcon(R.drawable.ic_back, R.color.text) { finish() })
         val t = android.widget.TextView(this)
         t.setText(title)
-        t.textSize = 22f
+        t.textSize = 19f
         t.setTextColor(getColor(R.color.text))
         t.gravity = android.view.Gravity.CENTER
         header.addView(t, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -154,6 +154,14 @@ abstract class BaseActivity : Activity() {
                 val d = if (gen == Shared.pingGeneration) XrayCore.measureDelay(this, p, url) else p.delay
                 results[p.id] = d
                 main.post { p.delay = d; testing.remove(p.id); onEach(p) }
+                // working server with unknown real country -> find out where it exits
+                if (d > 0 && p.country.isEmpty()) {
+                    Shared.probes.execute {
+                        if (VpnState.status != VpnState.Status.CONNECTING &&
+                            com.iranunlocked.vpn.core.CountryDetector.probe(this, p) != null
+                        ) main.post { if (!isFinishing) onEach(p) }
+                    }
+                }
                 if (left.decrementAndGet() == 0) {
                     store.updateDelays(results)
                     main.post { if (!isFinishing) onDone() }
@@ -343,6 +351,7 @@ abstract class BaseActivity : Activity() {
 
     object Shared {
         val testing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        val probes: java.util.concurrent.ExecutorService = Executors.newFixedThreadPool(3)
         @Volatile var pingGeneration = 0
     }
 

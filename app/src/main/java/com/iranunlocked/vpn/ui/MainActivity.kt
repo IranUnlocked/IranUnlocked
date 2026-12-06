@@ -115,7 +115,7 @@ class MainActivity : BaseActivity() {
         if (text.isBlank()) return
         val tv = TextView(this)
         tv.text = text
-        tv.textSize = 11f
+        tv.textSize = 10f
         tv.setTextIsSelectable(true)
         tv.textDirection = View.TEXT_DIRECTION_LTR
         val pad = Ui.dp(this, 16f)
@@ -184,7 +184,7 @@ class MainActivity : BaseActivity() {
             serverName.setText(R.string.select_server)
             serverInfo.setText(R.string.tap_choose_server)
         } else {
-            val code = Ui.countryCode(p.name)
+            val code = p.countryCode
             serverFlag.emoji = Ui.flagEmoji(code)
             serverName.text = p.name
             val ping = if (p.delay > 0) " · " + getString(R.string.ping_ms, p.delay.toInt()) else ""
@@ -256,7 +256,7 @@ class MainActivity : BaseActivity() {
 
             val tv = TextView(this)
             tv.setText(label)
-            tv.textSize = 13f
+            tv.textSize = 11f
             tv.gravity = Gravity.CENTER
             tv.setTextColor(getColor(if (active) R.color.primary else R.color.off))
             tv.typeface = if (active) Ui.bold(this) else Ui.regular(this)
