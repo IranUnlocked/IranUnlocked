@@ -69,6 +69,8 @@ class MainActivity : BaseActivity() {
         handleIntent(intent)
         showLastCrash()
 
+        if (!updateChecked) { updateChecked = true; checkForUpdate(manual = false) }
+
         if (!autoUpdated && store.autoUpdateSubs && store.subscriptions().isNotEmpty()) {
             autoUpdated = true
             updateSubscriptions(silent = true)
@@ -269,5 +271,6 @@ class MainActivity : BaseActivity() {
 
     companion object {
         @Volatile private var autoUpdated = false
+        @Volatile private var updateChecked = false
     }
 }

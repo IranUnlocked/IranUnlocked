@@ -133,7 +133,10 @@ class AppsActivity : BaseActivity() {
 
         Thread {
             val pm = packageManager
-            val loaded = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            val launcher = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            val loaded = pm.queryIntentActivities(launcher, 0)
+                .map { it.activityInfo.applicationInfo }
+                .distinctBy { it.packageName }
                 .filter { it.packageName != packageName }
                 .map {
                     AppItem(

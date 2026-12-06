@@ -119,4 +119,14 @@
     <string name="banner_expiring">⏳ %1$d روز تا پایان اعتبار — برای تمدید لمس کنید</string>
     <string name="default_sub_title">سرورهای رایگان IranUnlocked</string>
     <string name="default_sub_desc">به‌روزرسانی خودکار از کانال IranUnlocked</string>
+    <string name="update_checking">در حال بررسی نسخه جدید…</string>
+    <string name="update_check_failed">بررسی نسخه جدید ناموفق بود</string>
+    <string name="update_latest">آخرین نسخه را دارید</string>
+    <string name="update_available">نسخه جدید: %1$s</string>
+    <string name="update_now">به‌روزرسانی</string>
+    <string name="later">بعداً</string>
+    <string name="update_allow_install">اجازه نصب از این برنامه را بدهید و برگردید</string>
+    <string name="update_downloading">در حال دانلود نسخه جدید…</string>
+    <string name="update_failed">دانلود نسخه جدید ناموفق بود.</string>
+    <string name="check_update">بررسی نسخه جدید</string>
 </resources>

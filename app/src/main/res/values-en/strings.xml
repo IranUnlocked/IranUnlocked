@@ -118,4 +118,14 @@
     <string name="banner_expiring">⏳ %1$d days left — tap to renew</string>
     <string name="default_sub_title">Free IranUnlocked servers</string>
     <string name="default_sub_desc">Updated automatically by the IranUnlocked channel</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_latest">You have the latest version</string>
+    <string name="update_available">New version: %1$s</string>
+    <string name="update_now">Update</string>
+    <string name="later">Later</string>
+    <string name="update_allow_install">Allow installs from this app, then come back</string>
+    <string name="update_downloading">Downloading the new version…</string>
+    <string name="update_failed">Update download failed.</string>
+    <string name="check_update">Check for updates</string>
 </resources>

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.VpnService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -51,6 +52,13 @@ abstract class BaseActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // came back from "allow installs from this source" settings
+        pendingRelease?.let { r ->
+            if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
+                pendingRelease = null
+                downloadAndInstall(r)
+            }
+        }
         if (createdVersion != Prefs.version) {
             createdVersion = Prefs.version
             recreate()
@@ -136,6 +144,60 @@ abstract class BaseActivity : Activity() {
         val changed = store.selectedId != p.id
         store.selectedId = p.id
         if (changed && VpnState.status != VpnState.Status.STOPPED) connect()
+    }
+
+    // ------------------------------------------------------------ updates
+
+    private var pendingRelease: com.iranunlocked.vpn.data.Updater.Release? = null
+
+    /** Looks for a newer release on GitHub. [manual] also reports "up to date" and errors. */
+    fun checkForUpdate(manual: Boolean) {
+        if (manual) toast(getString(R.string.update_checking))
+        Thread {
+            val r = try { com.iranunlocked.vpn.data.Updater.check() } catch (e: Exception) {
+                if (manual) main.post { toast(getString(R.string.update_check_failed)) }
+                return@Thread
+            }
+            main.post {
+                if (isFinishing) return@post
+                if (r == null) { if (manual) toast(getString(R.string.update_latest)); return@post }
+                val notes = r.notes.lines().firstOrNull { it.isNotBlank() && !it.startsWith("Co-Authored") && !it.startsWith("Claude-") } ?: ""
+                AlertDialog.Builder(this)
+                    .setTitle(getString(R.string.update_available, r.name))
+                    .setMessage(notes + (if (r.size > 0) "\n\n" + Ui.formatBytes(r.size) else ""))
+                    .setPositiveButton(R.string.update_now) { _, _ -> startUpdate(r) }
+                    .setNegativeButton(R.string.later, null)
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun startUpdate(r: com.iranunlocked.vpn.data.Updater.Release) {
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            pendingRelease = r
+            toast(getString(R.string.update_allow_install))
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:$packageName")))
+            return
+        }
+        downloadAndInstall(r)
+    }
+
+    private fun downloadAndInstall(r: com.iranunlocked.vpn.data.Updater.Release) {
+        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        bar.max = 100
+        val pad = Ui.dp(this, 20f)
+        bar.setPadding(pad, pad, pad, pad)
+        val dlg = AlertDialog.Builder(this).setTitle(R.string.update_downloading).setView(bar).setCancelable(false).show()
+        Thread {
+            try {
+                val apk = com.iranunlocked.vpn.data.Updater.download(this, r) { f -> main.post { bar.progress = (f * 100).toInt() } }
+                main.post { dlg.dismiss() }
+                com.iranunlocked.vpn.data.Updater.install(this, apk)
+            } catch (e: Exception) {
+                main.post { dlg.dismiss(); toast(getString(R.string.update_failed) + " " + (e.message ?: "")) }
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------ ping

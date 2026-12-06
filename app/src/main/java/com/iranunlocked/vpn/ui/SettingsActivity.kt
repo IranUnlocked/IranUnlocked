@@ -84,7 +84,7 @@ class SettingsActivity : BaseActivity() {
             } catch (e: Exception) { toast(TELEGRAM_URL) }
         })
         about.addView(divider())
-        about.addView(infoRow(R.string.app_version, BuildConfig.VERSION_NAME))
+        about.addView(choiceRow(R.string.check_update, BuildConfig.VERSION_NAME) { checkForUpdate(manual = true) })
         about.addView(divider())
         val core = infoRow(R.string.core_version_label, "…")
         about.addView(core)
