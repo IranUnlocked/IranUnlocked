@@ -11,8 +11,12 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.core.LinkParser
@@ -312,23 +316,44 @@ abstract class BaseActivity : Activity() {
 
     open fun onDataChanged() {}
 
+    /**
+     * Shows an AlertDialog whose list rows are right-aligned (RTL) and use the app font,
+     * instead of the platform default which left-aligns and looks wrong in Persian.
+     */
+    private fun rtlMenu(title: CharSequence, labels: Array<String>, onPick: (Int) -> Unit) {
+        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent)
+                (v as? TextView)?.apply {
+                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                    textDirection = View.TEXT_DIRECTION_RTL
+                    Ui.applyFont(this)
+                }
+                return v
+            }
+        }
+        AlertDialog.Builder(this).setTitle(title)
+            .setAdapter(adapter) { _, which -> onPick(which) }
+            .show()
+    }
+
     fun showAddMenu() {
         if (store.engine == "openvpn") {
-            AlertDialog.Builder(this).setTitle(R.string.add_config)
-                .setItems(arrayOf(getString(R.string.import_ovpn), getString(R.string.from_clipboard))) { _, w ->
-                    when (w) {
-                        0 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_OVPN)
-                        1 -> importFromClipboard()
-                    }
-                }.show()
+            rtlMenu(getString(R.string.add_config),
+                arrayOf(getString(R.string.import_ovpn), getString(R.string.from_clipboard))) { w ->
+                when (w) {
+                    0 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_OVPN)
+                    1 -> importFromClipboard()
+                }
+            }
             return
         }
         val items = arrayOf(
             getString(R.string.from_clipboard), getString(R.string.scan_qr),
             getString(R.string.qr_from_image), getString(R.string.add_subscription)
         )
-        AlertDialog.Builder(this).setTitle(R.string.add_config).setItems(items) { _, which ->
+        rtlMenu(getString(R.string.add_config), items) { which ->
             when (which) {
                 0 -> importFromClipboard()
                 1 -> startActivityForResult(Intent(this, ScanActivity::class.java), REQ_SCAN)
@@ -336,7 +361,7 @@ abstract class BaseActivity : Activity() {
                     Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_IMAGE)
                 3 -> SubscriptionsActivity.showEditDialog(this, null) { updateSubscriptions(false) }
             }
-        }.show()
+        }
     }
 
     fun importFromClipboard() {
@@ -432,42 +457,40 @@ abstract class BaseActivity : Activity() {
 
     fun showProfileMenu(p: Profile, onChanged: () -> Unit) {
         if (p.isOpenVpn) {
-            AlertDialog.Builder(this).setTitle(p.name)
-                .setItems(arrayOf(getString(R.string.test_ping), getString(R.string.edit_credentials), getString(R.string.delete))) { _, w ->
-                    when (w) {
-                        0 -> ping(listOf(p), { onChanged() })
-                        1 -> askCredentials(p) { }
-                        2 -> { store.deleteProfile(p.id); onDataChanged() }
-                    }
-                }.show()
+            rtlMenu(p.name,
+                arrayOf(getString(R.string.test_ping), getString(R.string.edit_credentials), getString(R.string.delete))) { w ->
+                when (w) {
+                    0 -> ping(listOf(p), { onChanged() })
+                    1 -> askCredentials(p) { }
+                    2 -> { store.deleteProfile(p.id); onDataChanged() }
+                }
+            }
             return
         }
         val items = arrayOf(
             getString(R.string.test_ping), getString(R.string.copy_link), getString(R.string.share_link),
             getString(R.string.show_qr), getString(R.string.delete)
         )
-        AlertDialog.Builder(this)
-            .setTitle(p.name)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> ping(listOf(p), { onChanged() })
-                    1 -> {
-                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("config", p.link))
-                        toast(getString(R.string.copied))
-                    }
-                    2 -> startActivity(Intent.createChooser(
-                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, p.link), null))
-                    3 -> try {
-                        val iv = ImageView(this)
-                        val pad = Ui.dp(this, 16f)
-                        iv.setPadding(pad, pad, pad, pad)
-                        iv.setImageBitmap(QrUtil.encode(p.link))
-                        AlertDialog.Builder(this).setTitle(p.name).setView(iv).setPositiveButton(R.string.ok, null).show()
-                    } catch (e: Exception) { toast(e.message ?: "QR error") }
-                    4 -> { store.deleteProfile(p.id); onDataChanged() }
+        rtlMenu(p.name, items) { which ->
+            when (which) {
+                0 -> ping(listOf(p), { onChanged() })
+                1 -> {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("config", p.link))
+                    toast(getString(R.string.copied))
                 }
-            }.show()
+                2 -> startActivity(Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, p.link), null))
+                3 -> try {
+                    val iv = ImageView(this)
+                    val pad = Ui.dp(this, 16f)
+                    iv.setPadding(pad, pad, pad, pad)
+                    iv.setImageBitmap(QrUtil.encode(p.link))
+                    AlertDialog.Builder(this).setTitle(p.name).setView(iv).setPositiveButton(R.string.ok, null).show()
+                } catch (e: Exception) { toast(e.message ?: "QR error") }
+                4 -> { store.deleteProfile(p.id); onDataChanged() }
+            }
+        }
     }
 
     // ------------------------------------------------------------ results

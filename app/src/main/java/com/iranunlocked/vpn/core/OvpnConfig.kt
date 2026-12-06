@@ -120,11 +120,25 @@ object OvpnConfig {
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "ovpn").apply { mkdirs() }
 
-    fun save(ctx: Context, id: String, text: String) = File(dir(ctx), "$id.ovpn").writeText(text)
+    // Profile files are encrypted on disk (AES-GCM via Crypt). "<id>.ovpn" is the
+    // legacy plaintext name, migrated to "<id>.enc" on first read.
+    private fun encFile(ctx: Context, id: String) = File(dir(ctx), "$id.enc")
+    private fun legacyFile(ctx: Context, id: String) = File(dir(ctx), "$id.ovpn")
 
-    fun read(ctx: Context, id: String): String? = File(dir(ctx), "$id.ovpn").takeIf { it.exists() }?.readText()
+    fun save(ctx: Context, id: String, text: String) {
+        Crypt.writeText(encFile(ctx, id), text)
+        legacyFile(ctx, id).delete()
+    }
 
-    fun delete(ctx: Context, id: String) { File(dir(ctx), "$id.ovpn").delete() }
+    fun read(ctx: Context, id: String): String? {
+        Crypt.migrate(legacyFile(ctx, id), encFile(ctx, id))
+        return Crypt.readText(encFile(ctx, id))
+    }
+
+    fun delete(ctx: Context, id: String) {
+        encFile(ctx, id).delete()
+        legacyFile(ctx, id).delete()
+    }
 
     private fun sha1(s: String): String =
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)

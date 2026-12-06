@@ -10,8 +10,10 @@ import java.io.File
 class Store private constructor(private val ctx: Context) {
 
     private val prefs: SharedPreferences = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val profilesFile = File(ctx.filesDir, "profiles.json")
-    private val subsFile = File(ctx.filesDir, "subscriptions.json")
+    private val profilesFile = File(ctx.filesDir, "profiles.enc")
+    private val subsFile = File(ctx.filesDir, "subscriptions.enc")
+    private val legacyProfiles = File(ctx.filesDir, "profiles.json")
+    private val legacySubs = File(ctx.filesDir, "subscriptions.json")
     private var cache: MutableList<Profile>? = null
 
     // ------------------------------------------------------------ profiles
@@ -19,10 +21,11 @@ class Store private constructor(private val ctx: Context) {
     @Synchronized
     fun profiles(): MutableList<Profile> {
         cache?.let { return ArrayList(it) }
+        com.iranunlocked.vpn.core.Crypt.migrate(legacyProfiles, profilesFile)
         val list = ArrayList<Profile>()
-        if (profilesFile.exists()) {
+        com.iranunlocked.vpn.core.Crypt.readText(profilesFile)?.let { txt ->
             try {
-                val arr = JSONArray(profilesFile.readText())
+                val arr = JSONArray(txt)
                 for (i in 0 until arr.length()) list.add(Profile.fromJson(arr.getJSONObject(i)))
             } catch (_: Exception) { }
         }
@@ -34,9 +37,7 @@ class Store private constructor(private val ctx: Context) {
     fun saveProfiles(list: List<Profile>) {
         val arr = JSONArray()
         list.forEach { arr.put(it.toJson()) }
-        val tmp = File(profilesFile.path + ".tmp")
-        tmp.writeText(arr.toString())
-        tmp.renameTo(profilesFile)
+        com.iranunlocked.vpn.core.Crypt.writeText(profilesFile, arr.toString())
         cache = ArrayList(list)
     }
 
@@ -115,10 +116,11 @@ class Store private constructor(private val ctx: Context) {
 
     @Synchronized
     fun subscriptions(): MutableList<Subscription> {
+        com.iranunlocked.vpn.core.Crypt.migrate(legacySubs, subsFile)
         val list = ArrayList<Subscription>()
-        if (subsFile.exists()) {
+        com.iranunlocked.vpn.core.Crypt.readText(subsFile)?.let { txt ->
             try {
-                val arr = JSONArray(subsFile.readText())
+                val arr = JSONArray(txt)
                 for (i in 0 until arr.length()) list.add(Subscription.fromJson(arr.getJSONObject(i)))
             } catch (_: Exception) { }
         }
@@ -129,7 +131,7 @@ class Store private constructor(private val ctx: Context) {
     fun saveSubscriptions(list: List<Subscription>) {
         val arr = JSONArray()
         list.forEach { arr.put(it.toJson()) }
-        subsFile.writeText(arr.toString())
+        com.iranunlocked.vpn.core.Crypt.writeText(subsFile, arr.toString())
     }
 
     // ------------------------------------------------------------ settings
