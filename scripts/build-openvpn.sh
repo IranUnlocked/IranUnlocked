@@ -17,7 +17,7 @@ for ABI in ${ABIS:-arm64-v8a armeabi-v7a x86_64}; do
   cmake -S "$ICS/main/src/main/cpp" -B "$B" \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static \
-    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DCMAKE_LIBRARY_OUTPUT_DIRECTORY="$LIBOUT" -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$LIBOUT"
   cmake --build "$B" --target libovpnexec.so -j"$(nproc)"
   mkdir -p "$OUT/$ABI"

@@ -83,7 +83,7 @@
     <string name="servers_title">سرورها</string>
     <string name="select_server">انتخاب سرور</string>
     <string name="tap_choose_server">برای دیدن فهرست سرورها لمس کنید</string>
-    <string name="openvpn_soon">OpenVPN در نسخه بعدی اضافه می‌شود</string>
+    <string name="openvpn_soon_unused">OpenVPN در نسخه بعدی اضافه می‌شود</string>
     <string name="other_country">نامشخص (تست پینگ بگیرید)</string>
     <string name="appearance">ظاهر</string>
     <string name="language">زبان</string>
@@ -130,4 +130,16 @@
     <string name="update_failed">دانلود نسخه جدید ناموفق بود.</string>
     <string name="check_update">بررسی نسخه جدید</string>
     <string name="update_download_started">دانلود در مرورگر شروع شد. بعد از پایان، فایل را باز کنید تا نصب شود.</string>
+    <string name="ovpn_tap_unsupported">کانفیگ‌های TAP در اندروید پشتیبانی نمی‌شوند</string>
+    <string name="ovpn_auth_failed">نام کاربری یا رمز عبور OpenVPN اشتباه است</string>
+    <string name="ovpn_auth_needed">این کانفیگ نام کاربری و رمز لازم دارد</string>
+    <string name="ovpn_failed">اتصال OpenVPN برقرار نشد</string>
+    <string name="import_ovpn">ورود فایل ‎.ovpn</string>
+    <string name="ovpn_credentials">نام کاربری و رمز OpenVPN</string>
+    <string name="username">نام کاربری</string>
+    <string name="password">رمز عبور</string>
+    <string name="servers_title_ovpn">سرورهای OpenVPN</string>
+    <string name="empty_list_ovpn">هنوز کانفیگ OpenVPN اضافه نشده.\nفایل ‎.ovpn را از تلگرام با «Open with / اشتراک‌گذاری» به برنامه بفرستید یا با دکمه + وارد کنید.</string>
+    <string name="edit_credentials">ویرایش نام کاربری و رمز</string>
+    <string name="udp_no_ping">UDP</string>
 </resources>

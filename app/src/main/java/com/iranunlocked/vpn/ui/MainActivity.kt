@@ -57,7 +57,8 @@ class MainActivity : BaseActivity() {
         connectButton.setOnClickListener { toggleConnection() }
         findViewById<View>(R.id.serverCard).setOnClickListener { openServers() }
         findViewById<View>(R.id.autoCard).setOnClickListener { runAuto() }
-        findViewById<View>(R.id.tabOpenvpn).setOnClickListener { toast(getString(R.string.openvpn_soon)) }
+        findViewById<View>(R.id.tabV2ray).setOnClickListener { switchEngine("v2ray") }
+        findViewById<View>(R.id.tabOpenvpn).setOnClickListener { switchEngine("openvpn") }
         buildBottomNav()
 
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -99,6 +100,17 @@ class MainActivity : BaseActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        // files (.ovpn etc.) shared or opened from Telegram / a file manager
+        @Suppress("DEPRECATION")
+        val uris = ArrayList<android.net.Uri>().apply {
+            when (intent.action) {
+                Intent.ACTION_SEND -> (intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? android.net.Uri)?.let { add(it) }
+                Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<android.os.Parcelable>(Intent.EXTRA_STREAM)
+                    ?.forEach { (it as? android.net.Uri)?.let { u -> add(u) } }
+                Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }?.let { add(it) }
+            }
+        }
+        if (uris.isNotEmpty()) { intent.action = null; importUris(uris); return }
         val text = when (intent.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_VIEW -> intent.dataString
@@ -142,10 +154,30 @@ class MainActivity : BaseActivity() {
 
     private fun openServers() = startActivity(Intent(this, ServersActivity::class.java))
 
+    private fun switchEngine(e: String) {
+        if (store.engine == e) return
+        store.engine = e
+        renderState()
+    }
+
+    private fun renderTabs() {
+        val ovpn = store.engine == "openvpn"
+        val on = findViewById<TextView>(if (ovpn) R.id.tabOpenvpn else R.id.tabV2ray)
+        val off = findViewById<TextView>(if (ovpn) R.id.tabV2ray else R.id.tabOpenvpn)
+        on.setBackgroundResource(R.drawable.bg_segment_on)
+        on.setTextColor(0xFFFFFFFF.toInt())
+        on.typeface = Ui.bold(this)
+        on.elevation = Ui.dp(this, 2f).toFloat()
+        off.background = null
+        off.setTextColor(getColor(R.color.text_secondary))
+        off.typeface = Ui.regular(this)
+        off.elevation = 0f
+    }
+
     private fun runAuto() {
         autoIcon.visibility = View.INVISIBLE
         autoProgress.visibility = View.VISIBLE
-        autoConnect(store.profiles(), {}) {
+        autoConnect(store.engineProfiles(), {}) {
             autoIcon.visibility = View.VISIBLE
             autoProgress.visibility = View.GONE
             renderState()
@@ -193,6 +225,7 @@ class MainActivity : BaseActivity() {
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
         }
         renderActivation()
+        renderTabs()
         autoSubtitle.setText(if (store.autoMode == "best") R.string.auto_best_desc else R.string.auto_first_desc)
         renderTicker()
     }

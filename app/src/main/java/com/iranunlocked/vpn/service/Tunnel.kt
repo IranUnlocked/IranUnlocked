@@ -1,0 +1,61 @@
+package com.iranunlocked.vpn.service
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
+import com.iranunlocked.vpn.data.Store
+
+/** Starts/stops the right VPN service (Xray or OpenVPN) for the selected server. */
+object Tunnel {
+
+    fun start(ctx: Context) {
+        val p = Store.get(ctx).profile(Store.get(ctx).selectedId)
+        if (p?.isOpenVpn == true) {
+            stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)
+            launch(ctx, Intent(ctx, OpenVpnService::class.java).setAction(OpenVpnService.ACTION_START))
+        } else {
+            stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
+            launch(ctx, Intent(ctx, XrayVpnService::class.java).setAction(XrayVpnService.ACTION_START))
+        }
+    }
+
+    fun stop(ctx: Context) {
+        stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)
+        stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
+    }
+
+    private fun launch(ctx: Context, i: Intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+    }
+
+    /** Only asks a service to stop if it is actually running (avoids spinning it up just to stop). */
+    private fun stopService(ctx: Context, cls: Class<*>, action: String) {
+        val running = when (cls) {
+            XrayVpnService::class.java -> XrayVpnService.running
+            OpenVpnService::class.java -> OpenVpnService.running
+            else -> false
+        }
+        if (!running) return
+        try { ctx.startService(Intent(ctx, cls).setAction(action)) } catch (_: Exception) { }
+    }
+
+    /** Per-app VPN rules shared by both engines. */
+    fun applyPerApp(builder: VpnService.Builder, ctx: Context) {
+        val store = Store.get(ctx)
+        val self = ctx.packageName
+        val apps = store.perAppList - self
+        when {
+            store.perAppMode == "proxy" && apps.isNotEmpty() -> apps.forEach {
+                try { builder.addAllowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { }
+            }
+            store.perAppMode == "bypass" -> {
+                builder.addDisallowedApplication(self)
+                apps.forEach { try { builder.addDisallowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { } }
+            }
+            // our own traffic (the cores themselves, sub updates) never goes back into the tunnel
+            else -> builder.addDisallowedApplication(self)
+        }
+    }
+}

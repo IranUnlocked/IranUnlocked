@@ -116,21 +116,28 @@ abstract class BaseActivity : Activity() {
             return
         }
         if (store.profile(store.selectedId) == null) {
-            store.profiles().firstOrNull()?.let { store.selectedId = it.id } ?: run {
+            store.engineProfiles().firstOrNull()?.let { store.selectedId = it.id } ?: run {
                 toast(getString(R.string.no_server_selected)); return
             }
+        }
+        val sel = store.profile(store.selectedId)!!
+        if (sel.isOpenVpn && sel.authUser.isEmpty() &&
+            com.iranunlocked.vpn.core.OvpnConfig.read(this, sel.id)?.let { com.iranunlocked.vpn.core.OvpnConfig.needsAuth(it) } == true
+        ) {
+            askCredentials(sel) { connect() }
+            return
         }
         val prepare = VpnService.prepare(this)
         if (prepare != null) {
             pendingConnect = true
             startActivityForResult(prepare, REQ_VPN)
         } else {
-            XrayVpnService.start(this)
+            com.iranunlocked.vpn.service.Tunnel.start(this)
         }
     }
 
     fun toggleConnection() {
-        if (VpnState.status != VpnState.Status.STOPPED) XrayVpnService.stop(this) else connect()
+        if (VpnState.status != VpnState.Status.STOPPED) com.iranunlocked.vpn.service.Tunnel.stop(this) else connect()
     }
 
     fun select(p: Profile) {
@@ -186,11 +193,11 @@ abstract class BaseActivity : Activity() {
         val pool = Executors.newFixedThreadPool(10)
         for (p in targets) {
             pool.execute {
-                val d = if (gen == Shared.pingGeneration) XrayCore.measureDelay(this, p, url) else p.delay
+                val d = if (gen == Shared.pingGeneration) measure(p, url) else p.delay
                 results[p.id] = d
                 main.post { p.delay = d; testing.remove(p.id); onEach(p) }
                 // working server with unknown real country -> find out where it exits
-                if (d > 0 && p.country.isEmpty()) {
+                if (d > 0 && p.country.isEmpty() && !p.isOpenVpn) {
                     Shared.probes.execute {
                         if (VpnState.status != VpnState.Status.CONNECTING &&
                             com.iranunlocked.vpn.core.CountryDetector.probe(this, p) != null
@@ -206,9 +213,50 @@ abstract class BaseActivity : Activity() {
         pool.shutdown()
     }
 
+    /** Xray: real delay through the server. OpenVPN TCP: connect time to the server. OpenVPN UDP: unknown (-1). */
+    fun measure(p: Profile, url: String): Long {
+        if (!p.isOpenVpn) return XrayCore.measureDelay(this, p, url)
+        if (p.network != "tcp") return -1
+        return try {
+            val t0 = System.nanoTime()
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress(p.address, p.port), 4000) }
+            ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
+        } catch (e: Exception) { -2 }
+    }
+
+    fun askCredentials(p: Profile, then: () -> Unit) {
+        val box = android.widget.LinearLayout(this)
+        box.orientation = android.widget.LinearLayout.VERTICAL
+        val pad = Ui.dp(this, 20f)
+        box.setPadding(pad, Ui.dp(this, 8f), pad, 0)
+        val user = android.widget.EditText(this)
+        user.hint = getString(R.string.username)
+        user.setSingleLine()
+        user.setText(p.authUser)
+        val pass = android.widget.EditText(this)
+        pass.hint = getString(R.string.password)
+        pass.setSingleLine()
+        pass.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        pass.setText(p.authPass)
+        box.addView(user); box.addView(pass)
+        AlertDialog.Builder(this).setTitle(R.string.ovpn_credentials).setView(box)
+            .setPositiveButton(R.string.save) { _, _ ->
+                p.authUser = user.text.toString().trim()
+                p.authPass = pass.text.toString()
+                store.updateProfile(p)
+                if (p.authUser.isNotEmpty()) then()
+            }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
     /** "First responder": connects to the first server that answers. */
     fun autoConnectFirst(targets: List<Profile>, onFinished: () -> Unit) {
         if (targets.isEmpty()) { toast(getString(R.string.no_server_selected)); onFinished(); return }
+        if (targets.all { it.isOpenVpn && it.network != "tcp" }) {
+            // UDP OpenVPN servers can't be pinged: just use the current/first one
+            if (store.profile(store.selectedId) == null) store.selectedId = targets.first().id
+            connect(); onFinished(); return
+        }
         val gen = ++Shared.pingGeneration
         val url = store.pingUrl
         val found = AtomicBoolean(false)
@@ -221,7 +269,7 @@ abstract class BaseActivity : Activity() {
                     if (left.decrementAndGet() == 0) main.post { onFinished() }
                     return@execute
                 }
-                val d = XrayCore.measureDelay(this, p, url)
+                val d = measure(p, url)
                 if (d > 0) store.updateDelays(mapOf(p.id to d))
                 if (d > 0 && found.compareAndSet(false, true)) {
                     main.post {
@@ -265,6 +313,17 @@ abstract class BaseActivity : Activity() {
     open fun onDataChanged() {}
 
     fun showAddMenu() {
+        if (store.engine == "openvpn") {
+            AlertDialog.Builder(this).setTitle(R.string.add_config)
+                .setItems(arrayOf(getString(R.string.import_ovpn), getString(R.string.from_clipboard))) { _, w ->
+                    when (w) {
+                        0 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_OVPN)
+                        1 -> importFromClipboard()
+                    }
+                }.show()
+            return
+        }
         val items = arrayOf(
             getString(R.string.from_clipboard), getString(R.string.scan_qr),
             getString(R.string.qr_from_image), getString(R.string.add_subscription)
@@ -290,6 +349,7 @@ abstract class BaseActivity : Activity() {
 
     /** Accepts config links, a list of links, base64 subscription content, or a subscription URL. */
     fun importText(text: String) {
+        if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) { importOvpn(listOf(text to null)); return }
         val profiles = LinkParser.parseMany(text)
         if (profiles.isNotEmpty()) {
             val added = store.addProfiles(profiles)
@@ -306,6 +366,47 @@ abstract class BaseActivity : Activity() {
             return
         }
         toast(getString(R.string.nothing_found))
+    }
+
+    /** Adds OpenVPN configs (text, file name) and switches the app to the OpenVPN list. */
+    fun importOvpn(items: List<Pair<String, String?>>) {
+        var added = 0
+        var first: Profile? = null
+        for ((text, name) in items) {
+            if (!com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) continue
+            val p = com.iranunlocked.vpn.core.OvpnConfig.toProfile(text, name)
+            if (store.profiles().any { it.link == p.link }) continue
+            com.iranunlocked.vpn.core.OvpnConfig.save(this, p.id, text)
+            store.addProfiles(listOf(p))
+            if (first == null) first = p
+            added++
+        }
+        store.engine = "openvpn"
+        if (first != null && store.profile(store.selectedId) == null) store.selectedId = first.id
+        onDataChanged()
+        toast(if (added > 0) getString(R.string.added_n, added) else getString(R.string.nothing_found))
+    }
+
+    /** Reads shared/opened files: .ovpn configs, or text files with links. */
+    fun importUris(uris: List<android.net.Uri>) {
+        Thread {
+            val items = uris.mapNotNull { uri ->
+                try {
+                    val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return@mapNotNull null
+                    val name = try {
+                        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    } catch (e: Exception) { null } ?: uri.lastPathSegment
+                    text to name
+                } catch (e: Exception) { null }
+            }
+            main.post {
+                val ovpn = items.filter { com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(it.first) }
+                if (ovpn.isNotEmpty()) importOvpn(ovpn)
+                items.filter { it !in ovpn }.forEach { importText(it.first) }
+                if (items.isEmpty()) toast(getString(R.string.nothing_found))
+            }
+        }.start()
     }
 
     fun updateSubscriptions(silent: Boolean, onDone: () -> Unit = {}) {
@@ -330,6 +431,17 @@ abstract class BaseActivity : Activity() {
     // ------------------------------------------------------------ profile menu
 
     fun showProfileMenu(p: Profile, onChanged: () -> Unit) {
+        if (p.isOpenVpn) {
+            AlertDialog.Builder(this).setTitle(p.name)
+                .setItems(arrayOf(getString(R.string.test_ping), getString(R.string.edit_credentials), getString(R.string.delete))) { _, w ->
+                    when (w) {
+                        0 -> ping(listOf(p), { onChanged() })
+                        1 -> askCredentials(p) { }
+                        2 -> { store.deleteProfile(p.id); onDataChanged() }
+                    }
+                }.show()
+            return
+        }
         val items = arrayOf(
             getString(R.string.test_ping), getString(R.string.copy_link), getString(R.string.share_link),
             getString(R.string.show_qr), getString(R.string.delete)
@@ -365,9 +477,15 @@ abstract class BaseActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
             REQ_VPN -> {
-                if (resultCode == RESULT_OK && pendingConnect) XrayVpnService.start(this)
+                if (resultCode == RESULT_OK && pendingConnect) com.iranunlocked.vpn.service.Tunnel.start(this)
                 else toast(getString(R.string.vpn_permission_missing))
                 pendingConnect = false
+            }
+            REQ_OVPN -> if (resultCode == RESULT_OK && data != null) {
+                val uris = ArrayList<android.net.Uri>()
+                data.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) }
+                data.data?.let { if (it !in uris) uris.add(it) }
+                importUris(uris)
             }
             REQ_SCAN -> if (resultCode == RESULT_OK) {
                 data?.getStringExtra(ScanActivity.EXTRA_RESULT)?.let { importText(it) }
@@ -394,5 +512,6 @@ abstract class BaseActivity : Activity() {
         const val REQ_VPN = 1
         const val REQ_SCAN = 2
         const val REQ_IMAGE = 4
+        const val REQ_OVPN = 5
     }
 }

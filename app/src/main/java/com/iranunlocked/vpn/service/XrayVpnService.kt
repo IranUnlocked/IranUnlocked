@@ -28,6 +28,8 @@ class XrayVpnService : VpnService() {
         super.attachBaseContext(com.iranunlocked.vpn.ui.LocaleHelper.wrap(newBase))
     }
 
+    override fun onCreate() { super.onCreate(); running = true }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
@@ -87,30 +89,11 @@ class XrayVpnService : VpnService() {
         val dns = opts.dnsServers.firstOrNull { it.matches(Regex("^[0-9.]+$")) } ?: "1.1.1.1"
         builder.addDnsServer(dns)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
-        configurePerApp(builder, store)
+        Tunnel.applyPerApp(builder, this)
         builder.setConfigureIntent(
             PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         )
         return builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
-    }
-
-    private fun configurePerApp(builder: Builder, store: Store) {
-        val self = packageName
-        val mode = store.perAppMode
-        val apps = store.perAppList - self
-        when {
-            mode == "proxy" && apps.isNotEmpty() -> apps.forEach {
-                try { builder.addAllowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { }
-            }
-            mode == "bypass" -> {
-                builder.addDisallowedApplication(self)
-                apps.forEach {
-                    try { builder.addDisallowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { }
-                }
-            }
-            // our own traffic (the Xray core itself) must never go back into the tunnel
-            else -> builder.addDisallowedApplication(self)
-        }
     }
 
     private fun stopVpn() {
@@ -140,6 +123,7 @@ class XrayVpnService : VpnService() {
             closeTun()
         }
         worker.shutdown()
+        running = false
         if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
         super.onDestroy()
     }
@@ -186,6 +170,7 @@ class XrayVpnService : VpnService() {
         private const val TAG = "XrayVpnService"
         private const val CHANNEL = "vpn"
         private const val NOTIF_ID = 1
+        @Volatile var running = false
         const val ACTION_START = "com.iranunlocked.vpn.START"
         const val ACTION_STOP = "com.iranunlocked.vpn.STOP"
 

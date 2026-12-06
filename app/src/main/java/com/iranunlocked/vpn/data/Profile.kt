@@ -43,7 +43,12 @@ data class Profile(
     var country: String = "",
     /** country of the server IP from the offline database; "CDN" when behind a CDN */
     var geoCountry: String = "",
+    /** OpenVPN auth-user-pass credentials */
+    var authUser: String = "",
+    var authPass: String = "",
 ) {
+    val isOpenVpn: Boolean get() = protocol == "openvpn"
+
     /** Best known country code, or null when unknown. */
     val countryCode: String?
         get() = country.ifEmpty { geoCountry.takeIf { it.length == 2 } ?: "" }.ifEmpty { null }
@@ -52,6 +57,7 @@ data class Profile(
         get() = when (protocol) {
             "shadowsocks" -> "SS"
             "hysteria2" -> "HY2"
+            "openvpn" -> "OpenVPN · " + network.uppercase()
             else -> protocol.uppercase()
         } + if (protocol == "vless" || protocol == "vmess" || protocol == "trojan") {
             " · " + network + if (security != "none" && security.isNotEmpty()) " · $security" else ""
@@ -69,6 +75,7 @@ data class Profile(
         put("allowInsecure", allowInsecure); put("obfsPassword", obfsPassword)
         put("subscriptionId", subscriptionId); put("delay", delay); put("link", link)
         put("country", country); put("geoCountry", geoCountry)
+        put("authUser", authUser); put("authPass", authPass)
     }
 
     companion object {
@@ -102,6 +109,8 @@ data class Profile(
             link = o.optString("link"),
             country = o.optString("country"),
             geoCountry = o.optString("geoCountry"),
+            authUser = o.optString("authUser"),
+            authPass = o.optString("authPass"),
         )
     }
 }

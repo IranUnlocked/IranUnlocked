@@ -81,13 +81,35 @@ class Store private constructor(private val ctx: Context) {
     }
 
     @Synchronized
-    fun deleteProfile(id: String) = saveProfiles(profiles().filter { it.id != id })
+    fun deleteProfile(id: String) {
+        saveProfiles(profiles().filter { it.id != id })
+        com.iranunlocked.vpn.core.OvpnConfig.delete(ctx, id)
+    }
+
+    @Synchronized
+    fun updateProfile(p: Profile) {
+        val list = profiles()
+        val i = list.indexOfFirst { it.id == p.id }
+        if (i >= 0) { list[i] = p; saveProfiles(list) }
+    }
 
     fun profile(id: String?): Profile? = if (id == null) null else profiles().firstOrNull { it.id == id }
 
+    /** "v2ray" or "openvpn": which list the home screen and servers screen work with */
+    var engine: String
+        get() = prefs.getString("engine", "v2ray") ?: "v2ray"
+        set(v) = prefs.edit().putString("engine", v).apply()
+
+    /** Selected server of the current engine (each engine remembers its own). */
     var selectedId: String?
-        get() = prefs.getString("selected", null)
-        set(v) = prefs.edit().putString("selected", v).apply()
+        get() = prefs.getString(if (engine == "openvpn") "selected_ovpn" else "selected", null)
+        set(v) = prefs.edit().putString(if (engine == "openvpn") "selected_ovpn" else "selected", v).apply()
+
+    fun selectedIdFor(engine: String): String? =
+        prefs.getString(if (engine == "openvpn") "selected_ovpn" else "selected", null)
+
+    /** Profiles of the current engine only. */
+    fun engineProfiles(): List<Profile> = profiles().filter { it.isOpenVpn == (engine == "openvpn") }
 
     // ------------------------------------------------------------ subscriptions
 

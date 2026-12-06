@@ -50,7 +50,7 @@ class ServersActivity : BaseActivity() {
         header.setPadding(dp(8f), dp(12f), dp(8f), dp(8f))
         header.addView(iconButton(R.drawable.ic_back) { finish() })
         val title = TextView(this)
-        title.setText(R.string.servers_title)
+        title.setText(if (store.engine == "openvpn") R.string.servers_title_ovpn else R.string.servers_title)
         title.textSize = 19f
         title.setTextColor(getColor(R.color.text))
         title.gravity = Gravity.CENTER
@@ -103,7 +103,7 @@ class ServersActivity : BaseActivity() {
 
     /** Looks up server countries from their IPs (offline) and regroups when done. */
     private fun classify() {
-        val list = store.profiles()
+        val list = store.engineProfiles()
         if (list.none { it.geoCountry.isEmpty() }) return
         Thread {
             val changed = com.iranunlocked.vpn.core.CountryDetector.classifyOffline(this, list)
@@ -228,8 +228,8 @@ class ServersActivity : BaseActivity() {
     // ------------------------------------------------------------ list
 
     private fun rebuild() {
-        val all = store.profiles()
-        val subs = store.subscriptions()
+        val all = store.engineProfiles()
+        val subs = if (store.engine == "openvpn") emptyList() else store.subscriptions()
         if (group != GROUP_ALL && group != GROUP_MANUAL && subs.none { it.id == group }) group = GROUP_ALL
 
         // chips
@@ -266,7 +266,7 @@ class ServersActivity : BaseActivity() {
         pingViews.clear()
         if (visible.isEmpty()) {
             val empty = TextView(this)
-            empty.setText(R.string.empty_list)
+            empty.setText(if (store.engine == "openvpn") R.string.empty_list_ovpn else R.string.empty_list)
             empty.gravity = Gravity.CENTER
             empty.textSize = 13f
             empty.typeface = Ui.regular(this)
@@ -414,6 +414,7 @@ class ServersActivity : BaseActivity() {
                 }))
             }
             p.delay == -2L -> { tv.setText(R.string.ping_failed); tv.setTextColor(getColor(R.color.bad)) }
+            p.isOpenVpn && p.network != "tcp" -> { tv.setText(R.string.udp_no_ping); tv.setTextColor(getColor(R.color.text_secondary)) }
             else -> tv.text = ""
         }
     }

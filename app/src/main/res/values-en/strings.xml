@@ -82,7 +82,7 @@
     <string name="servers_title">Servers</string>
     <string name="select_server">Choose a server</string>
     <string name="tap_choose_server">Tap to see the server list</string>
-    <string name="openvpn_soon">OpenVPN is coming in the next version</string>
+    <string name="openvpn_soon_unused">OpenVPN is coming in the next version</string>
     <string name="other_country">Unknown (run a ping test)</string>
     <string name="appearance">Appearance</string>
     <string name="language">Language</string>
@@ -129,4 +129,16 @@
     <string name="update_failed">Update download failed.</string>
     <string name="check_update">Check for updates</string>
     <string name="update_download_started">The download opened in your browser. When it finishes, open the file to install.</string>
+    <string name="ovpn_tap_unsupported">TAP configs are not supported on Android</string>
+    <string name="ovpn_auth_failed">Wrong OpenVPN username or password</string>
+    <string name="ovpn_auth_needed">This config needs a username and password</string>
+    <string name="ovpn_failed">OpenVPN could not connect</string>
+    <string name="import_ovpn">Import .ovpn file</string>
+    <string name="ovpn_credentials">OpenVPN username and password</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="servers_title_ovpn">OpenVPN servers</string>
+    <string name="empty_list_ovpn">No OpenVPN configs yet.\nShare a .ovpn file to the app from Telegram, or import it with +.</string>
+    <string name="edit_credentials">Edit username and password</string>
+    <string name="udp_no_ping">UDP</string>
 </resources>

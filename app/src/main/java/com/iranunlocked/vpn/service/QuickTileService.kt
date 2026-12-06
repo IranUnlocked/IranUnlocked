@@ -25,7 +25,7 @@ class QuickTileService : TileService() {
     override fun onClick() {
         super.onClick()
         if (VpnState.status != VpnState.Status.STOPPED) {
-            XrayVpnService.stop(this)
+            Tunnel.stop(this)
             return
         }
         if (!com.iranunlocked.vpn.core.License.isActive(this) || VpnService.prepare(this) != null) {
@@ -40,7 +40,7 @@ class QuickTileService : TileService() {
             }
             return
         }
-        XrayVpnService.start(this)
+        Tunnel.start(this)
     }
 
     private fun refresh() {
