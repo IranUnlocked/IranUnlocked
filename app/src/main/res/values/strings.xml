@@ -98,4 +98,5 @@
     <string name="about">درباره</string>
     <string name="app_version">نسخه برنامه</string>
     <string name="core_version_label">نسخه هسته Xray</string>
+    <string name="crash_title">برنامه دفعه قبل بسته شد — این گزارش را برای سازنده بفرستید</string>
 </resources>

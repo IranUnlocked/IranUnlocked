@@ -54,7 +54,6 @@ class MainActivity : BaseActivity() {
         autoIcon = findViewById(R.id.autoIcon)
         autoProgress = findViewById(R.id.autoProgress)
 
-        findViewById<TextView>(R.id.title).typeface = Ui.light(this)
         connectButton.setOnClickListener { toggleConnection() }
         findViewById<View>(R.id.serverCard).setOnClickListener { openServers() }
         findViewById<View>(R.id.autoCard).setOnClickListener { runAuto() }
@@ -68,6 +67,7 @@ class MainActivity : BaseActivity() {
         }
 
         handleIntent(intent)
+        showLastCrash()
 
         if (!autoUpdated && store.autoUpdateSubs && store.subscriptions().isNotEmpty()) {
             autoUpdated = true
@@ -106,6 +106,38 @@ class MainActivity : BaseActivity() {
         importText(text)
     }
 
+    /** Shows the stack trace of the previous crash once, so it can be copied and sent to the developer. */
+    private fun showLastCrash() {
+        val f = java.io.File(filesDir, com.iranunlocked.vpn.App.CRASH_FILE)
+        if (!f.exists()) return
+        val text = try { f.readText() } catch (e: Exception) { "" }
+        f.delete()
+        if (text.isBlank()) return
+        val tv = TextView(this)
+        tv.text = text
+        tv.textSize = 11f
+        tv.setTextIsSelectable(true)
+        tv.textDirection = View.TEXT_DIRECTION_LTR
+        val pad = Ui.dp(this, 16f)
+        tv.setPadding(pad, pad, pad, pad)
+        val scroll = android.widget.ScrollView(this)
+        scroll.addView(tv)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.crash_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.copy_link) { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", text))
+                toast(getString(R.string.copied))
+            }
+            .setNeutralButton(R.string.share_link) { _, _ ->
+                startActivity(Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+            }
+            .setNegativeButton(R.string.ok, null)
+            .show()
+    }
+
     private fun openServers() = startActivity(Intent(this, ServersActivity::class.java))
 
     private fun runAuto() {
@@ -135,7 +167,7 @@ class MainActivity : BaseActivity() {
             VpnState.Status.STOPPED -> {
                 connectButton.state = ConnectButton.State.OFF
                 statusText.setText(R.string.not_connected)
-                statusText.setTextColor(getColor(R.color.primary))
+                statusText.setTextColor(getColor(R.color.text_secondary))
             }
         }
         val err = VpnState.lastError

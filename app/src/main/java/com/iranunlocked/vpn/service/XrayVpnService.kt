@@ -20,12 +20,13 @@ import com.iranunlocked.vpn.ui.MainActivity
 
 class XrayVpnService : VpnService() {
 
-    private var tun: ParcelFileDescriptor? = null
+    @Volatile private var tun: ParcelFileDescriptor? = null
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.iranunlocked.vpn.ui.LocaleHelper.wrap(newBase))
     }
-    private val lock = Any()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -51,48 +52,46 @@ class XrayVpnService : VpnService() {
         }
         VpnState.set(VpnState.Status.CONNECTING, profile.name)
 
-        Thread {
-            synchronized(lock) {
-                try {
-                    XrayCore.stop()
-                    closeTun()
-                    val opts = store.coreOptions()
-                    val builder = Builder()
-                        .setSession(profile.name.ifEmpty { getString(R.string.app_name) })
-                        .setMtu(opts.mtu)
-                        .addAddress("10.10.14.1", 30)
-                        .addRoute("0.0.0.0", 0)
-                    if (opts.ipv6) {
-                        builder.addAddress("fd66:6969:6969::1", 126)
-                        builder.addRoute("::", 0)
-                    }
-                    val dns = opts.dnsServers.firstOrNull { it.matches(Regex("^[0-9.]+$")) } ?: "1.1.1.1"
-                    builder.addDnsServer(dns)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
-                    configurePerApp(builder, store)
-                    builder.setConfigureIntent(
-                        PendingIntent.getActivity(
-                            this, 0, Intent(this, MainActivity::class.java),
-                            PendingIntent.FLAG_IMMUTABLE
-                        )
-                    )
-
-                    val fd = builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
-                    tun = fd
-                    val config = ConfigBuilder.build(profile, opts, withTun = true)
-                    XrayCore.start(this, config, fd.fd)
-                    VpnState.set(VpnState.Status.CONNECTED, profile.name)
-                    goForeground(profile.name, connected = true)
-                } catch (e: Throwable) {
-                    Log.e(TAG, "start failed", e)
-                    XrayCore.stop()
-                    closeTun()
-                    VpnState.set(VpnState.Status.STOPPED, profile.name, e.message ?: e.javaClass.simpleName)
-                    stopForegroundCompat()
-                    stopSelf()
-                }
+        // all core work runs on one background thread, in order; the main thread never waits
+        worker.execute {
+            try {
+                if (XrayCore.isRunning) XrayCore.stop()
+                val opts = store.coreOptions()
+                val fd = tun ?: establish(store, profile.name).also { tun = it }
+                val config = ConfigBuilder.build(profile, opts, withTun = true)
+                XrayCore.start(this, config, fd.fd)
+                VpnState.set(VpnState.Status.CONNECTED, profile.name)
+                goForeground(profile.name, connected = true)
+            } catch (e: Throwable) {
+                Log.e(TAG, "start failed", e)
+                XrayCore.stop()
+                closeTun()
+                VpnState.set(VpnState.Status.STOPPED, profile.name, e.message ?: e.javaClass.simpleName)
+                stopForegroundCompat()
+                stopSelf()
             }
-        }.start()
+        }
+    }
+
+    private fun establish(store: Store, name: String): ParcelFileDescriptor {
+        val opts = store.coreOptions()
+        val builder = Builder()
+            .setSession(name.ifEmpty { getString(R.string.app_name) })
+            .setMtu(opts.mtu)
+            .addAddress("10.10.14.1", 30)
+            .addRoute("0.0.0.0", 0)
+        if (opts.ipv6) {
+            builder.addAddress("fd66:6969:6969::1", 126)
+            builder.addRoute("::", 0)
+        }
+        val dns = opts.dnsServers.firstOrNull { it.matches(Regex("^[0-9.]+$")) } ?: "1.1.1.1"
+        builder.addDnsServer(dns)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
+        configurePerApp(builder, store)
+        builder.setConfigureIntent(
+            PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        )
+        return builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
     }
 
     private fun configurePerApp(builder: Builder, store: Store) {
@@ -115,15 +114,14 @@ class XrayVpnService : VpnService() {
     }
 
     private fun stopVpn() {
-        Thread {
-            synchronized(lock) {
-                XrayCore.stop()
-                closeTun()
-            }
+        VpnState.set(VpnState.Status.STOPPED)
+        stopForegroundCompat()
+        worker.execute {
+            XrayCore.stop()
+            closeTun()
             VpnState.set(VpnState.Status.STOPPED)
-            stopForegroundCompat()
-            stopSelf()
-        }.start()
+            main.post { stopForegroundCompat(); stopSelf() }
+        }
     }
 
     private fun closeTun() {
@@ -136,10 +134,12 @@ class XrayVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        synchronized(lock) {
+        // never block the main thread here; finish the cleanup in the background
+        worker.execute {
             XrayCore.stop()
             closeTun()
         }
+        worker.shutdown()
         if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
         super.onDestroy()
     }

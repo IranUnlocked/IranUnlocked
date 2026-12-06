@@ -61,56 +61,54 @@ class FlagView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     }
 }
 
-/** Big round connect button with an animated wave that rises while connecting and fills when connected. */
+/**
+ * Big round connect button with an "energy burst" animation:
+ * OFF = slowly rotating dashed ring, CONNECTING = shockwaves + orbiting sparks,
+ * ON = a one-time explosion of particles, then a glowing core that keeps emitting rings.
+ */
 class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
 
     enum class State { OFF, CONNECTING, ON }
 
     var state: State = State.OFF
         set(v) {
+            if (v == State.ON && field == State.CONNECTING) explode()
             field = v
-            targetLevel = when (v) { State.OFF -> 0.2f; State.CONNECTING -> 0.55f; State.ON -> 1.08f }
             invalidate()
         }
 
-    private var level = 0.2f
-    private var targetLevel = 0.2f
-    private var phase = 0f
+    private class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float, var life: Float, val size: Float)
+
+    private val particles = ArrayList<Particle>()
+    private val rnd = java.util.Random()
+    private var time = 0f
+    private var fill = 0f          // 0 = grey core, 1 = fully lit core
+    private var flash = 0f         // white flash right after the explosion
     private var pressScale = 1f
+    private var lastFrame = 0L
     private val density = resources.displayMetrics.density
 
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val wave1 = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val wave2 = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lit = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = Color.WHITE
     }
-    private val clip = Path()
-    private val path = Path()
     private val arc = RectF()
 
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 2600
+        duration = 1000
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
-        addUpdateListener {
-            val speed = if (state == State.CONNECTING) 3f else 1f
-            phase = (phase + 0.012f * speed) % 1f
-            level += (targetLevel - level) * 0.05f
-            if (state == State.CONNECTING) {
-                // gentle breathing while waiting
-                level = targetLevel + 0.06f * sin(phase * 2 * PI).toFloat()
-            }
-            invalidate()
-        }
+        addUpdateListener { step() }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        lastFrame = 0L
         animator.start()
     }
 
@@ -121,7 +119,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { pressScale = 0.96f; invalidate() }
+            MotionEvent.ACTION_DOWN -> { pressScale = 0.95f; invalidate() }
             MotionEvent.ACTION_UP -> { pressScale = 1f; invalidate(); performClick() }
             MotionEvent.ACTION_CANCEL -> { pressScale = 1f; invalidate() }
         }
@@ -130,62 +128,113 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
     override fun performClick(): Boolean = super.performClick()
 
+    private fun explode() {
+        val r = min(width, height) / 2f * 0.62f
+        val cx = width / 2f
+        val cy = height / 2f
+        for (i in 0 until 46) {
+            val a = rnd.nextFloat() * 2 * PI.toFloat()
+            val speed = (0.9f + rnd.nextFloat() * 1.6f) * r
+            particles.add(Particle(cx + kotlin.math.cos(a) * r * 0.3f, cy + sin(a) * r * 0.3f,
+                kotlin.math.cos(a) * speed, sin(a) * speed, 1f, (1.5f + rnd.nextFloat() * 3f) * density))
+        }
+        flash = 1f
+    }
+
+    private fun step() {
+        val now = System.nanoTime()
+        val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame) / 1e9f).coerceIn(0f, 0.05f)
+        lastFrame = now
+        time += dt
+        val target = when (state) { State.ON -> 1f; State.CONNECTING -> 0.35f; State.OFF -> 0f }
+        fill += (target - fill) * (dt * 4f).coerceAtMost(1f)
+        flash = (flash - dt * 2.2f).coerceAtLeast(0f)
+
+        val it = particles.iterator()
+        while (it.hasNext()) {
+            val p = it.next()
+            p.x += p.vx * dt
+            p.y += p.vy * dt
+            p.vx *= 0.96f
+            p.vy *= 0.96f
+            p.life -= dt * 0.9f
+            if (p.life <= 0f) it.remove()
+        }
+        // sparks orbiting while connecting
+        if (state == State.CONNECTING && rnd.nextFloat() < 0.5f) {
+            val r = min(width, height) / 2f * 0.62f
+            val a = rnd.nextFloat() * 2 * PI.toFloat()
+            val cx = width / 2f
+            val cy = height / 2f
+            particles.add(Particle(cx + kotlin.math.cos(a) * r, cy + sin(a) * r,
+                -sin(a) * r * 1.4f, kotlin.math.cos(a) * r * 1.4f, 0.6f, (1.2f + rnd.nextFloat() * 1.8f) * density))
+        }
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
         val outer = min(width, height) / 2f
-        val r = outer * 0.80f * pressScale
+        val r = outer * 0.62f * pressScale
+        val primary = context.getColor(R.color.primary)
+        val primaryDark = context.getColor(R.color.primary_dark)
 
-        // soft halo
-        val haloColor = context.getColor(if (state == State.ON) R.color.primary else R.color.halo)
-        halo.shader = RadialGradient(cx, cy, outer, intArrayOf(haloColor and 0x55FFFFFF, haloColor and 0x00FFFFFF),
-            floatArrayOf(0.75f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, outer, halo)
+        // outer glow (stronger when connected)
+        val glowAlpha = (40 + 120 * fill).toInt().coerceIn(0, 255)
+        glow.shader = RadialGradient(cx, cy, outer,
+            intArrayOf(withAlpha(primary, glowAlpha), withAlpha(primary, 0)),
+            floatArrayOf(0.55f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, outer, glow)
 
-        // body
+        // shockwave rings
+        val waves = when (state) { State.CONNECTING -> 3; State.ON -> 2; State.OFF -> 0 }
+        val period = if (state == State.CONNECTING) 1.1f else 2.6f
+        for (i in 0 until waves) {
+            val t = ((time / period) + i.toFloat() / waves) % 1f
+            ring.strokeWidth = (3f - 2f * t) * density
+            ring.color = withAlpha(primary, ((1f - t) * 200).toInt())
+            canvas.drawCircle(cx, cy, r + (outer - r) * t, ring)
+        }
+
+        // rotating dashed ring when idle
+        if (state == State.OFF) {
+            ring.strokeWidth = 2.5f * density
+            ring.color = context.getColor(R.color.off)
+            arc.set(cx - r * 1.22f, cy - r * 1.22f, cx + r * 1.22f, cy + r * 1.22f)
+            val base = (time * 40f) % 360f
+            for (k in 0 until 6) canvas.drawArc(arc, base + k * 60f, 34f, false, ring)
+        }
+
+        // core body (grey) and lit core (primary) blended by fill
         body.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r,
             context.getColor(R.color.button_top), context.getColor(R.color.button_bottom), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, r, body)
+        if (fill > 0.01f) {
+            lit.shader = RadialGradient(cx, cy - r * 0.3f, r * 1.4f,
+                intArrayOf(withAlpha(primary, (255 * fill).toInt()), withAlpha(primaryDark, (255 * fill).toInt())),
+                null, Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, r * (0.35f + 0.65f * fill), lit)
+        }
+        if (flash > 0f) {
+            dot.color = withAlpha(0xFFFFFFFF.toInt(), (flash * 180).toInt())
+            canvas.drawCircle(cx, cy, r * (1f + (1f - flash) * 0.4f), dot)
+        }
 
-        // waves clipped to the circle
-        clip.reset()
-        clip.addCircle(cx, cy, r, Path.Direction.CW)
-        canvas.save()
-        canvas.clipPath(clip)
-        val top = cy + r - (2 * r) * level
-        val amp = r * 0.09f
-        drawWave(canvas, cx, r, top, amp, phase, wave2, context.getColor(R.color.primary) and 0x77FFFFFF)
-        drawWave(canvas, cx, r, top + amp * 0.6f, amp * 1.1f, phase + 0.45f, wave1, context.getColor(R.color.primary))
-        canvas.restore()
-
-        border.strokeWidth = density
-        border.color = context.getColor(R.color.card_border)
-        canvas.drawCircle(cx, cy, r, border)
+        // particles
+        for (p in particles) {
+            dot.color = withAlpha(if (p.size > 3 * density) 0xFFFFFFFF.toInt() else primary, (p.life.coerceIn(0f, 1f) * 255).toInt())
+            canvas.drawCircle(p.x, p.y, p.size, dot)
+        }
 
         // power icon
-        val ir = r * 0.26f
-        icon.strokeWidth = r * 0.075f
+        val ir = r * 0.32f
+        icon.strokeWidth = r * 0.085f
+        icon.color = if (fill > 0.5f) 0xFFFFFFFF.toInt() else context.getColor(R.color.icon_idle)
         arc.set(cx - ir, cy - ir, cx + ir, cy + ir)
         canvas.drawArc(arc, -55f, 290f, false, icon)
-        canvas.drawLine(cx, cy - ir * 1.25f, cx, cy - ir * 0.25f, icon)
+        canvas.drawLine(cx, cy - ir * 1.25f, cx, cy - ir * 0.2f, icon)
     }
 
-    private fun drawWave(c: Canvas, cx: Float, r: Float, top: Float, amp: Float, ph: Float, p: Paint, color: Int) {
-        p.color = color
-        path.reset()
-        val left = cx - r
-        val right = cx + r
-        path.moveTo(left, c.height.toFloat())
-        var x = left
-        val step = r / 20f
-        while (x <= right + step) {
-            val t = (x - left) / (2 * r)
-            val y = top + amp * sin((t * 2 * PI) + ph * 2 * PI).toFloat()
-            path.lineTo(x, y)
-            x += step
-        }
-        path.lineTo(right, c.height.toFloat())
-        path.close()
-        c.drawPath(path, p)
-    }
+    private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
 }

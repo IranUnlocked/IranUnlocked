@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#5B8DEF</color>
-    <color name="primary_dark">#3F6FD1</color>
-    <color name="primary_light">#1D2940</color>
-    <color name="accent">#5B8DEF</color>
-    <color name="bg">#0E131C</color>
-    <color name="card">#161D2A</color>
-    <color name="card_border">#222B3B</color>
-    <color name="text">#E8ECF4</color>
-    <color name="text_secondary">#8D97AA</color>
-    <color name="divider">#202837</color>
-    <color name="selected_bg">#1D2940</color>
+    <color name="primary">#F0384E</color>
+    <color name="primary_dark">#A3152B</color>
+    <color name="primary_light">#3A1219</color>
+    <color name="accent">#F0384E</color>
+    <color name="bg">#0B0B0D</color>
+    <color name="card">#16161A</color>
+    <color name="card_border">#24242A</color>
+    <color name="text">#EDEDF0</color>
+    <color name="text_secondary">#8E8E98</color>
+    <color name="divider">#202026</color>
+    <color name="selected_bg">#3A1219</color>
     <color name="good">#3DD68C</color>
     <color name="mid">#FBBF24</color>
     <color name="bad">#F87171</color>
-    <color name="off">#5B6577</color>
+    <color name="off">#5E5E66</color>
     <color name="download">#4CC3E6</color>
     <color name="upload">#3DD68C</color>
-    <color name="halo">#2A3550</color>
-    <color name="button_top">#2A3346</color>
-    <color name="button_bottom">#1C2434</color>
-    <color name="chip_off">#1C2433</color>
+    <color name="halo">#4A1A22</color>
+    <color name="button_top">#25262C</color>
+    <color name="button_bottom">#15161A</color>
+    <color name="chip_off">#1E1E23</color>
+    <color name="icon_idle">#9A9CA5</color>
 </resources>
