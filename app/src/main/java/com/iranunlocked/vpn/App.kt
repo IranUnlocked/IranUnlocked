@@ -63,7 +63,6 @@ class App : Application() {
             "Lantern" to "https://lantern.darkpx.workers.dev/sub",
             "مهسا" to "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",
             "انانیموس" to "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt",
-            "وارپ و سایفون" to "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/warp",
         )
 
         /** Built-in subscriptions hidden from the editable list (only toggleable). */

@@ -49,6 +49,14 @@ object SubscriptionUpdater {
         return if (lines.all { it.endsWith(".ovpn", true) || it.endsWith(".conf", true) }) lines else null
     }
 
+    /** A subscription whose body is just a list of other http(s) subscription URLs (nested). */
+    private fun subList(body: String): List<String>? {
+        val lines = body.lines().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("//") }
+        if (lines.isEmpty()) return null
+        return if (lines.all { it.startsWith("http://") || it.startsWith("https://") }) lines else null
+    }
+
     private fun resolve(base: String, entry: String): String {
         if (entry.startsWith("http://") || entry.startsWith("https://")) return entry
         val enc = java.net.URLEncoder.encode(entry, "UTF-8").replace("+", "%20")
@@ -97,7 +105,12 @@ object SubscriptionUpdater {
             val body = fetch(sub.url)
             ovpnIndex(body)?.let { return updateOvpn(ctx, sub, it, null) }
             if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(body)) return updateOvpn(ctx, sub, emptyList(), body)
-            val parsed = LinkParser.parseMany(body)
+            // nested subscription (a list of other sub URLs, e.g. MahsaFreeConfig): parse each one
+            // separately (each body may be base64) and merge, de-duplicating by link.
+            val parsed = subList(body)?.let { urls ->
+                urls.flatMap { u -> try { LinkParser.parseMany(fetch(u)) } catch (_: Exception) { emptyList() } }
+                    .distinctBy { it.link }
+            } ?: LinkParser.parseMany(body)
             if (parsed.isEmpty()) return Result(sub, 0, ctx.getString(com.iranunlocked.vpn.R.string.nothing_found))
             parsed.forEach { it.subscriptionId = sub.id }
             synchronized(store) {
