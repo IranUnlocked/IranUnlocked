@@ -353,16 +353,17 @@ abstract class BaseActivity : Activity() {
             return
         }
         val items = arrayOf(
-            getString(R.string.from_clipboard), getString(R.string.scan_qr),
+            getString(R.string.from_clipboard), getString(R.string.paste_config), getString(R.string.scan_qr),
             getString(R.string.qr_from_image), getString(R.string.add_subscription)
         )
         rtlMenu(getString(R.string.add_config), items) { which ->
             when (which) {
                 0 -> importFromClipboard()
-                1 -> startActivityForResult(Intent(this, ScanActivity::class.java), REQ_SCAN)
-                2 -> startActivityForResult(
+                1 -> promptConfigText()
+                2 -> startActivityForResult(Intent(this, ScanActivity::class.java), REQ_SCAN)
+                3 -> startActivityForResult(
                     Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_IMAGE)
-                3 -> SubscriptionsActivity.showEditDialog(this, null) { updateSubscriptions(false) }
+                4 -> SubscriptionsActivity.showEditDialog(this, null) { updateSubscriptions(false) }
             }
         }
     }
@@ -459,6 +460,17 @@ abstract class BaseActivity : Activity() {
     /** Accepts config links, a list of links, base64 subscription content, or a subscription URL. */
     fun importText(text: String) {
         if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) { importOvpn(listOf(text to null)); return }
+        if (com.iranunlocked.vpn.core.WgConfig.looksLike(text)) {
+            val p = com.iranunlocked.vpn.core.WgConfig.parse(text, null)
+            if (p != null) {
+                store.engine = "v2ray"
+                val added = store.addProfiles(listOf(p))
+                if (store.profile(store.selectedId) == null) store.selectedId = p.id
+                onDataChanged()
+                toast(getString(R.string.added_n, added))
+                return
+            }
+        }
         val profiles = LinkParser.parseMany(text)
         if (profiles.isNotEmpty()) {
             val added = store.addProfiles(profiles)

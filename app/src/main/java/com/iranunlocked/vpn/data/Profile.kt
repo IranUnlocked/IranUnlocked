@@ -57,6 +57,7 @@ data class Profile(
         get() = when (protocol) {
             "shadowsocks" -> "SS"
             "hysteria2" -> "HY2"
+            "wireguard" -> "WireGuard"
             "openvpn" -> "OpenVPN · " + network.uppercase()
             else -> protocol.uppercase()
         } + if (protocol == "vless" || protocol == "vmess" || protocol == "trojan") {

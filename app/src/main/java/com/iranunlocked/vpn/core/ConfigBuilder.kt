@@ -122,6 +122,7 @@ object ConfigBuilder {
 
     fun outbound(p: Profile): JSONObject {
         val out = JSONObject().put("tag", TAG_PROXY)
+        if (p.protocol == "wireguard") return wireguardOutbound(p, out)
         val settings = JSONObject().put("address", p.address).put("port", p.port)
         when (p.protocol) {
             "vless" -> {
@@ -150,6 +151,30 @@ object ConfigBuilder {
         out.put("settings", settings)
         out.put("streamSettings", streamSettings(p))
         if (p.protocol != "hysteria2") out.put("mux", JSONObject().put("enabled", false))
+        return out
+    }
+
+    /**
+     * WireGuard outbound (Xray). Field mapping on Profile:
+     *   secret = private key, publicKey = peer public key, address:port = endpoint,
+     *   host = interface address list (csv), obfsPassword = preshared key,
+     *   shortId = reserved bytes csv (Cloudflare WARP), alterId = MTU.
+     */
+    private fun wireguardOutbound(p: Profile, out: JSONObject): JSONObject {
+        out.put("protocol", "wireguard")
+        val peer = JSONObject()
+            .put("publicKey", p.publicKey)
+            .put("endpoint", "${p.address}:${p.port}")
+            .put("allowedIPs", JSONArray().put("0.0.0.0/0").put("::/0"))
+        if (p.obfsPassword.isNotEmpty()) peer.put("preSharedKey", p.obfsPassword)
+        val settings = JSONObject()
+            .put("secretKey", p.secret)
+            .put("address", csv(p.host.ifEmpty { "172.16.0.2/32" }))
+            .put("peers", JSONArray().put(peer))
+            .put("mtu", if (p.alterId in 1200..1500) p.alterId else 1420)
+        val reserved = p.shortId.split(',').mapNotNull { it.trim().toIntOrNull() }
+        if (reserved.size == 3) settings.put("reserved", JSONArray(reserved))
+        out.put("settings", settings)
         return out
     }
 
