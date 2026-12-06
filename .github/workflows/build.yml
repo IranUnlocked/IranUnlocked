@@ -31,6 +31,7 @@ jobs:
       - name: Download Xray core (libv2ray.aar) and geo files
         run: |
           set -e
+          mkdir -p app/libs app/src/main/assets
           curl -fL --retry 3 -o app/libs/libv2ray.aar \
             https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
           curl -fL --retry 3 -o app/src/main/assets/geoip.dat \
