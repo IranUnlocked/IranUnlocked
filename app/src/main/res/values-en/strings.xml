@@ -135,6 +135,7 @@
     <string name="ovpn_failed">OpenVPN could not connect</string>
     <string name="import_ovpn">Import .ovpn file</string>
     <string name="paste_config">Paste config text</string>
+    <string name="import_file">Import from file (.conf / link)</string>
     <string name="share_app">Share app</string>
     <string name="share_app_sub">Send the install file to others</string>
     <string name="protocol">Protocol</string>

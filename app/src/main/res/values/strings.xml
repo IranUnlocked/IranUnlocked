@@ -136,6 +136,7 @@
     <string name="ovpn_failed">اتصال OpenVPN برقرار نشد</string>
     <string name="import_ovpn">ورود فایل ‎.ovpn</string>
     <string name="paste_config">وارد کردن متن کانفیگ</string>
+    <string name="import_file">ورود از فایل (‎.conf / لینک)</string>
     <string name="share_app">اشتراک‌گذاری برنامه</string>
     <string name="share_app_sub">ارسال فایل نصب به دیگران</string>
     <string name="protocol">پروتکل</string>

@@ -353,17 +353,19 @@ abstract class BaseActivity : Activity() {
             return
         }
         val items = arrayOf(
-            getString(R.string.from_clipboard), getString(R.string.paste_config), getString(R.string.scan_qr),
-            getString(R.string.qr_from_image), getString(R.string.add_subscription)
+            getString(R.string.from_clipboard), getString(R.string.paste_config), getString(R.string.import_file),
+            getString(R.string.scan_qr), getString(R.string.qr_from_image), getString(R.string.add_subscription)
         )
         rtlMenu(getString(R.string.add_config), items) { which ->
             when (which) {
                 0 -> importFromClipboard()
                 1 -> promptConfigText()
-                2 -> startActivityForResult(Intent(this, ScanActivity::class.java), REQ_SCAN)
-                3 -> startActivityForResult(
+                2 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_OVPN)
+                3 -> startActivityForResult(Intent(this, ScanActivity::class.java), REQ_SCAN)
+                4 -> startActivityForResult(
                     Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_IMAGE)
-                4 -> SubscriptionsActivity.showEditDialog(this, null) { updateSubscriptions(false) }
+                5 -> SubscriptionsActivity.showEditDialog(this, null) { updateSubscriptions(false) }
             }
         }
     }
