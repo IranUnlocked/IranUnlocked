@@ -89,11 +89,7 @@ class ActivationActivity : BaseActivity() {
 
         // ---- open bot
         box.addView(primaryButton(getString(R.string.get_code_from_bot)) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(License.botUrl(this))))
-            } catch (e: Exception) {
-                copyText(License.botUrl(this)); toast(License.botUrl(this))
-            }
+            Ui.openTelegram(this, Activation.BOT_USERNAME, License.deviceCode(this))
         }, full(top = 14f))
 
         // ---- enter code

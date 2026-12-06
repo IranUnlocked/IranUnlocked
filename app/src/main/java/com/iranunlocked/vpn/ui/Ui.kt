@@ -33,6 +33,21 @@ object Ui {
         if (v is ViewGroup) for (i in 0 until v.childCount) applyFont(v.getChildAt(i))
     }
 
+    /**
+     * Opens a Telegram chat/bot/channel directly in the Telegram app (tg:// link, works with any
+     * Telegram client); falls back to the t.me web link only if no Telegram app is installed.
+     */
+    fun openTelegram(ctx: Context, username: String, start: String? = null) {
+        val tg = "tg://resolve?domain=$username" + (start?.let { "&start=$it" } ?: "")
+        val web = "https://t.me/$username" + (start?.let { "?start=$it" } ?: "")
+        try {
+            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(tg)))
+        } catch (e: android.content.ActivityNotFoundException) {
+            try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(web))) }
+            catch (_: Exception) { }
+        }
+    }
+
     fun dp(ctx: Context, v: Float): Int = (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
 
     // ------------------------------------------------------------ flags

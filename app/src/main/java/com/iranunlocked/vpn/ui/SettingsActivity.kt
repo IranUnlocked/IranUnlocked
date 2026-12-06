@@ -79,9 +79,7 @@ class SettingsActivity : BaseActivity() {
             else getString(R.string.not_activated)) { startActivity(Intent(this, ActivationActivity::class.java)) })
         about.addView(divider())
         about.addView(choiceRow(R.string.telegram_channel, "@IranUnlocked") {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(TELEGRAM_URL)))
-            } catch (e: Exception) { toast(TELEGRAM_URL) }
+            Ui.openTelegram(this, "IranUnlocked")
         })
         about.addView(divider())
         about.addView(choiceRow(R.string.check_update, BuildConfig.VERSION_NAME) { checkForUpdate(manual = true) })
