@@ -43,6 +43,8 @@ class OpenVpnService : VpnService() {
     @Volatile private var out: OutputStream? = null
     @Volatile private var stopping = false
     @Volatile private var profile: Profile? = null
+    @Volatile private var blockingTun: ParcelFileDescriptor? = null
+    @Volatile private var reconnectAttempts = 0
     private val log = ArrayDeque<String>()
     private val fds = ArrayDeque<FileDescriptor>()
 
@@ -75,6 +77,7 @@ class OpenVpnService : VpnService() {
         if (p == null) { fail(getString(R.string.no_server_selected)); return }
         profile = p
         stopping = false
+        reconnectAttempts = 0
         VpnState.set(VpnState.Status.CONNECTING, p.name)
         worker.execute {
             try {
@@ -122,7 +125,7 @@ class OpenVpnService : VpnService() {
         Thread {
             proc.waitFor()
             if (mgmt == null) try { LocalSocket().connect(LocalSocketAddress(sock.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM)) } catch (_: Exception) { }
-            if (!stopping) fail(lastError())
+            if (!stopping) onProcessDied()
         }.start()
 
         val conn = srv.accept()
@@ -172,6 +175,8 @@ class OpenVpnService : VpnService() {
         val parts = arg.split(',')
         when (parts.getOrNull(1)) {
             "CONNECTED" -> {
+                reconnectAttempts = 0
+                disableBlocking()
                 VpnState.set(VpnState.Status.CONNECTED, profile?.name ?: "")
                 main.post { goForeground(profile?.name ?: "", connected = true) }
             }
@@ -263,6 +268,7 @@ class OpenVpnService : VpnService() {
             Tunnel.applyPerApp(b, this)
             b.setConfigureIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             val pfd = b.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
+            disableBlocking() // the real tunnel replaces any kill-switch blocking interface
             // hand the tun fd to openvpn together with the reply
             val conn = mgmt ?: return
             conn.setFileDescriptorsForSend(arrayOf(pfd.fileDescriptor))
@@ -324,6 +330,52 @@ class OpenVpnService : VpnService() {
         return (x and m) == (y and m)
     }
 
+    /**
+     * The openvpn process exited unexpectedly. Depending on settings:
+     *  - neither option on → report and stop (traffic flows again);
+     *  - kill switch on     → bring up a blocking interface so no traffic leaks;
+     *  - auto-reconnect on  → relaunch openvpn after a short delay (capped, skips auth failures).
+     */
+    private fun onProcessDied() {
+        if (stopping) return
+        val store = Store.get(this)
+        val err = lastError()
+        val authFail = err.contains("auth", true) && err.contains("fail", true)
+        if (authFail || (!store.autoReconnect && !store.killSwitch)) { fail(err); return }
+        if (store.killSwitch) enableBlocking()
+        VpnState.set(VpnState.Status.CONNECTING, profile?.name ?: "")
+        main.post { goForeground(profile?.name ?: "", connected = false) }
+        if (store.autoReconnect) {
+            if (++reconnectAttempts > 20) { fail(err); return }
+            val p = profile ?: return
+            worker.execute {
+                try { Thread.sleep(3000) } catch (_: Exception) { }
+                if (stopping) return@execute
+                try { killProcess(); run(p) } catch (e: Throwable) { if (!stopping) onProcessDied() }
+            }
+        }
+        // kill-switch only: stay blocked until the user disconnects
+    }
+
+    private fun enableBlocking() {
+        if (blockingTun != null) return
+        try {
+            val b = Builder()
+                .setSession(profile?.name ?: getString(R.string.app_name))
+                .setMtu(1500)
+                .addAddress("10.10.14.1", 30)
+                .addRoute("0.0.0.0", 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) b.setMetered(false)
+            Tunnel.applyPerApp(b, this)
+            blockingTun = b.establish()
+        } catch (e: Exception) { Log.w(TAG, "blocking tun failed", e) }
+    }
+
+    private fun disableBlocking() {
+        try { blockingTun?.close() } catch (_: Exception) { }
+        blockingTun = null
+    }
+
     private fun fail(msg: String) {
         if (stopping) return
         stopVpn(msg)
@@ -331,6 +383,7 @@ class OpenVpnService : VpnService() {
 
     private fun stopVpn(error: String?) {
         stopping = true
+        disableBlocking()
         VpnState.set(VpnState.Status.STOPPED, profile?.name ?: "", error)
         main.post { stopForegroundCompat() }
         Thread {
@@ -356,6 +409,7 @@ class OpenVpnService : VpnService() {
 
     override fun onDestroy() {
         stopping = true
+        disableBlocking()
         Thread { killProcess() }.start()
         worker.shutdownNow()
         running = false

@@ -139,6 +139,10 @@
     <string name="share_app">اشتراک‌گذاری برنامه</string>
     <string name="connect_on_boot">اتصال خودکار هنگام روشن شدن</string>
     <string name="connect_on_boot_desc">با روشن شدن گوشی، به آخرین سرور وصل شود</string>
+    <string name="kill_switch">قطع اینترنت هنگام افتادن اتصال</string>
+    <string name="kill_switch_desc">اگر وی‌پی‌ان قطع شد، تا وصل شدن دوباره اینترنت بسته بماند</string>
+    <string name="auto_reconnect">اتصال مجدد خودکار</string>
+    <string name="auto_reconnect_desc">اگر اتصال افتاد، خودکار دوباره وصل شود</string>
     <string name="bg_update">به‌روزرسانی ساب در پس‌زمینه</string>
     <string name="bg_update_desc">هر چند ساعت، ساب‌های فعال خودکار تازه شوند</string>
     <string name="backup">پشتیبان‌گیری</string>

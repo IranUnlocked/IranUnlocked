@@ -138,6 +138,10 @@
     <string name="share_app">Share app</string>
     <string name="connect_on_boot">Auto-connect on startup</string>
     <string name="connect_on_boot_desc">Connect to the last server when the device boots</string>
+    <string name="kill_switch">Block internet if VPN drops</string>
+    <string name="kill_switch_desc">Keep traffic blocked until the VPN reconnects</string>
+    <string name="auto_reconnect">Auto-reconnect</string>
+    <string name="auto_reconnect_desc">Reconnect automatically if the tunnel drops</string>
     <string name="bg_update">Background subscription update</string>
     <string name="bg_update_desc">Refresh enabled subscriptions every few hours</string>
     <string name="backup">Backup</string>

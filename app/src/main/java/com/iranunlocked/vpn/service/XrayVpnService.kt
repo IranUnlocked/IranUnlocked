@@ -21,6 +21,9 @@ import com.iranunlocked.vpn.ui.MainActivity
 class XrayVpnService : VpnService() {
 
     @Volatile private var tun: ParcelFileDescriptor? = null
+    @Volatile private var stopping = false
+    @Volatile private var lastConfig: String? = null
+    @Volatile private var watchdog: Thread? = null
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -53,6 +56,7 @@ class XrayVpnService : VpnService() {
             return
         }
         VpnState.set(VpnState.Status.CONNECTING, profile.name)
+        stopping = false
 
         // all core work runs on one background thread, in order; the main thread never waits
         worker.execute {
@@ -62,8 +66,10 @@ class XrayVpnService : VpnService() {
                 val fd = tun ?: establish(store, profile.name).also { tun = it }
                 val config = ConfigBuilder.build(profile, opts, withTun = true)
                 XrayCore.start(this, config, fd.fd)
+                lastConfig = config
                 VpnState.set(VpnState.Status.CONNECTED, profile.name)
                 goForeground(profile.name, connected = true)
+                startWatchdog(profile.name)
             } catch (e: Throwable) {
                 Log.e(TAG, "start failed", e)
                 XrayCore.stop()
@@ -96,7 +102,41 @@ class XrayVpnService : VpnService() {
         return builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
     }
 
+    /**
+     * Watches the core after a successful connect. On an unexpected drop:
+     *  - neither option on  → stop (traffic flows normally again);
+     *  - kill switch on      → keep the tun open with no core, so all traffic is blocked;
+     *  - auto-reconnect on   → restart the core on the same tun, retrying every 6s.
+     */
+    private fun startWatchdog(name: String) {
+        if (watchdog?.isAlive == true) return
+        val t = Thread {
+            while (!stopping) {
+                try { Thread.sleep(6000) } catch (_: InterruptedException) { break }
+                if (stopping || XrayCore.isRunning) continue
+                val store = Store.get(this)
+                if (!store.autoReconnect && !store.killSwitch) { main.post { stopVpn() }; break }
+                VpnState.set(VpnState.Status.CONNECTING, name) // reconnecting / blocked
+                if (store.autoReconnect) {
+                    val cfg = lastConfig; val fd = tun
+                    if (cfg != null && fd != null) {
+                        try {
+                            XrayCore.start(this, cfg, fd.fd)
+                            VpnState.set(VpnState.Status.CONNECTED, name)
+                            main.post { goForeground(name, connected = true) }
+                        } catch (_: Exception) { /* retry next tick; tun stays blocking */ }
+                    }
+                }
+            }
+        }
+        t.isDaemon = true
+        watchdog = t
+        t.start()
+    }
+
     private fun stopVpn() {
+        stopping = true
+        watchdog?.interrupt()
         VpnState.set(VpnState.Status.STOPPED)
         stopForegroundCompat()
         worker.execute {
@@ -117,6 +157,8 @@ class XrayVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        stopping = true
+        watchdog?.interrupt()
         // never block the main thread here; finish the cleanup in the background
         worker.execute {
             XrayCore.stop()

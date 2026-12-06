@@ -187,6 +187,16 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("bg_update", false)
         set(v) = prefs.edit().putBoolean("bg_update", v).apply()
 
+    /** Block all traffic (fail closed) if the tunnel drops, until it reconnects or the user stops. */
+    var killSwitch: Boolean
+        get() = prefs.getBoolean("kill_switch", false)
+        set(v) = prefs.edit().putBoolean("kill_switch", v).apply()
+
+    /** Automatically reconnect the current server if the tunnel drops unexpectedly. */
+    var autoReconnect: Boolean
+        get() = prefs.getBoolean("auto_reconnect", false)
+        set(v) = prefs.edit().putBoolean("auto_reconnect", v).apply()
+
     var sortByPing: Boolean
         get() = prefs.getBoolean("sort_by_ping", true)
         set(v) = prefs.edit().putBoolean("sort_by_ping", v).apply()
