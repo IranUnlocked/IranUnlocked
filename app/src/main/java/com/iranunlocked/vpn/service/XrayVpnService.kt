@@ -1,0 +1,202 @@
+package com.iranunlocked.vpn.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import com.iranunlocked.vpn.R
+import com.iranunlocked.vpn.core.ConfigBuilder
+import com.iranunlocked.vpn.core.XrayCore
+import com.iranunlocked.vpn.data.Store
+import com.iranunlocked.vpn.ui.MainActivity
+
+class XrayVpnService : VpnService() {
+
+    private var tun: ParcelFileDescriptor? = null
+    private val lock = Any()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopVpn()
+                return START_NOT_STICKY
+            }
+            else -> startVpn()
+        }
+        return START_STICKY
+    }
+
+    private fun startVpn() {
+        val store = Store.get(this)
+        val profile = store.profile(store.selectedId)
+        // must call startForeground() quickly after startForegroundService(), even on failure
+        goForeground(profile?.name ?: "", connected = false)
+        if (profile == null) {
+            VpnState.set(VpnState.Status.STOPPED, "", getString(R.string.no_server_selected))
+            stopForegroundCompat()
+            stopSelf()
+            return
+        }
+        VpnState.set(VpnState.Status.CONNECTING, profile.name)
+
+        Thread {
+            synchronized(lock) {
+                try {
+                    XrayCore.stop()
+                    closeTun()
+                    val opts = store.coreOptions()
+                    val builder = Builder()
+                        .setSession(profile.name.ifEmpty { getString(R.string.app_name) })
+                        .setMtu(opts.mtu)
+                        .addAddress("10.10.14.1", 30)
+                        .addRoute("0.0.0.0", 0)
+                    if (opts.ipv6) {
+                        builder.addAddress("fd66:6969:6969::1", 126)
+                        builder.addRoute("::", 0)
+                    }
+                    val dns = opts.dnsServers.firstOrNull { it.matches(Regex("^[0-9.]+$")) } ?: "1.1.1.1"
+                    builder.addDnsServer(dns)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
+                    configurePerApp(builder, store)
+                    builder.setConfigureIntent(
+                        PendingIntent.getActivity(
+                            this, 0, Intent(this, MainActivity::class.java),
+                            PendingIntent.FLAG_IMMUTABLE
+                        )
+                    )
+
+                    val fd = builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
+                    tun = fd
+                    val config = ConfigBuilder.build(profile, opts, withTun = true)
+                    XrayCore.start(this, config, fd.fd)
+                    VpnState.set(VpnState.Status.CONNECTED, profile.name)
+                    goForeground(profile.name, connected = true)
+                } catch (e: Throwable) {
+                    Log.e(TAG, "start failed", e)
+                    XrayCore.stop()
+                    closeTun()
+                    VpnState.set(VpnState.Status.STOPPED, profile.name, e.message ?: e.javaClass.simpleName)
+                    stopForegroundCompat()
+                    stopSelf()
+                }
+            }
+        }.start()
+    }
+
+    private fun configurePerApp(builder: Builder, store: Store) {
+        val self = packageName
+        val mode = store.perAppMode
+        val apps = store.perAppList - self
+        when {
+            mode == "proxy" && apps.isNotEmpty() -> apps.forEach {
+                try { builder.addAllowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { }
+            }
+            mode == "bypass" -> {
+                builder.addDisallowedApplication(self)
+                apps.forEach {
+                    try { builder.addDisallowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { }
+                }
+            }
+            // our own traffic (the Xray core itself) must never go back into the tunnel
+            else -> builder.addDisallowedApplication(self)
+        }
+    }
+
+    private fun stopVpn() {
+        Thread {
+            synchronized(lock) {
+                XrayCore.stop()
+                closeTun()
+            }
+            VpnState.set(VpnState.Status.STOPPED)
+            stopForegroundCompat()
+            stopSelf()
+        }.start()
+    }
+
+    private fun closeTun() {
+        try { tun?.close() } catch (_: Exception) { }
+        tun = null
+    }
+
+    override fun onRevoke() {
+        stopVpn()
+    }
+
+    override fun onDestroy() {
+        synchronized(lock) {
+            XrayCore.stop()
+            closeTun()
+        }
+        if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- notification
+
+    private fun goForeground(name: String, connected: Boolean) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, XrayVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        @Suppress("DEPRECATION")
+        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
+        else Notification.Builder(this)
+        val n = b.setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle(getString(if (connected) R.string.connected else R.string.connecting))
+            .setContentText(name)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.disconnect), stop).build())
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+        else @Suppress("DEPRECATION") stopForeground(true)
+    }
+
+    companion object {
+        private const val TAG = "XrayVpnService"
+        private const val CHANNEL = "vpn"
+        private const val NOTIF_ID = 1
+        const val ACTION_START = "com.iranunlocked.vpn.START"
+        const val ACTION_STOP = "com.iranunlocked.vpn.STOP"
+
+        /** Caller must have already obtained VPN permission via VpnService.prepare(). */
+        fun start(ctx: Context) {
+            val i = Intent(ctx, XrayVpnService::class.java).setAction(ACTION_START)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+        }
+
+        fun stop(ctx: Context) {
+            try {
+                ctx.startService(Intent(ctx, XrayVpnService::class.java).setAction(ACTION_STOP))
+            } catch (e: Exception) {
+                Log.w(TAG, "stop failed", e)
+            }
+        }
+    }
+}

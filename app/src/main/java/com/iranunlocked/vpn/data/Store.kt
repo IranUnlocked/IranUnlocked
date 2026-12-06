@@ -1,0 +1,166 @@
+package com.iranunlocked.vpn.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.iranunlocked.vpn.core.CoreOptions
+import org.json.JSONArray
+import java.io.File
+
+/** Simple JSON/SharedPreferences persistence. All methods are synchronized. */
+class Store private constructor(private val ctx: Context) {
+
+    private val prefs: SharedPreferences = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val profilesFile = File(ctx.filesDir, "profiles.json")
+    private val subsFile = File(ctx.filesDir, "subscriptions.json")
+    private var cache: MutableList<Profile>? = null
+
+    // ------------------------------------------------------------ profiles
+
+    @Synchronized
+    fun profiles(): MutableList<Profile> {
+        cache?.let { return ArrayList(it) }
+        val list = ArrayList<Profile>()
+        if (profilesFile.exists()) {
+            try {
+                val arr = JSONArray(profilesFile.readText())
+                for (i in 0 until arr.length()) list.add(Profile.fromJson(arr.getJSONObject(i)))
+            } catch (_: Exception) { }
+        }
+        cache = list
+        return ArrayList(list)
+    }
+
+    @Synchronized
+    fun saveProfiles(list: List<Profile>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        val tmp = File(profilesFile.path + ".tmp")
+        tmp.writeText(arr.toString())
+        tmp.renameTo(profilesFile)
+        cache = ArrayList(list)
+    }
+
+    @Synchronized
+    fun addProfiles(newOnes: List<Profile>): Int {
+        val list = profiles()
+        val existing = list.map { it.link }.toHashSet()
+        var added = 0
+        for (p in newOnes) {
+            if (p.link.isNotEmpty() && existing.contains(p.link)) continue
+            list.add(p)
+            existing.add(p.link)
+            added++
+        }
+        saveProfiles(list)
+        return added
+    }
+
+    @Synchronized
+    fun updateDelay(id: String, delay: Long) {
+        val list = profiles()
+        list.firstOrNull { it.id == id }?.delay = delay
+        saveProfiles(list)
+    }
+
+    @Synchronized
+    fun updateDelays(delays: Map<String, Long>) {
+        val list = profiles()
+        list.forEach { p -> delays[p.id]?.let { p.delay = it } }
+        saveProfiles(list)
+    }
+
+    @Synchronized
+    fun deleteProfile(id: String) = saveProfiles(profiles().filter { it.id != id })
+
+    fun profile(id: String?): Profile? = if (id == null) null else profiles().firstOrNull { it.id == id }
+
+    var selectedId: String?
+        get() = prefs.getString("selected", null)
+        set(v) = prefs.edit().putString("selected", v).apply()
+
+    // ------------------------------------------------------------ subscriptions
+
+    @Synchronized
+    fun subscriptions(): MutableList<Subscription> {
+        val list = ArrayList<Subscription>()
+        if (subsFile.exists()) {
+            try {
+                val arr = JSONArray(subsFile.readText())
+                for (i in 0 until arr.length()) list.add(Subscription.fromJson(arr.getJSONObject(i)))
+            } catch (_: Exception) { }
+        }
+        return list
+    }
+
+    @Synchronized
+    fun saveSubscriptions(list: List<Subscription>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        subsFile.writeText(arr.toString())
+    }
+
+    // ------------------------------------------------------------ settings
+
+    var bypassIran: Boolean
+        get() = prefs.getBoolean("bypass_iran", true)
+        set(v) = prefs.edit().putBoolean("bypass_iran", v).apply()
+
+    var blockAds: Boolean
+        get() = prefs.getBoolean("block_ads", false)
+        set(v) = prefs.edit().putBoolean("block_ads", v).apply()
+
+    var blockQuic: Boolean
+        get() = prefs.getBoolean("block_quic", true)
+        set(v) = prefs.edit().putBoolean("block_quic", v).apply()
+
+    var ipv6: Boolean
+        get() = prefs.getBoolean("ipv6", false)
+        set(v) = prefs.edit().putBoolean("ipv6", v).apply()
+
+    var dns: String
+        get() = prefs.getString("dns", "1.1.1.1,8.8.8.8") ?: "1.1.1.1,8.8.8.8"
+        set(v) = prefs.edit().putString("dns", v).apply()
+
+    var mtu: Int
+        get() = prefs.getInt("mtu", 1500)
+        set(v) = prefs.edit().putInt("mtu", v).apply()
+
+    var pingUrl: String
+        get() = prefs.getString("ping_url", DEFAULT_PING_URL) ?: DEFAULT_PING_URL
+        set(v) = prefs.edit().putString("ping_url", v).apply()
+
+    /** "off", "proxy" (only selected apps use VPN), "bypass" (selected apps skip VPN) */
+    var perAppMode: String
+        get() = prefs.getString("per_app_mode", "off") ?: "off"
+        set(v) = prefs.edit().putString("per_app_mode", v).apply()
+
+    var perAppList: Set<String>
+        get() = prefs.getStringSet("per_app_list", emptySet())?.toSet() ?: emptySet()
+        set(v) = prefs.edit().putStringSet("per_app_list", HashSet(v)).apply()
+
+    var autoUpdateSubs: Boolean
+        get() = prefs.getBoolean("auto_update_subs", true)
+        set(v) = prefs.edit().putBoolean("auto_update_subs", v).apply()
+
+    var sortByPing: Boolean
+        get() = prefs.getBoolean("sort_by_ping", false)
+        set(v) = prefs.edit().putBoolean("sort_by_ping", v).apply()
+
+    fun coreOptions() = CoreOptions(
+        bypassIran = bypassIran,
+        blockAds = blockAds,
+        blockQuic = blockQuic,
+        dnsServers = dns.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() },
+        mtu = mtu,
+        ipv6 = ipv6,
+    )
+
+    companion object {
+        const val DEFAULT_PING_URL = "https://www.gstatic.com/generate_204"
+
+        @Volatile private var instance: Store? = null
+        fun get(ctx: Context): Store = instance ?: synchronized(this) {
+            instance ?: Store(ctx.applicationContext).also { instance = it }
+        }
+    }
+}
