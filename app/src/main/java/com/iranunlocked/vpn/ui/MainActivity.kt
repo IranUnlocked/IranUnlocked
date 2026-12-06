@@ -27,7 +27,11 @@ class MainActivity : BaseActivity() {
     private lateinit var serverFlag: FlagView
     private lateinit var serverName: TextView
     private lateinit var serverInfo: TextView
+    private lateinit var serverCard: View
     private lateinit var pingText: TextView
+    private var downWater: WaterView? = null
+    private var upWater: WaterView? = null
+    private var pingBars: BarsView? = null
     private lateinit var activationText: TextView
     private lateinit var activationIcon: ImageView
     private var protocolText: TextView? = null
@@ -56,7 +60,14 @@ class MainActivity : BaseActivity() {
         serverFlag = findViewById(R.id.serverFlag)
         serverName = findViewById(R.id.serverName)
         serverInfo = findViewById(R.id.serverInfo)
+        serverCard = findViewById(R.id.serverCard)
+        serverName.visibility = View.GONE // home shows the flag, not the config name
         pingText = findViewById(R.id.pingText)
+        downWater = findViewById(R.id.downWater)
+        upWater = findViewById(R.id.upWater)
+        pingBars = findViewById(R.id.pingBars)
+        downWater?.setWater(getColor(R.color.download))
+        upWater?.setWater(getColor(R.color.upload))
         activationText = findViewById(R.id.activationText)
         activationIcon = findViewById(R.id.activationIcon)
         autoIcon = findViewById(R.id.autoIcon)
@@ -384,14 +395,16 @@ class MainActivity : BaseActivity() {
         val p = store.profile(store.selectedId)
         if (p == null) {
             serverFlag.emoji = "🌐"
-            serverName.setText(R.string.select_server)
             serverInfo.setText(R.string.tap_choose_server)
+            serverCard.setBackgroundResource(R.drawable.bg_ticket)
+            pingBars?.setPing(0)
         } else {
             val code = p.countryCode
             serverFlag.emoji = Ui.flagEmoji(code)
-            serverName.text = p.name
             val ping = if (p.delay > 0) " · " + getString(R.string.ping_ms, p.delay.toInt()) else ""
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
+            tintServerCard(Ui.flagColor(code))
+            pingBars?.setPing(if (p.delay > 0) p.delay else 0)
         }
         pingText.text = if (p != null && p.delay > 0) getString(R.string.ping_ms, p.delay.toInt()) else "—"
         pingText.setTextColor(getColor(when {
@@ -427,11 +440,31 @@ class MainActivity : BaseActivity() {
             val (rx, tx) = VpnState.traffic()
             downText.text = Ui.formatBytes(rx)
             upText.text = Ui.formatBytes(tx)
+            downWater?.setLevel(waterLevel(rx))
+            upWater?.setLevel(waterLevel(tx))
         } else {
             timer.text = "· 00:00:00"
             downText.text = "0 B"
             upText.text = "0 B"
+            downWater?.setLevel(0f)
+            upWater?.setLevel(0f)
         }
+    }
+
+    /** Tints the server card to the flag color: a subtle fill plus a solid border. */
+    private fun tintServerCard(color: Int) {
+        val bg = android.graphics.drawable.GradientDrawable()
+        bg.cornerRadius = Ui.dp(this, 14f).toFloat()
+        bg.setColor(Ui.blend(color, getColor(R.color.card), 0.32f))
+        bg.setStroke(Ui.dp(this, 1.5f), color)
+        serverCard.background = bg
+    }
+
+    /** Maps bytes to a 0..1 water level on a log scale (fills gradually, caps near ~500 MB). */
+    private fun waterLevel(bytes: Long): Float {
+        if (bytes <= 0) return 0f
+        val cap = Math.log10(1.0 + 524_288_000.0)
+        return (Math.log10(1.0 + bytes.toDouble()) / cap).coerceIn(0.0, 1.0).toFloat()
     }
 
     companion object {

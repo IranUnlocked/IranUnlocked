@@ -96,35 +96,88 @@
                 android:textSize="11sp"
                 android:visibility="gone" />
 
-            <!-- telemetry strip: download | upload | ping -->
+            <!-- telemetry strip: download | upload | ping (animated) -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="68dp"
                 android:layout_marginTop="14dp"
                 android:background="@drawable/bg_card"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp">
+                android:orientation="horizontal">
 
-                <LinearLayout style="@style/Stat">
-                    <TextView android:id="@+id/downText" style="@style/StatValue" android:text="0 B" />
-                    <TextView style="@style/StatLabel" android:text="@string/download" />
-                </LinearLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <com.iranunlocked.vpn.ui.WaterView
+                        android:id="@+id/downWater"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <TextView android:id="@+id/downText" style="@style/StatValue" android:text="0 B" />
+                        <TextView style="@style/StatLabel" android:text="@string/download" />
+                    </LinearLayout>
+                </FrameLayout>
 
                 <View style="@style/StatDivider" />
 
-                <LinearLayout style="@style/Stat">
-                    <TextView android:id="@+id/upText" style="@style/StatValue" android:text="0 B" />
-                    <TextView style="@style/StatLabel" android:text="@string/upload" />
-                </LinearLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <com.iranunlocked.vpn.ui.WaterView
+                        android:id="@+id/upWater"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <TextView android:id="@+id/upText" style="@style/StatValue" android:text="0 B" />
+                        <TextView style="@style/StatLabel" android:text="@string/upload" />
+                    </LinearLayout>
+                </FrameLayout>
 
                 <View style="@style/StatDivider" />
 
-                <LinearLayout style="@style/Stat">
-                    <TextView android:id="@+id/pingText" style="@style/StatValue" android:text="—" />
-                    <TextView style="@style/StatLabel" android:text="@string/ping" />
-                </LinearLayout>
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <com.iranunlocked.vpn.ui.BarsView
+                        android:id="@+id/pingBars"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="12dp"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="10dp" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <TextView android:id="@+id/pingText" style="@style/StatValue" android:text="—" />
+                        <TextView style="@style/StatLabel" android:text="@string/ping" />
+                    </LinearLayout>
+                </FrameLayout>
             </LinearLayout>
 
             <!-- server ticket -->

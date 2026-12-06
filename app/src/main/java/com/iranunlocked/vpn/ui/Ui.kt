@@ -78,6 +78,39 @@ object Ui {
         return String(a) + String(b)
     }
 
+    /** A representative flag color for a country code (for tinting). Falls back to a neutral slate. */
+    fun flagColor(code: String?): Int {
+        val c = code?.uppercase() ?: return 0xFF3A3F4B.toInt()
+        val v: Long = when (c) {
+            "DE" -> 0xFFDD0000; "NL" -> 0xFFAE1C28; "US" -> 0xFF3C3B6E; "GB" -> 0xFF012169
+            "FR" -> 0xFF0055A4; "FI" -> 0xFF003580; "SE" -> 0xFF006AA7; "NO" -> 0xFFBA0C2F
+            "PL" -> 0xFFDC143C; "RO" -> 0xFF002B7F; "CY" -> 0xFFD57800; "EE" -> 0xFF0072CE
+            "ES" -> 0xFFAA151B; "RU" -> 0xFF0039A6; "KZ" -> 0xFF00AFCA; "HU" -> 0xFFCD2A3E
+            "BE" -> 0xFFEF3340; "TR" -> 0xFFE30A17; "AE" -> 0xFF00732F; "CA" -> 0xFFD80621
+            "JP" -> 0xFFBC002D; "SG" -> 0xFFEF3340; "CH" -> 0xFFD52B1E; "IR" -> 0xFF239F40
+            "GT" -> 0xFF4997D0; "PE" -> 0xFFD91023; "AT" -> 0xFFED2939; "IT" -> 0xFF008C45
+            "UA" -> 0xFF0057B7; "IN" -> 0xFFFF9933; "AU" -> 0xFF00247D; "LT" -> 0xFF006A44
+            "LV" -> 0xFF9E3039; "DK" -> 0xFFC8102E; "IE" -> 0xFF169B62; "PT" -> 0xFF046A38
+            "CZ" -> 0xFF11457E; "SK" -> 0xFF0B4EA2; "BG" -> 0xFF00966E; "GR" -> 0xFF0D5EAF
+            "MD" -> 0xFF0046AE; "RS" -> 0xFFC6363C; "AM" -> 0xFF0033A0; "AZ" -> 0xFF00B5E2
+            "GE" -> 0xFFCE1126; "HK" -> 0xFFDE2910; "KR" -> 0xFF003478; "TW" -> 0xFF000095
+            "BR" -> 0xFF009C3B; "MX" -> 0xFF006847; "AR" -> 0xFF74ACDF; "ZA" -> 0xFF007A4D
+            "IL" -> 0xFF0038B8; "SA" -> 0xFF006C35; "QA" -> 0xFF8A1538; "OM" -> 0xFF008000
+            "MY" -> 0xFF010066; "ID" -> 0xFFCE1126; "TH" -> 0xFF2D2A4A; "VN" -> 0xFFDA251D
+            "PH" -> 0xFF0038A8; "LU" -> 0xFF00A1DE; "IS" -> 0xFF02529C; "HR" -> 0xFF171796
+            else -> 0xFF3A3F4B
+        }
+        return v.toInt()
+    }
+
+    /** Blends [color] over [base] at [ratio] (0..1 of color). Used to tint a dark card. */
+    fun blend(color: Int, base: Int, ratio: Float): Int {
+        val r = ((color shr 16 and 0xFF) * ratio + (base shr 16 and 0xFF) * (1 - ratio)).toInt()
+        val g = ((color shr 8 and 0xFF) * ratio + (base shr 8 and 0xFF) * (1 - ratio)).toInt()
+        val b = ((color and 0xFF) * ratio + (base and 0xFF) * (1 - ratio)).toInt()
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
     fun countryName(ctx: Context, code: String?): String {
         if (code == null) return ctx.getString(com.iranunlocked.vpn.R.string.other_country)
         return try {
