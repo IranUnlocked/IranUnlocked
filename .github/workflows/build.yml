@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Use preinstalled Android SDK
         run: |
@@ -68,7 +69,7 @@ jobs:
           export VERSION_NAME="$(TZ=Asia/Tehran date +%Y.%-m.%-d) - b${COUNT}"
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleRelease)
           mkdir -p out
           for f in app/build/outputs/apk/release/*.apk; do
             n=$(basename "$f" | sed -e 's/^app-/IranUnlocked-/' -e 's/-release//')
