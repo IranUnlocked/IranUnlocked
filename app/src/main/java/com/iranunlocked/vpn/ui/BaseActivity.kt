@@ -473,6 +473,17 @@ abstract class BaseActivity : Activity() {
                 return
             }
         }
+        if (com.iranunlocked.vpn.core.JsonConfig.looksLike(text)) {
+            val ps = com.iranunlocked.vpn.core.JsonConfig.parse(text, null)
+            if (ps.isNotEmpty()) {
+                store.engine = "v2ray"
+                val added = store.addProfiles(ps)
+                if (store.profile(store.selectedId) == null) store.selectedId = ps.first().id
+                onDataChanged()
+                toast(getString(R.string.added_n, added))
+                return
+            }
+        }
         val profiles = LinkParser.parseMany(text)
         if (profiles.isNotEmpty()) {
             val added = store.addProfiles(profiles)
