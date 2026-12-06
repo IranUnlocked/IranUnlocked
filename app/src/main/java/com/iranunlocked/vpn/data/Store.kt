@@ -98,7 +98,7 @@ class Store private constructor(private val ctx: Context) {
 
     /** "v2ray" or "openvpn": which list the home screen and servers screen work with */
     var engine: String
-        get() = prefs.getString("engine", "v2ray") ?: "v2ray"
+        get() = prefs.getString("engine", "openvpn") ?: "openvpn"
         set(v) = prefs.edit().putString("engine", v).apply()
 
     /** Selected server of the current engine (each engine remembers its own). */
@@ -188,7 +188,7 @@ class Store private constructor(private val ctx: Context) {
 
     /** "system", "light" or "dark" */
     var theme: String
-        get() = prefs.getString("theme", "system") ?: "system"
+        get() = prefs.getString("theme", "dark") ?: "dark"
         set(v) = prefs.edit().putString("theme", v).commit().let { }
 
     var activationCode: String
