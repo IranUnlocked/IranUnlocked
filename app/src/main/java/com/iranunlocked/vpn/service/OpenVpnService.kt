@@ -295,10 +295,14 @@ class OpenVpnService : VpnService() {
 
     // ------------------------------------------------------------ helpers
 
+    /** The most useful line of OpenVPN's output (the real reason, not the generic "Exiting..." line). */
     private fun lastError(): String {
         val lines = synchronized(log) { log.toList() }
-        val hint = lines.lastOrNull { it.contains("ERROR", true) || it.contains("FATAL", true) || it.contains("Options error", true) }
-        return hint?.substringAfter(',')?.take(200) ?: getString(R.string.ovpn_failed)
+            .map { it.replace(Regex("^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\s*"), "").trim() }
+            .filter { it.isNotEmpty() && !it.contains("Exiting due to fatal error") && !it.startsWith("Use --help") }
+        val keys = listOf("Options error", "REMOVED OPTION", "ERROR", "error", "Cannot", "failed", "FATAL")
+        val hint = lines.lastOrNull { l -> keys.any { l.contains(it) } } ?: lines.lastOrNull()
+        return hint?.take(220) ?: getString(R.string.ovpn_failed)
     }
 
     private fun maskToPrefix(mask: String): Int {

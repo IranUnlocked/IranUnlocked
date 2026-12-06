@@ -17,6 +17,9 @@ object OvpnConfig {
         "user", "group", "daemon", "chroot", "writepid", "log", "log-append", "status", "syslog",
         "plugin", "dev-node", "block-outside-dns", "register-dns", "service", "machine-readable-output",
         "verb", "mute",
+        // removed in OpenVPN 2.5-2.7 (fatal there); OpenVPN Connect ignores them, so we do too
+        "client-cert-not-required", "no-replay", "compat-names", "no-name-remapping", "opt-verify",
+        "ncp-disable", "tls-remote", "max-routes",
     )
 
     fun looksLikeOvpn(text: String): Boolean {
@@ -64,24 +67,35 @@ object OvpnConfig {
     /** Removes unsafe/unsupported lines and appends the management settings the app needs. */
     fun prepare(text: String, managementSocket: String): String {
         val out = StringBuilder()
+        val inlineAuth = text.contains("<auth-user-pass>")
+        // a client certificate without its private key is fatal in OpenVPN 2.x; servers that
+        // ship such files don't require client certs (OpenVPN Connect ignores it), so drop it
+        val hasKey = text.contains("<key>") || text.contains("<pkcs12>") ||
+            directives(text).any { it[0] == "key" || it[0] == "pkcs12" }
+        val dropBlocks = if (hasKey) emptySet() else setOf("cert")
         var inBlock: String? = null
+        var skipping = false
         for (raw in text.lineSequence()) {
             val l = raw.trim()
             if (inBlock != null) {
-                out.append(raw).append('\n')
-                if (l == "</$inBlock>") inBlock = null
+                if (!skipping) out.append(raw).append('\n')
+                if (l == "</$inBlock>") { inBlock = null; skipping = false }
                 continue
             }
             if (l.startsWith("<") && l.endsWith(">") && !l.startsWith("</")) {
                 inBlock = l.trim('<', '>')
-                out.append(raw).append('\n')
+                skipping = inBlock in dropBlocks
+                if (!skipping) out.append(raw).append('\n')
                 continue
             }
             val parts = l.split(Regex("\\s+"))
             val key = parts.firstOrNull()?.removePrefix("--") ?: ""
             when {
                 key in DROP -> continue
-                key == "auth-user-pass" -> out.append("auth-user-pass\n") // credentials come from the app
+                key == "cert" && !hasKey -> continue
+                // credentials: from the inline <auth-user-pass> block if present, else asked by the app
+                key == "auth-user-pass" -> if (!inlineAuth) out.append("auth-user-pass\n")
+                key == "allow-compression" && parts.getOrNull(1) == "yes" -> out.append("allow-compression asym\n")
                 else -> out.append(raw).append('\n')
             }
         }

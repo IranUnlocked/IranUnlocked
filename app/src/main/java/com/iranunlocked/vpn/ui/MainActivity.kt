@@ -87,6 +87,7 @@ class MainActivity : BaseActivity() {
         super.onResume()
         VpnState.addListener(stateListener)
         renderState()
+        classify()
         main.post(ticker)
     }
 
@@ -96,7 +97,15 @@ class MainActivity : BaseActivity() {
         super.onPause()
     }
 
-    override fun onDataChanged() = renderState()
+    override fun onDataChanged() { renderState(); classify() }
+
+    private fun classify() {
+        val list = store.profiles()
+        if (list.none { it.geoCountry.isEmpty() }) return
+        Thread {
+            if (com.iranunlocked.vpn.core.CountryDetector.classifyOffline(this, list)) main.post { if (!isFinishing) renderState() }
+        }.start()
+    }
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
