@@ -154,7 +154,7 @@ class Store private constructor(private val ctx: Context) {
         set(v) = prefs.edit().putBoolean("auto_update_subs", v).apply()
 
     var sortByPing: Boolean
-        get() = prefs.getBoolean("sort_by_ping", false)
+        get() = prefs.getBoolean("sort_by_ping", true)
         set(v) = prefs.edit().putBoolean("sort_by_ping", v).apply()
 
     /** "system", "fa" or "en" */

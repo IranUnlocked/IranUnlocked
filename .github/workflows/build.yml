@@ -11,7 +11,42 @@ permissions:
   actions: read
 
 jobs:
+  openvpn-native:
+    runs-on: ubuntu-latest
+    env:
+      ICS_COMMIT: 406ca60e28a6a927064539c32f97a0b6839f8d3f
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Restore OpenVPN native libs
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: native-out
+          key: ovpn-native-${{ env.ICS_COMMIT }}-${{ hashFiles('scripts/build-openvpn.sh') }}
+
+      - name: Fetch ics-openvpn sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --filter=blob:none https://github.com/schwabe/ics-openvpn ics
+          cd ics
+          git checkout "$ICS_COMMIT"
+          git submodule update --init --filter=blob:none \
+            main/src/main/cpp/openvpn main/src/main/cpp/openssl main/src/main/cpp/fmt main/src/main/cpp/lz4
+
+      - name: Build OpenVPN for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-openvpn.sh ics native-out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openvpn-native
+          path: native-out
+
   build:
+    needs: openvpn-native
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,6 +64,12 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+
+      - name: Get OpenVPN native libs
+        uses: actions/download-artifact@v8
+        with:
+          name: openvpn-native
+          path: app/src/main/jniLibs
 
       - name: Download Xray core (libv2ray.aar) and geo files
         run: |

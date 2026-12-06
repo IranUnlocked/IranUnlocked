@@ -277,8 +277,12 @@ class ServersActivity : BaseActivity() {
         }
 
         val byCountry = visible.groupBy { it.countryCode ?: OTHER }
+        // countries with a working server first, fastest first; untested and unknown at the end
+        fun best(l: List<Profile>) = l.filter { it.delay > 0 }.minOfOrNull { it.delay } ?: Long.MAX_VALUE
         val ordered = byCountry.entries.sortedWith(
-            compareBy<Map.Entry<String, List<Profile>>> { it.key == OTHER }.thenByDescending { it.value.size }
+            compareBy<Map.Entry<String, List<Profile>>> { it.key == OTHER }
+                .thenBy { if (store.sortByPing) best(it.value) else 0L }
+                .thenByDescending { it.value.size }
         )
         for ((code, list) in ordered) content.addView(countryCard(code, list))
     }

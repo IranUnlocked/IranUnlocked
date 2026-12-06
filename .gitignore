@@ -7,3 +7,4 @@ local.properties
 *.keystore
 app/libs/*.aar
 app/src/main/assets/*.dat
+app/src/main/jniLibs/
