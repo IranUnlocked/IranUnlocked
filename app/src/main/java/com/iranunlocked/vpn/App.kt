@@ -33,18 +33,25 @@ class App : Application() {
 
     private fun addDefaultSubscription() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        if (prefs.getBoolean("default_sub_added", false)) return
         val store = Store.get(this)
-        val subs = store.subscriptions()
-        if (subs.none { it.url == DEFAULT_SUB }) {
-            subs.add(0, Subscription(name = "IranUnlocked", url = DEFAULT_SUB))
-            store.saveSubscriptions(subs)
+        for ((flag, name, url) in listOf(
+            Triple("default_sub_added", "IranUnlocked", DEFAULT_SUB),
+            Triple("default_ovpn_sub_added", "IranUnlocked OpenVPN", DEFAULT_OVPN_SUB),
+        )) {
+            if (prefs.getBoolean(flag, false)) continue
+            val subs = store.subscriptions()
+            if (subs.none { it.url == url }) {
+                subs.add(Subscription(name = name, url = url))
+                store.saveSubscriptions(subs)
+            }
+            prefs.edit().putBoolean(flag, true).apply()
         }
-        prefs.edit().putBoolean("default_sub_added", true).apply()
     }
 
     companion object {
         const val CRASH_FILE = "last_crash.txt"
         const val DEFAULT_SUB = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/Sub-IranUnlocked.txt"
+        const val DEFAULT_OVPN_SUB = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt"
+        val DEFAULT_SUBS = setOf(DEFAULT_SUB, DEFAULT_OVPN_SUB)
     }
 }

@@ -55,7 +55,8 @@ class SubscriptionsActivity : BaseActivity() {
         list.setPadding(Ui.dp(this, 12f), 0, Ui.dp(this, 12f), Ui.dp(this, 16f))
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.addView(defaultSubSwitch())
+        root.addView(defaultSubSwitch(com.iranunlocked.vpn.App.DEFAULT_SUB, R.string.default_sub_title, R.string.default_sub_desc))
+        root.addView(defaultSubSwitch(com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB, R.string.default_ovpn_sub_title, R.string.default_sub_desc))
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(screen(R.string.subscriptions, root,
             R.drawable.ic_add to { showEditDialog(this, null) { refresh(); update(store.subscriptions().takeLast(1)) } },
@@ -81,7 +82,7 @@ class SubscriptionsActivity : BaseActivity() {
     }
 
     /** The built-in IranUnlocked subscription is not listed; users can only switch it on or off. */
-    private fun defaultSubSwitch(): View {
+    private fun defaultSubSwitch(url: String, title: Int, desc: Int): View {
         val d = resources.displayMetrics.density
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
@@ -99,12 +100,12 @@ class SubscriptionsActivity : BaseActivity() {
         texts.orientation = LinearLayout.VERTICAL
         texts.setPadding((12 * d).toInt(), 0, (8 * d).toInt(), 0)
         val t1 = TextView(this)
-        t1.setText(R.string.default_sub_title)
+        t1.setText(title)
         t1.textSize = 14f
         t1.typeface = Ui.bold(this)
         t1.setTextColor(getColor(R.color.text))
         val t2 = TextView(this)
-        t2.setText(R.string.default_sub_desc)
+        t2.setText(desc)
         t2.textSize = 11f
         t2.typeface = Ui.regular(this)
         t2.setTextColor(getColor(R.color.text_secondary))
@@ -112,20 +113,18 @@ class SubscriptionsActivity : BaseActivity() {
         row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
 
         val sw = android.widget.Switch(this)
-        sw.isChecked = defaultSub()?.enabled ?: false
-        sw.setOnCheckedChangeListener { _, on -> setDefaultSub(on) }
+        sw.isChecked = store.subscriptions().firstOrNull { it.url == url }?.enabled ?: false
+        sw.setOnCheckedChangeListener { _, on -> setDefaultSub(url, on) }
         row.addView(sw)
         row.setOnClickListener { sw.toggle() }
         return row
     }
 
-    private fun defaultSub() = store.subscriptions().firstOrNull { it.url == com.iranunlocked.vpn.App.DEFAULT_SUB }
-
-    private fun setDefaultSub(on: Boolean) {
+    private fun setDefaultSub(url: String, on: Boolean) {
         val list = store.subscriptions()
-        var sub = list.firstOrNull { it.url == com.iranunlocked.vpn.App.DEFAULT_SUB }
+        var sub = list.firstOrNull { it.url == url }
         if (sub == null) {
-            sub = Subscription(name = "IranUnlocked", url = com.iranunlocked.vpn.App.DEFAULT_SUB)
+            sub = Subscription(name = if (url == com.iranunlocked.vpn.App.DEFAULT_SUB) "IranUnlocked" else "IranUnlocked OpenVPN", url = url)
             list.add(0, sub)
         }
         sub.enabled = on
@@ -135,12 +134,13 @@ class SubscriptionsActivity : BaseActivity() {
         } else {
             val ids = store.profiles().filter { it.subscriptionId == sub.id }.map { it.id }.toSet()
             if (store.selectedId in ids) store.selectedId = null
+            ids.forEach { com.iranunlocked.vpn.core.OvpnConfig.delete(this, it) }
             store.saveProfiles(store.profiles().filter { it.id !in ids })
         }
     }
 
     private fun refresh() {
-        subs = store.subscriptions().filter { it.url != com.iranunlocked.vpn.App.DEFAULT_SUB }
+        subs = store.subscriptions().filter { it.url !in com.iranunlocked.vpn.App.DEFAULT_SUBS }
         adapter.notifyDataSetChanged()
     }
 

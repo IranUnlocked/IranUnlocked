@@ -142,4 +142,5 @@
     <string name="empty_list_ovpn">هنوز کانفیگ OpenVPN اضافه نشده.\nفایل ‎.ovpn را از تلگرام با «Open with / اشتراک‌گذاری» به برنامه بفرستید یا با دکمه + وارد کنید.</string>
     <string name="edit_credentials">ویرایش نام کاربری و رمز</string>
     <string name="udp_no_ping">UDP</string>
+    <string name="default_ovpn_sub_title">سرورهای OpenVPN رایگان IranUnlocked</string>
 </resources>

@@ -42,10 +42,61 @@ object SubscriptionUpdater {
         throw last ?: RuntimeException("unknown error")
     }
 
+    /** A list of .ovpn file names/URLs (one per line), e.g. the index.txt built in the Sub repo. */
+    private fun ovpnIndex(body: String): List<String>? {
+        val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        if (lines.isEmpty()) return if (body.isBlank()) emptyList() else null
+        return if (lines.all { it.endsWith(".ovpn", true) || it.endsWith(".conf", true) }) lines else null
+    }
+
+    private fun resolve(base: String, entry: String): String {
+        if (entry.startsWith("http://") || entry.startsWith("https://")) return entry
+        val enc = java.net.URLEncoder.encode(entry, "UTF-8").replace("+", "%20")
+        return base.substringBeforeLast('/') + "/" + enc
+    }
+
+    /** Downloads every .ovpn in the list and replaces this subscription's OpenVPN servers. */
+    private fun updateOvpn(ctx: Context, sub: Subscription, entries: List<String>, single: String?): Result {
+        val store = Store.get(ctx)
+        val files = ArrayList<Pair<String, String>>() // text, file name
+        if (single != null) files.add(single to sub.name)
+        for (e in entries) {
+            try {
+                val text = fetch(resolve(sub.url, e))
+                if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) files.add(text to e.substringAfterLast('/'))
+            } catch (_: Exception) { }
+        }
+        if (files.isEmpty() && entries.isNotEmpty()) return Result(sub, 0, ctx.getString(com.iranunlocked.vpn.R.string.nothing_found))
+        synchronized(store) {
+            val old = store.profiles().filter { it.subscriptionId == sub.id }
+            val byName = old.associateBy { it.name }
+            val fresh = files.map { (text, name) ->
+                com.iranunlocked.vpn.core.OvpnConfig.toProfile(text, name).also { p ->
+                    p.subscriptionId = sub.id
+                    byName[p.name]?.let { o ->
+                        p.id = o.id // keeps the selection and saved credentials
+                        p.authUser = o.authUser; p.authPass = o.authPass
+                        if (o.address == p.address) { p.delay = o.delay; p.country = o.country; p.geoCountry = o.geoCountry }
+                    }
+                    com.iranunlocked.vpn.core.OvpnConfig.save(ctx, p.id, text)
+                }
+            }
+            val keep = fresh.map { it.id }.toSet()
+            old.filter { it.id !in keep }.forEach { com.iranunlocked.vpn.core.OvpnConfig.delete(ctx, it.id) }
+            store.saveProfiles(store.profiles().filter { it.subscriptionId != sub.id } + fresh)
+            val subs = store.subscriptions()
+            subs.firstOrNull { it.id == sub.id }?.lastUpdate = System.currentTimeMillis()
+            store.saveSubscriptions(subs)
+            return Result(sub, fresh.size, null)
+        }
+    }
+
     fun update(ctx: Context, sub: Subscription): Result {
         val store = Store.get(ctx)
         return try {
             val body = fetch(sub.url)
+            ovpnIndex(body)?.let { return updateOvpn(ctx, sub, it, null) }
+            if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(body)) return updateOvpn(ctx, sub, emptyList(), body)
             val parsed = LinkParser.parseMany(body)
             if (parsed.isEmpty()) return Result(sub, 0, ctx.getString(com.iranunlocked.vpn.R.string.nothing_found))
             parsed.forEach { it.subscriptionId = sub.id }
