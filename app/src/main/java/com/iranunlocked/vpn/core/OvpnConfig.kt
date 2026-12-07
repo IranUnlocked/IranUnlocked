@@ -67,6 +67,20 @@ object OvpnConfig {
         return lines[0] to lines[1]
     }
 
+    /**
+     * OpenVPN 2.x only accepts a fixed set of protocol tokens on `proto` / `remote` lines.
+     * CyberGhost (and some others) emit `udp-client`, which OpenVPN 3 (the Connect app) tolerates
+     * but the 2.x engine we bundle rejects as "bad protocol" — making the whole config fail to load.
+     * Map the unsupported `udp*-client`/`udp*-server` forms back to the plain `udp*` the engine knows.
+     * tcp-client / tcp-server are valid and left untouched.
+     */
+    private fun fixProto(p: String): String = when (p.lowercase()) {
+        "udp-client", "udp-server" -> "udp"
+        "udp4-client", "udp4-server" -> "udp4"
+        "udp6-client", "udp6-server" -> "udp6"
+        else -> p
+    }
+
     fun needsAuth(text: String): Boolean =
         directives(text).any { it[0] == "auth-user-pass" } && !text.contains("<auth-user-pass>")
 
@@ -104,6 +118,13 @@ object OvpnConfig {
                 // credentials: from the inline <auth-user-pass> block if present, else asked by the app
                 key == "auth-user-pass" -> if (!inlineAuth) out.append("auth-user-pass\n")
                 key == "allow-compression" && parts.getOrNull(1) == "yes" -> out.append("allow-compression asym\n")
+                // normalise unsupported protocol tokens (e.g. CyberGhost's udp-client)
+                key == "proto" && parts.size >= 2 ->
+                    out.append("proto ").append(fixProto(parts[1])).append('\n')
+                key == "remote" && parts.size >= 4 -> {
+                    val fixed = parts.toMutableList(); fixed[3] = fixProto(parts[3])
+                    out.append(fixed.joinToString(" ")).append('\n')
+                }
                 else -> out.append(raw).append('\n')
             }
         }
