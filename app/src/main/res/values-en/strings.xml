@@ -120,6 +120,7 @@
     <string name="default_sub_desc">Updated automatically by the IranUnlocked channel</string>
     <string name="free_subs">Free subscriptions</string>
     <string name="telegram_proxy">Telegram proxy</string>
+    <string name="need_proxy_for_telegram">Telegram won\'t open? Telegram proxy</string>
     <string name="loading">Loading…</string>
     <string name="failed">failed</string>
     <string name="testing_n">Testing %d proxies…</string>

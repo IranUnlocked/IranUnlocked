@@ -121,6 +121,7 @@
     <string name="default_sub_desc">به‌روزرسانی خودکار از کانال IranUnlocked</string>
     <string name="free_subs">ساب‌های رایگان</string>
     <string name="telegram_proxy">پروکسی تلگرام</string>
+    <string name="need_proxy_for_telegram">تلگرام باز نمی‌شود؟ پروکسی تلگرام</string>
     <string name="loading">در حال بارگذاری…</string>
     <string name="failed">ناموفق</string>
     <string name="testing_n">در حال تست %d پروکسی…</string>
