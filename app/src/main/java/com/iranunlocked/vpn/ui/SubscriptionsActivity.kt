@@ -26,6 +26,7 @@ import java.util.Date
 class SubscriptionsActivity : BaseActivity() {
 
     private var subs: List<Subscription> = emptyList()
+    private lateinit var header: LinearLayout
     private val adapter = object : BaseAdapter() {
         override fun getCount() = subs.size
         override fun getItem(position: Int) = subs[position]
@@ -52,15 +53,18 @@ class SubscriptionsActivity : BaseActivity() {
         list.clipToPadding = false
         list.setPadding(Ui.dp(this, 12f), 0, Ui.dp(this, 12f), Ui.dp(this, 16f))
 
-        val header = LinearLayout(this)
+        header = LinearLayout(this)
         header.orientation = LinearLayout.VERTICAL
-        header.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_SUB))
-        header.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB))
-        header.addView(freeSubsLabel())
-        for ((name, url) in com.iranunlocked.vpn.App.FREE_SUBS)
-            header.addView(builtinRow(name, hostOf(url), url))
+        buildHeaderRows()
         list.addHeaderView(header, null, false)
         list.adapter = adapter
+
+        // fetch the latest free-subs list from the remote file, then rebuild the toggles
+        Thread {
+            if (com.iranunlocked.vpn.data.SubscriptionUpdater.refreshFreeSubsIndex(this)) {
+                runOnUiThread { buildHeaderRows(); refresh() }
+            }
+        }.start()
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -166,8 +170,18 @@ class SubscriptionsActivity : BaseActivity() {
         }
     }
 
+    /** (Re)builds the pinned header: default subs + the current free-subs toggles. */
+    private fun buildHeaderRows() {
+        header.removeAllViews()
+        header.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_SUB))
+        header.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB))
+        header.addView(freeSubsLabel())
+        for ((name, url) in com.iranunlocked.vpn.App.freeSubsList(this))
+            header.addView(builtinRow(name, hostOf(url), url))
+    }
+
     private fun refresh() {
-        subs = store.subscriptions().filter { it.url !in com.iranunlocked.vpn.App.HIDDEN_SUBS }
+        subs = store.subscriptions().filter { it.url !in com.iranunlocked.vpn.App.hiddenSubs(this) }
         adapter.notifyDataSetChanged()
     }
 

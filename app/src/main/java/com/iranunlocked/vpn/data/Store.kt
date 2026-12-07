@@ -182,6 +182,11 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("connect_on_boot", false)
         set(v) = prefs.edit().putBoolean("connect_on_boot", v).apply()
 
+    /** Cached raw text of the remote free-subscriptions list. */
+    var freeSubsRaw: String
+        get() = prefs.getString("free_subs_raw", "") ?: ""
+        set(v) = prefs.edit().putString("free_subs_raw", v).apply()
+
     /** Periodically refresh enabled subscriptions in the background (JobScheduler). */
     var bgUpdate: Boolean
         get() = prefs.getBoolean("bg_update", false)

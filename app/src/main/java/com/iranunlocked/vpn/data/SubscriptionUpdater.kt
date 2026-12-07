@@ -49,6 +49,17 @@ object SubscriptionUpdater {
         return if (lines.all { it.endsWith(".ovpn", true) || it.endsWith(".conf", true) }) lines else null
     }
 
+    /** Fetches the remote free-subscriptions list and caches it. Returns true on success. */
+    fun refreshFreeSubsIndex(ctx: Context): Boolean {
+        return try {
+            val body = fetch(com.iranunlocked.vpn.App.FREE_SUBS_URL)
+            if (com.iranunlocked.vpn.App.parseFreeSubs(body).isNotEmpty()) {
+                Store.get(ctx).freeSubsRaw = body
+                true
+            } else false
+        } catch (_: Exception) { false }
+    }
+
     /** A subscription whose body is just a list of other http(s) subscription URLs (nested). */
     private fun subList(body: String): List<String>? {
         val lines = body.lines().map { it.trim() }

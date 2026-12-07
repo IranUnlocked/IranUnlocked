@@ -66,7 +66,10 @@ class App : Application() {
         const val DEFAULT_OVPN_SUB = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt"
         val DEFAULT_SUBS = setOf(DEFAULT_SUB, DEFAULT_OVPN_SUB)
 
-        /** Curated free V2Ray subscriptions, shown as on/off toggles (hidden from the list). */
+        /** Remote, editable list of free subscriptions; read by the app so changes need no update. */
+        const val FREE_SUBS_URL = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/free-subs.txt"
+
+        /** Built-in fallback used until the remote list is fetched. */
         val FREE_SUBS: List<Pair<String, String>> = listOf(
             "VPN-cat" to "https://raw.githubusercontent.com/ShadowException/VPN/refs/heads/main/configs/VPN-cat",
             "پترنیها" to "https://raw.githubusercontent.com/patterniha/Free-Configs/main/configs.txt",
@@ -77,8 +80,31 @@ class App : Application() {
             "انانیموس" to "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt",
         )
 
-        /** Built-in subscriptions hidden from the editable list (only toggleable). */
-        val HIDDEN_SUBS: Set<String> = DEFAULT_SUBS + FREE_SUBS.map { it.second }
+        /** Parses the free-subs list format: "name|url" per line, # comments ignored. */
+        fun parseFreeSubs(text: String): List<Pair<String, String>> {
+            val out = ArrayList<Pair<String, String>>()
+            for (raw in text.lines()) {
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("#")) continue
+                val i = line.indexOf('|')
+                if (i <= 0) continue
+                val name = line.substring(0, i).trim()
+                val url = line.substring(i + 1).trim()
+                if (url.startsWith("http")) out.add(name to url)
+            }
+            return out
+        }
+
+        /** The free-subs list to show: the fetched remote list if available, else the built-in one. */
+        fun freeSubsList(ctx: android.content.Context): List<Pair<String, String>> {
+            val cached = Store.get(ctx).freeSubsRaw
+            if (cached.isNotBlank()) parseFreeSubs(cached).let { if (it.isNotEmpty()) return it }
+            return FREE_SUBS
+        }
+
+        /** Subscriptions hidden from the editable list (defaults + whichever free subs are current). */
+        fun hiddenSubs(ctx: android.content.Context): Set<String> =
+            DEFAULT_SUBS + freeSubsList(ctx).map { it.second }
 
         /** Subscriptions removed from the app; cleaned up on startup if a user had them. */
         val REMOVED_SUBS: Set<String> = setOf(
