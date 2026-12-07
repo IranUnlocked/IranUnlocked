@@ -396,6 +396,7 @@ class MainActivity : BaseActivity() {
         if (p == null) {
             serverFlag.emoji = "🌐"
             serverInfo.setText(R.string.tap_choose_server)
+            serverInfo.setTextColor(getColor(R.color.text_secondary))
             serverCard.setBackgroundResource(R.drawable.bg_ticket)
             pingBars?.setPing(0)
         } else {
@@ -451,20 +452,24 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    /** Tints the server card to the flag color: a subtle fill plus a solid border. */
+    /** Fills the whole server card with the flag color; text switches to stay readable. */
     private fun tintServerCard(color: Int) {
+        val fill = Ui.blend(color, 0xFF000000.toInt(), 0.90f) // ~flag color, slightly deepened
         val bg = android.graphics.drawable.GradientDrawable()
         bg.cornerRadius = Ui.dp(this, 14f).toFloat()
-        bg.setColor(Ui.blend(color, getColor(R.color.card), 0.32f))
+        bg.setColor(fill)
         bg.setStroke(Ui.dp(this, 1.5f), color)
         serverCard.background = bg
+        // pick a text color that contrasts with the fill
+        val lum = (0.299 * (fill shr 16 and 0xFF) + 0.587 * (fill shr 8 and 0xFF) + 0.114 * (fill and 0xFF)) / 255.0
+        val onColor = if (lum > 0.6) 0xFF14140F.toInt() else 0xFFFFFFFF.toInt()
+        serverInfo.setTextColor(onColor)
     }
 
-    /** Maps bytes to a 0..1 water level on a log scale (fills gradually, caps near ~500 MB). */
+    /** Maps bytes to a 0..1 water level: starts near empty, rises gradually (linear, caps at ~1 GB). */
     private fun waterLevel(bytes: Long): Float {
         if (bytes <= 0) return 0f
-        val cap = Math.log10(1.0 + 524_288_000.0)
-        return (Math.log10(1.0 + bytes.toDouble()) / cap).coerceIn(0.0, 1.0).toFloat()
+        return (bytes.toDouble() / 1_073_741_824.0).coerceIn(0.0, 1.0).toFloat()
     }
 
     companion object {

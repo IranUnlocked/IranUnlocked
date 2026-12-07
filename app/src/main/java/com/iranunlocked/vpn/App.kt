@@ -13,6 +13,18 @@ class App : Application() {
         super.onCreate()
         installCrashLogger()
         addDefaultSubscription()
+        cleanupRemovedSubs()
+    }
+
+    /** Removes subscriptions that were dropped from the app (e.g. the unsupported WARP sub). */
+    private fun cleanupRemovedSubs() {
+        val store = Store.get(this)
+        val subs = store.subscriptions()
+        val gone = subs.filter { it.url in REMOVED_SUBS }
+        if (gone.isEmpty()) return
+        val ids = gone.map { it.id }.toSet()
+        store.saveSubscriptions(subs.filter { it.id !in ids })
+        store.saveProfiles(store.profiles().filter { it.subscriptionId !in ids })
     }
 
     /** Saves the stack trace of any crash so it can be shown (and copied) on the next launch. */
@@ -67,5 +79,10 @@ class App : Application() {
 
         /** Built-in subscriptions hidden from the editable list (only toggleable). */
         val HIDDEN_SUBS: Set<String> = DEFAULT_SUBS + FREE_SUBS.map { it.second }
+
+        /** Subscriptions removed from the app; cleaned up on startup if a user had them. */
+        val REMOVED_SUBS: Set<String> = setOf(
+            "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/warp"
+        )
     }
 }
