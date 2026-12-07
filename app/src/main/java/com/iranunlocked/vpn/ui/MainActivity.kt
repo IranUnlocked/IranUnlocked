@@ -397,6 +397,7 @@ class MainActivity : BaseActivity() {
             serverFlag.emoji = "🌐"
             serverInfo.setText(R.string.tap_choose_server)
             serverInfo.setTextColor(getColor(R.color.text_secondary))
+            serverInfo.setShadowLayer(0f, 0f, 0f, 0)
             serverCard.setBackgroundResource(R.drawable.bg_ticket)
             pingBars?.setPing(0)
         } else {
@@ -404,7 +405,7 @@ class MainActivity : BaseActivity() {
             serverFlag.emoji = Ui.flagEmoji(code)
             val ping = if (p.delay > 0) " · " + getString(R.string.ping_ms, p.delay.toInt()) else ""
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
-            tintServerCard(Ui.flagColor(code))
+            tintServerCard(code)
             pingBars?.setPing(if (p.delay > 0) p.delay else 0)
         }
         pingText.text = if (p != null && p.delay > 0) getString(R.string.ping_ms, p.delay.toInt()) else "—"
@@ -452,24 +453,26 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    /** Fills the whole server card with the flag color; text switches to stay readable. */
-    private fun tintServerCard(color: Int) {
-        val fill = Ui.blend(color, 0xFF000000.toInt(), 0.90f) // ~flag color, slightly deepened
-        val bg = android.graphics.drawable.GradientDrawable()
-        bg.cornerRadius = Ui.dp(this, 14f).toFloat()
-        bg.setColor(fill)
-        bg.setStroke(Ui.dp(this, 1.5f), color)
-        serverCard.background = bg
-        // pick a text color that contrasts with the fill
-        val lum = (0.299 * (fill shr 16 and 0xFF) + 0.587 * (fill shr 8 and 0xFF) + 0.114 * (fill and 0xFF)) / 255.0
-        val onColor = if (lum > 0.6) 0xFF14140F.toInt() else 0xFFFFFFFF.toInt()
-        serverInfo.setTextColor(onColor)
+    /** Fills the whole server card with a gradient of the flag's colors. */
+    private fun tintServerCard(code: String?) {
+        val r = Ui.dp(this, 14f).toFloat()
+        val grad = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, Ui.flagColors(code))
+        grad.cornerRadius = r
+        val scrim = android.graphics.drawable.GradientDrawable()  // keeps text readable over light bands
+        scrim.setColor(0x4D000000)
+        scrim.cornerRadius = r
+        scrim.setStroke(Ui.dp(this, 1.5f), 0x55000000)
+        serverCard.background = android.graphics.drawable.LayerDrawable(
+            arrayOf<android.graphics.drawable.Drawable>(grad, scrim))
+        serverInfo.setTextColor(0xFFFFFFFF.toInt())
+        serverInfo.setShadowLayer(Ui.dp(this, 3f).toFloat(), 0f, Ui.dp(this, 1f).toFloat(), 0xCC000000.toInt())
     }
 
-    /** Maps bytes to a 0..1 water level: starts near empty, rises gradually (linear, caps at ~1 GB). */
+    /** Maps bytes to a 0..1 water level: a small floor so it's visible, then rises slowly (caps ~1 GB). */
     private fun waterLevel(bytes: Long): Float {
         if (bytes <= 0) return 0f
-        return (bytes.toDouble() / 1_073_741_824.0).coerceIn(0.0, 1.0).toFloat()
+        return (0.14 + 0.86 * (bytes.toDouble() / 1_073_741_824.0)).coerceIn(0.0, 1.0).toFloat()
     }
 
     companion object {
