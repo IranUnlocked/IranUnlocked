@@ -59,14 +59,6 @@ object OvpnConfig {
         )
     }
 
-    /** Username/password from an inline <auth-user-pass> block, if present. */
-    fun inlineAuth(text: String): Pair<String, String>? {
-        val block = Regex("(?s)<auth-user-pass>(.*?)</auth-user-pass>").find(text)?.groupValues?.get(1) ?: return null
-        val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.size < 2) return null
-        return lines[0] to lines[1]
-    }
-
     fun needsAuth(text: String): Boolean =
         directives(text).any { it[0] == "auth-user-pass" } && !text.contains("<auth-user-pass>")
 

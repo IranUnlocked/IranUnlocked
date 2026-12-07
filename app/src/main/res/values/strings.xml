@@ -120,13 +120,6 @@
     <string name="default_sub_title">سرورهای رایگان IranUnlocked</string>
     <string name="default_sub_desc">به‌روزرسانی خودکار از کانال IranUnlocked</string>
     <string name="free_subs">ساب‌های رایگان</string>
-    <string name="telegram_proxy">پروکسی تلگرام</string>
-    <string name="need_proxy_for_telegram">تلگرام باز نمی‌شود؟ پروکسی تلگرام</string>
-    <string name="loading">در حال بارگذاری…</string>
-    <string name="failed">ناموفق</string>
-    <string name="testing_n">در حال تست %d پروکسی…</string>
-    <string name="proxies_alive">%1$d از %2$d پروکسی فعال</string>
-    <string name="tap_to_open_telegram">برای اتصال، در تلگرام باز کنید</string>
     <string name="update_checking">در حال بررسی نسخه جدید…</string>
     <string name="update_check_failed">بررسی نسخه جدید ناموفق بود</string>
     <string name="update_latest">آخرین نسخه را دارید</string>
