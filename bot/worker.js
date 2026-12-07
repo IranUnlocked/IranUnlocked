@@ -12,6 +12,11 @@
  *   WEBHOOK_SECRET   (secret)  any random string (letters/digits/_-), also protects /setup
  *   CHANNEL          (text)    @IranUnlocked
  *   VALID_DAYS       (text)    30
+ *   OWNER_ID         (text)    your Telegram numeric id (to use /stats in the bot) — optional
+ *
+ * KV (optional, for stats): bind a KV namespace named STATS (Workers → Settings → Bindings).
+ *   Stats are anonymous: only a per-device code + expiry are stored (no IP, no logs).
+ *   View them privately via  /stats?key=<WEBHOOK_SECRET>  or by sending /stats to the bot as OWNER_ID.
  */
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -32,6 +37,24 @@ export default {
       });
       await tg(env, "setMyCommands", { commands: [{ command: "start", description: "Activation / فعال‌سازی" }] });
       return new Response(JSON.stringify(r, null, 2), { headers: { "content-type": "application/json" } });
+    }
+
+    // Private stats page: open https://<worker>/stats?key=<WEBHOOK_SECRET>
+    if (url.pathname === "/stats") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return new Response("Bind a KV namespace named STATS to enable stats.", { status: 200 });
+      const s = await computeStats(env);
+      const html =
+        `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">` +
+        `<title>IranUnlocked stats</title>` +
+        `<body style="font-family:system-ui;background:#0d0d0f;color:#eee;margin:0;padding:40px;text-align:center">` +
+        `<h2 style="color:#F0384E">IranUnlocked</h2>` +
+        `<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:24px">` +
+        card("کل کاربران", s.total, "#5BA6EE") +
+        card("فعال", s.active, "#43C49E") +
+        card("منقضی‌شده", s.expired, "#EF9F27") +
+        `</div><p style="color:#888;margin-top:28px;font-size:13px">به‌روز: ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC</p></body>`;
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
 
     if (url.pathname === "/telegram" && request.method === "POST") {
@@ -107,6 +130,13 @@ async function handleUpdate(update, env) {
     if (m.chat.type !== "private") return;
     const lang = m.from && m.from.language_code;
     const text = (m.text || "").trim();
+    if (text === "/stats") {
+      if (env.OWNER_ID && String(m.from.id) === String(env.OWNER_ID) && env.STATS) {
+        const s = await computeStats(env);
+        await tg(env, "sendMessage", { chat_id: m.chat.id, text: `👥 کل کاربران: ${s.total}\n✅ فعال: ${s.active}\n⏳ منقضی‌شده: ${s.expired}` });
+      }
+      return;
+    }
     let candidate = text;
     if (text.startsWith("/start")) {
       candidate = text.slice(6).trim();
@@ -168,7 +198,47 @@ async function issue(env, chatId, userId, device, lang) {
   }
   const days = parseInt(env.VALID_DAYS || "30", 10);
   const code = await makeCode(env, device, userId, days);
+  await recordActivation(env, device, userId, days);
   await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "code", code, String(days)), parse_mode: "HTML" });
+}
+
+// ---------------------------------------------------------------- stats (anonymous)
+
+/** Records an activation keyed by device code. Metadata only: expiry + first-seen. No IP, no logs. */
+async function recordActivation(env, device, userId, days) {
+  if (!env.STATS) return;
+  const id = "dev:" + encodeDevice(device);
+  const now = Math.floor(Date.now() / 1000);
+  let first = now;
+  try {
+    const prev = await env.STATS.getWithMetadata(id);
+    if (prev && prev.metadata && prev.metadata.first) first = prev.metadata.first;
+  } catch (e) { /* ignore */ }
+  try {
+    await env.STATS.put(id, "", { metadata: { exp: now + days * 86400, first, last: now } });
+  } catch (e) { console.log("stats put failed", e); }
+}
+
+/** Counts unique devices ever activated, and how many are currently expired/active. */
+async function computeStats(env) {
+  const now = Math.floor(Date.now() / 1000);
+  let cursor = undefined, total = 0, expired = 0, active = 0;
+  do {
+    const list = await env.STATS.list({ prefix: "dev:", cursor, limit: 1000 });
+    for (const k of list.keys) {
+      total++;
+      const exp = k.metadata && k.metadata.exp;
+      if (exp && exp < now) expired++; else active++;
+    }
+    cursor = list.list_complete ? null : list.cursor;
+  } while (cursor);
+  return { total, expired, active };
+}
+
+function card(label, value, color) {
+  return `<div style="background:#17171c;border-radius:16px;padding:22px 26px;min-width:110px">` +
+    `<div style="font-size:34px;font-weight:600;color:${color}">${value}</div>` +
+    `<div style="color:#aaa;font-size:13px;margin-top:6px">${label}</div></div>`;
 }
 
 // ---------------------------------------------------------------- codes
