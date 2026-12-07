@@ -92,6 +92,11 @@ class ActivationActivity : BaseActivity() {
             Ui.openTelegram(this, Activation.BOT_USERNAME, License.deviceCode(this))
         }, full(top = 14f))
 
+        // ---- telegram proxy (Telegram is filtered; a proxy is needed before connecting)
+        box.addView(secondaryButton(getString(R.string.need_proxy_for_telegram)) {
+            startActivity(Intent(this, TelegramProxyActivity::class.java))
+        }, full(top = 8f))
+
         // ---- enter code
         input = EditText(this)
         input.hint = getString(R.string.activation_code_hint)
