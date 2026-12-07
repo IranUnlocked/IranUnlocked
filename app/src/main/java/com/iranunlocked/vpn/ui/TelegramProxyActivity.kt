@@ -122,12 +122,14 @@ class TelegramProxyActivity : BaseActivity() {
     }
 
     private fun openProxy(p: TgProxy) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.raw)))
-        } catch (e: Exception) {
-            toast(e.message ?: "error")
-        }
+        // tg:// opens Telegram directly; fall back to the https link only if no app handles tg://
+        if (!tryOpen(p.tgLink) && !tryOpen(p.raw)) toast(getString(R.string.failed))
     }
+
+    private fun tryOpen(uri: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+        true
+    } catch (_: Exception) { false }
 
     private fun row(p: TgProxy, convertView: View?): View {
         val d = resources.displayMetrics.density

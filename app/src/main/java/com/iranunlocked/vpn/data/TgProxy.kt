@@ -13,6 +13,9 @@ data class TgProxy(
     val id: String get() = "$server:$port:$secret"
     val pingPort: Int get() = if (port > 0) port else 443
 
+    /** tg:// URL — only Telegram handles this scheme, so it opens Telegram directly (not a browser). */
+    val tgLink: String get() = "tg://proxy?server=$server&port=$pingPort&secret=${Uri.encode(secret)}"
+
     @Volatile var delay: Int = UNTESTED
 
     companion object {
