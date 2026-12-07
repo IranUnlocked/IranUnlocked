@@ -45,6 +45,8 @@ class OpenVpnService : VpnService() {
     @Volatile private var profile: Profile? = null
     @Volatile private var blockingTun: ParcelFileDescriptor? = null
     @Volatile private var reconnectAttempts = 0
+    @Volatile private var authUser = ""
+    @Volatile private var authPass = ""
     private val log = ArrayDeque<String>()
     private val fds = ArrayDeque<FileDescriptor>()
 
@@ -92,6 +94,11 @@ class OpenVpnService : VpnService() {
 
     private fun run(p: Profile) {
         val text = OvpnConfig.read(this, p.id) ?: throw IllegalStateException("config missing")
+        // credentials: the inline <auth-user-pass> block wins (it refreshes with each config
+        // update); fall back to what the user entered only when the config has no inline auth
+        val inline = OvpnConfig.inlineAuth(text)
+        if (inline != null) { authUser = inline.first; authPass = inline.second }
+        else { authUser = p.authUser; authPass = p.authPass }
         if (OvpnConfig.isTap(text)) throw IllegalStateException(getString(R.string.ovpn_tap_unsupported))
         val bin = File(applicationInfo.nativeLibraryDir, "libovpnexec.so")
         if (!bin.exists()) throw IllegalStateException("OpenVPN engine missing")
@@ -192,10 +199,9 @@ class OpenVpnService : VpnService() {
         val p2 = arg.indexOf('\'', p1 + 1)
         if (p1 < 0 || p2 < 0) return
         val needed = arg.substring(p1 + 1, p2)
-        val p = profile
-        if (needed == "Auth" && p != null && p.authUser.isNotEmpty()) {
-            send("username 'Auth' ${OvpnConfig.escape(p.authUser)}")
-            send("password 'Auth' ${OvpnConfig.escape(p.authPass)}")
+        if (needed == "Auth" && authUser.isNotEmpty()) {
+            send("username 'Auth' ${OvpnConfig.escape(authUser)}")
+            send("password 'Auth' ${OvpnConfig.escape(authPass)}")
         } else {
             fail(getString(R.string.ovpn_auth_needed))
         }
