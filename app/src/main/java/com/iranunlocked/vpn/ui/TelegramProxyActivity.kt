@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
 class TelegramProxyActivity : BaseActivity() {
 
     private val proxies = ArrayList<TgProxy>()
-    private val main = Handler(Looper.getMainLooper())
+    private val ui = Handler(Looper.getMainLooper())
     private var pool = Executors.newFixedThreadPool(16)
     private lateinit var adapter: BaseAdapter
     private lateinit var status: TextView
@@ -69,7 +69,7 @@ class TelegramProxyActivity : BaseActivity() {
         Thread {
             val got = try { loadProxies() } catch (_: Exception) { emptyList() }
             val capped = got.take(120)
-            main.post {
+            ui.post {
                 proxies.addAll(capped)
                 adapter.notifyDataSetChanged()
                 status.text = if (capped.isEmpty()) getString(R.string.nothing_found)
@@ -79,7 +79,7 @@ class TelegramProxyActivity : BaseActivity() {
             val remaining = java.util.concurrent.atomic.AtomicInteger(capped.size)
             for (p in capped) pool.execute {
                 p.delay = pingTcp(p)
-                main.post {
+                ui.post {
                     resort()
                     if (remaining.decrementAndGet() == 0) {
                         loading = false
