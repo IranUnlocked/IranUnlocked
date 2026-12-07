@@ -175,9 +175,49 @@ class SubscriptionsActivity : BaseActivity() {
         header.removeAllViews()
         header.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_SUB))
         header.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB))
+        header.addView(ovpnUpdateRow())
         header.addView(freeSubsLabel())
         for ((name, url) in com.iranunlocked.vpn.App.freeSubsList(this))
             header.addView(builtinRow(name, hostOf(url), url))
+    }
+
+    /** A dedicated button to refresh only the OpenVPN subscription(s), on demand. */
+    private fun ovpnUpdateRow(): View {
+        val d = resources.displayMetrics.density
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = android.view.Gravity.CENTER
+        row.setBackgroundResource(R.drawable.bg_card)
+        row.setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.setMargins((12 * d).toInt(), 0, (12 * d).toInt(), (8 * d).toInt())
+        row.layoutParams = lp
+
+        val icon = android.widget.ImageView(this)
+        icon.setImageResource(R.drawable.ic_refresh)
+        icon.setColorFilter(getColor(R.color.primary))
+        row.addView(icon, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()))
+
+        val t = TextView(this)
+        t.setText(R.string.update_ovpn)
+        t.textSize = 13f
+        t.typeface = Ui.bold(this)
+        t.setTextColor(getColor(R.color.primary))
+        t.setPadding((8 * d).toInt(), 0, 0, 0)
+        row.addView(t)
+
+        row.setOnClickListener { updateOvpnSubs() }
+        return row
+    }
+
+    /** Updates every enabled OpenVPN subscription (the default one, or any that yields .ovpn servers). */
+    private fun updateOvpnSubs() {
+        val ovpn = store.subscriptions().filter { s ->
+            s.enabled && (s.url == com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB ||
+                store.profiles().any { it.subscriptionId == s.id && it.isOpenVpn })
+        }
+        if (ovpn.isEmpty()) { toast(getString(R.string.ovpn_sub_off)); return }
+        update(ovpn)
     }
 
     private fun refresh() {
