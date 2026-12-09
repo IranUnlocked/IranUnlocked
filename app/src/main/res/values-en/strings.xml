@@ -197,7 +197,7 @@
     <string name="help_t_settings">Settings</string>
     <string name="help_b_settings">In Settings you can toggle: Kill Switch (block traffic if the tunnel drops), auto-reconnect, connect on boot, per-app (split tunneling), background subscription update, and config backup/restore.</string>
     <string name="help_t_update">App updates</string>
-    <string name="help_b_update">The app checks GitHub for a new version. When one is available it notifies you so you can download and install it.</string>
+    <string name="help_b_update">The app automatically checks for a new version. When one is available it notifies you so you can download and install it.</string>
     <string name="ping">Ping</string>
     <string name="change">Change</string>
     <string name="active_short">Active until %1$s</string>

@@ -198,7 +198,7 @@
     <string name="help_t_settings">تنظیمات</string>
     <string name="help_b_settings">در تنظیمات می‌تونی این‌ها رو روشن/خاموش کنی: Kill Switch (قطع اینترنت هنگام قطع ناگهانی تونل)، اتصال مجدد خودکار، اتصال هنگام روشن‌شدن گوشی، انتخاب اپ‌ها (Split Tunneling)، به‌روزرسانی ساب در پس‌زمینه، و پشتیبان‌گیری/بازیابی کانفیگ‌ها.</string>
     <string name="help_t_update">به‌روزرسانی برنامه</string>
-    <string name="help_b_update">برنامه نسخه‌ی جدید رو از گیت‌هاب بررسی می‌کنه. اگه نسخه‌ی تازه‌ای باشه بهت خبر می‌ده تا دانلود و نصب کنی.</string>
+    <string name="help_b_update">برنامه به‌صورت خودکار وجود نسخه‌ی جدید رو بررسی می‌کنه. اگه نسخه‌ی تازه‌ای باشه بهت خبر می‌ده تا دانلود و نصب کنی.</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
     <string name="active_short">فعال تا %1$s</string>

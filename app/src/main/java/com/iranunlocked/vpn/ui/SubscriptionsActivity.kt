@@ -55,6 +55,12 @@ class SubscriptionsActivity : BaseActivity() {
         container.removeAllViews()
         val userSubs = store.subscriptions().filter { it.url !in App.hiddenSubs(this) }
 
+        // ---- OpenVPN section (shown first) ----
+        container.addView(sectionLabel(R.string.sect_ovpn))
+        container.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), App.DEFAULT_OVPN_SUB))
+        for (s in userSubs.filter { isOvpnSub(it) }) container.addView(userSubRow(s))
+        container.addView(updateButton(R.string.update_ovpn) { updateEngineSubs("openvpn") })
+
         // ---- V2Ray section ----
         container.addView(sectionLabel(R.string.sect_v2ray))
         container.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), App.DEFAULT_SUB))
@@ -62,12 +68,6 @@ class SubscriptionsActivity : BaseActivity() {
         container.addView(freeSubsLabel())
         for ((name, url) in App.freeSubsList(this)) container.addView(builtinRow(name, hostOf(url), url))
         container.addView(updateButton(R.string.update_v2ray) { updateEngineSubs("v2ray") })
-
-        // ---- OpenVPN section ----
-        container.addView(sectionLabel(R.string.sect_ovpn))
-        container.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), App.DEFAULT_OVPN_SUB))
-        for (s in userSubs.filter { isOvpnSub(it) }) container.addView(userSubRow(s))
-        container.addView(updateButton(R.string.update_ovpn) { updateEngineSubs("openvpn") })
     }
 
     private fun isOvpnSub(s: Subscription): Boolean =
