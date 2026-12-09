@@ -150,4 +150,18 @@ object SubscriptionUpdater {
 
     fun updateAll(ctx: Context): List<Result> =
         Store.get(ctx).subscriptions().filter { it.enabled && it.url.isNotBlank() }.map { update(ctx, it) }
+
+    /** The engine a subscription belongs to: "openvpn" for the default OVPN sub or any sub that has
+     *  produced OpenVPN servers; "v2ray" otherwise. */
+    fun engineOf(ctx: Context, sub: Subscription): String {
+        if (sub.url == com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB) return "openvpn"
+        val profs = Store.get(ctx).profiles()
+        return if (profs.any { it.subscriptionId == sub.id && it.isOpenVpn }) "openvpn" else "v2ray"
+    }
+
+    /** Updates only the enabled subscriptions that belong to the given engine ("v2ray" / "openvpn"). */
+    fun updateEngine(ctx: Context, engine: String): List<Result> =
+        Store.get(ctx).subscriptions()
+            .filter { it.enabled && it.url.isNotBlank() && engineOf(ctx, it) == engine }
+            .map { update(ctx, it) }
 }

@@ -74,6 +74,7 @@
         <activity android:name=".ui.ActivationActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.SubscriptionsActivity" android:exported="false" android:label="@string/subscriptions" />
         <activity android:name=".ui.SettingsActivity" android:exported="false" android:label="@string/settings" />
+        <activity android:name=".ui.HelpActivity" android:exported="false" android:label="@string/help_title" />
         <activity android:name=".ui.AppsActivity" android:exported="false" android:label="@string/per_app" />
         <activity android:name=".ui.TelegramProxyActivity" android:exported="false" android:label="@string/telegram_proxy" />
         <activity android:name=".ui.ScanActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/ScanTheme" />

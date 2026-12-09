@@ -281,6 +281,12 @@ class OpenVpnService : VpnService() {
             send("needok 'OPENTUN' ok")
             conn.setFileDescriptorsForSend(null)
             pfd.close()
+            // The tun is up and routing — OpenVPN requests OPENTUN as its last step. Mark connected
+            // here as a safety net, so the UI never stays on "connecting" if the CONNECTED state
+            // notification is missed (e.g. on some UDP servers / auto-connect).
+            reconnectAttempts = 0
+            VpnState.set(VpnState.Status.CONNECTED, p.name)
+            main.post { goForeground(p.name, connected = true) }
         } catch (e: Exception) {
             Log.e(TAG, "opentun failed", e)
             send("needok 'OPENTUN' cancel")

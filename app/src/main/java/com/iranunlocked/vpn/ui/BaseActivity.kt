@@ -560,10 +560,11 @@ abstract class BaseActivity : Activity() {
         }.start()
     }
 
-    fun updateSubscriptions(silent: Boolean, onDone: () -> Unit = {}) {
+    fun updateSubscriptions(silent: Boolean, engine: String? = null, onDone: () -> Unit = {}) {
         if (!silent) toast(getString(R.string.updating))
         Thread {
-            val results = SubscriptionUpdater.updateAll(this)
+            val results = if (engine == null) SubscriptionUpdater.updateAll(this)
+                          else SubscriptionUpdater.updateEngine(this, engine)
             main.post {
                 if (isFinishing) return@post
                 onDataChanged()

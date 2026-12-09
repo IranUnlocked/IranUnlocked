@@ -3,19 +3,14 @@ package com.iranunlocked.vpn.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.InputType
-import android.view.Menu
-import android.view.MenuItem
+import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ListView
+import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
+import com.iranunlocked.vpn.App
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
 import com.iranunlocked.vpn.data.Subscription
@@ -23,83 +18,76 @@ import com.iranunlocked.vpn.data.SubscriptionUpdater
 import java.text.DateFormat
 import java.util.Date
 
+/**
+ * Subscriptions, split into two sections — V2Ray and OpenVPN — each with its own update button,
+ * so the two engines can be refreshed independently.
+ */
 class SubscriptionsActivity : BaseActivity() {
 
-    private var subs: List<Subscription> = emptyList()
-    private lateinit var header: LinearLayout
-    private val adapter = object : BaseAdapter() {
-        override fun getCount() = subs.size
-        override fun getItem(position: Int) = subs[position]
-        override fun getItemId(position: Int) = position.toLong()
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val v = convertView ?: layoutInflater.inflate(R.layout.item_profile, parent, false)
-            val s = subs[position]
-            val count = store.profiles().count { it.subscriptionId == s.id }
-            v.findViewById<TextView>(R.id.name).text = s.name
-            v.findViewById<TextView>(R.id.type).text = getString(R.string.servers_count, count)
-            v.findViewById<TextView>(R.id.address).text = s.url
-            v.findViewById<TextView>(R.id.delay).text =
-                if (s.lastUpdate > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(s.lastUpdate)) else ""
-            v.findViewById<TextView>(R.id.delay).setTextColor(getColor(R.color.text_secondary))
-            v.findViewById<TextView>(R.id.delay).textSize = 10f
-            return v
-        }
-    }
+    private lateinit var container: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val list = ListView(this)
-        list.divider = null
-        list.clipToPadding = false
-        list.setPadding(Ui.dp(this, 12f), 0, Ui.dp(this, 12f), Ui.dp(this, 16f))
+        val scroll = ScrollView(this)
+        scroll.isFillViewport = true
+        container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(Ui.dp(this, 4f), 0, Ui.dp(this, 4f), Ui.dp(this, 20f))
+        scroll.addView(container)
 
-        header = LinearLayout(this)
-        header.orientation = LinearLayout.VERTICAL
-        buildHeaderRows()
-        list.addHeaderView(header, null, false)
-        list.adapter = adapter
+        setContentView(screen(R.string.subscriptions, scroll,
+            R.drawable.ic_add to { showEditDialog(this, null) { rebuildAll(); update(store.subscriptions().takeLast(1)) } }))
 
-        // fetch the latest free-subs list from the remote file, then rebuild the toggles
+        // fetch the latest free-subs list from the remote file, then rebuild
         Thread {
-            if (com.iranunlocked.vpn.data.SubscriptionUpdater.refreshFreeSubsIndex(this)) {
-                runOnUiThread { buildHeaderRows(); refresh() }
-            }
+            if (SubscriptionUpdater.refreshFreeSubsIndex(this)) runOnUiThread { rebuildAll() }
         }.start()
 
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(screen(R.string.subscriptions, root,
-            R.drawable.ic_add to { showEditDialog(this, null) { refresh(); update(store.subscriptions().takeLast(1)) } },
-            R.drawable.ic_refresh to { update(store.subscriptions().filter { it.enabled }) }))
-        list.setOnItemClickListener { _, _, pos, _ ->
-            val i = pos - list.headerViewsCount
-            if (i in subs.indices) showEditDialog(this, subs[i]) { refresh() }
-        }
-        list.setOnItemLongClickListener { _, _, pos, _ ->
-            val i = pos - list.headerViewsCount
-            if (i !in subs.indices) return@setOnItemLongClickListener true
-            val s = subs[i]
-            AlertDialog.Builder(this).setTitle(s.name)
-                .setItems(arrayOf(getString(R.string.update), getString(R.string.edit), getString(R.string.delete))) { _, w ->
-                    when (w) {
-                        0 -> update(listOf(s))
-                        1 -> showEditDialog(this, s) { refresh() }
-                        2 -> {
-                            store.saveSubscriptions(store.subscriptions().filter { it.id != s.id })
-                            store.saveProfiles(store.profiles().filter { it.subscriptionId != s.id })
-                            refresh()
-                        }
-                    }
-                }.show()
-            true
-        }
-        refresh()
+        rebuildAll()
     }
 
-    /** The built-in IranUnlocked subscription is not listed; users can only switch it on or off. */
+    override fun onDataChanged() { rebuildAll() }
+
+    // ------------------------------------------------------------ sections
+
+    /** Rebuilds both sections from scratch. */
+    private fun rebuildAll() {
+        container.removeAllViews()
+        val userSubs = store.subscriptions().filter { it.url !in App.hiddenSubs(this) }
+
+        // ---- V2Ray section ----
+        container.addView(sectionLabel(R.string.sect_v2ray))
+        container.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), App.DEFAULT_SUB))
+        for (s in userSubs.filter { !isOvpnSub(it) }) container.addView(userSubRow(s))
+        container.addView(freeSubsLabel())
+        for ((name, url) in App.freeSubsList(this)) container.addView(builtinRow(name, hostOf(url), url))
+        container.addView(updateButton(R.string.update_v2ray) { updateEngineSubs("v2ray") })
+
+        // ---- OpenVPN section ----
+        container.addView(sectionLabel(R.string.sect_ovpn))
+        container.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), App.DEFAULT_OVPN_SUB))
+        for (s in userSubs.filter { isOvpnSub(it) }) container.addView(userSubRow(s))
+        container.addView(updateButton(R.string.update_ovpn) { updateEngineSubs("openvpn") })
+    }
+
+    private fun isOvpnSub(s: Subscription): Boolean =
+        s.url == App.DEFAULT_OVPN_SUB || store.profiles().any { it.subscriptionId == s.id && it.isOpenVpn }
+
     private fun hostOf(url: String): String =
         try { android.net.Uri.parse(url).host ?: url } catch (_: Exception) { url }
+
+    // ------------------------------------------------------------ rows
+
+    private fun sectionLabel(res: Int): View {
+        val d = resources.displayMetrics.density
+        val t = TextView(this)
+        t.setText(res)
+        t.textSize = 12f
+        t.typeface = Ui.bold(this)
+        t.setTextColor(getColor(R.color.primary))
+        t.setPadding((20 * d).toInt(), (18 * d).toInt(), (20 * d).toInt(), (6 * d).toInt())
+        return t
+    }
 
     private fun freeSubsLabel(): View {
         val d = resources.displayMetrics.density
@@ -107,8 +95,8 @@ class SubscriptionsActivity : BaseActivity() {
         t.setText(R.string.free_subs)
         t.textSize = 11f
         t.typeface = Ui.bold(this)
-        t.setTextColor(getColor(R.color.primary))
-        t.setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (6 * d).toInt())
+        t.setTextColor(getColor(R.color.text_secondary))
+        t.setPadding((20 * d).toInt(), (14 * d).toInt(), (20 * d).toInt(), (4 * d).toInt())
         return t
     }
 
@@ -117,7 +105,7 @@ class SubscriptionsActivity : BaseActivity() {
         val d = resources.displayMetrics.density
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = android.view.Gravity.CENTER_VERTICAL
+        row.gravity = Gravity.CENTER_VERTICAL
         row.setBackgroundResource(R.drawable.bg_card)
         row.setPadding((16 * d).toInt(), (12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt())
         val lp = LinearLayout.LayoutParams(-1, -2)
@@ -170,27 +158,47 @@ class SubscriptionsActivity : BaseActivity() {
         }
     }
 
-    /** (Re)builds the pinned header: default subs + the current free-subs toggles. */
-    private fun buildHeaderRows() {
-        header.removeAllViews()
-        header.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_SUB))
-        header.addView(builtinRow(getString(R.string.default_ovpn_sub_title), getString(R.string.default_sub_desc), com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB))
-        header.addView(ovpnUpdateRow())
-        header.addView(freeSubsLabel())
-        for ((name, url) in com.iranunlocked.vpn.App.freeSubsList(this))
-            header.addView(builtinRow(name, hostOf(url), url))
+    /** A user-added subscription row: name, server count, URL and last-update time. */
+    private fun userSubRow(s: Subscription): View {
+        val v = layoutInflater.inflate(R.layout.item_profile, container, false)
+        val count = store.profiles().count { it.subscriptionId == s.id }
+        v.findViewById<TextView>(R.id.name).text = s.name
+        v.findViewById<TextView>(R.id.type).text = getString(R.string.servers_count, count)
+        v.findViewById<TextView>(R.id.address).text = s.url
+        val du = v.findViewById<TextView>(R.id.delay)
+        du.text = if (s.lastUpdate > 0)
+            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(s.lastUpdate)) else ""
+        du.setTextColor(getColor(R.color.text_secondary))
+        du.textSize = 10f
+        v.setOnClickListener { showEditDialog(this, s) { rebuildAll() } }
+        v.setOnLongClickListener {
+            AlertDialog.Builder(this).setTitle(s.name)
+                .setItems(arrayOf(getString(R.string.update), getString(R.string.edit), getString(R.string.delete))) { _, w ->
+                    when (w) {
+                        0 -> update(listOf(s))
+                        1 -> showEditDialog(this, s) { rebuildAll() }
+                        2 -> {
+                            store.saveSubscriptions(store.subscriptions().filter { it.id != s.id })
+                            store.saveProfiles(store.profiles().filter { it.subscriptionId != s.id })
+                            rebuildAll()
+                        }
+                    }
+                }.show()
+            true
+        }
+        return v
     }
 
-    /** A dedicated button to refresh only the OpenVPN subscription(s), on demand. */
-    private fun ovpnUpdateRow(): View {
+    /** A full-width update button for one engine's subscriptions. */
+    private fun updateButton(textRes: Int, onClick: () -> Unit): View {
         val d = resources.displayMetrics.density
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = android.view.Gravity.CENTER
+        row.gravity = Gravity.CENTER
         row.setBackgroundResource(R.drawable.bg_card)
         row.setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
         val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.setMargins((12 * d).toInt(), 0, (12 * d).toInt(), (8 * d).toInt())
+        lp.setMargins((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
         row.layoutParams = lp
 
         val icon = android.widget.ImageView(this)
@@ -199,38 +207,35 @@ class SubscriptionsActivity : BaseActivity() {
         row.addView(icon, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()))
 
         val t = TextView(this)
-        t.setText(R.string.update_ovpn)
+        t.setText(textRes)
         t.textSize = 13f
         t.typeface = Ui.bold(this)
         t.setTextColor(getColor(R.color.primary))
         t.setPadding((8 * d).toInt(), 0, 0, 0)
         row.addView(t)
 
-        row.setOnClickListener { updateOvpnSubs() }
+        row.setOnClickListener { onClick() }
         return row
     }
 
-    /** Updates every enabled OpenVPN subscription (the default one, or any that yields .ovpn servers). */
-    private fun updateOvpnSubs() {
-        val ovpn = store.subscriptions().filter { s ->
-            s.enabled && (s.url == com.iranunlocked.vpn.App.DEFAULT_OVPN_SUB ||
-                store.profiles().any { it.subscriptionId == s.id && it.isOpenVpn })
-        }
-        if (ovpn.isEmpty()) { toast(getString(R.string.ovpn_sub_off)); return }
-        update(ovpn)
-    }
+    // ------------------------------------------------------------ actions
 
-    private fun refresh() {
-        subs = store.subscriptions().filter { it.url !in com.iranunlocked.vpn.App.hiddenSubs(this) }
-        adapter.notifyDataSetChanged()
+    /** Updates only the enabled subscriptions belonging to the given engine. */
+    private fun updateEngineSubs(engine: String) {
+        val list = store.subscriptions().filter {
+            it.enabled && it.url.isNotBlank() && SubscriptionUpdater.engineOf(this, it) == engine
+        }
+        if (list.isEmpty()) { toast(getString(R.string.subs_none_on)); return }
+        update(list)
     }
 
     private fun update(list: List<Subscription>) {
+        if (list.isEmpty()) return
         toast(getString(R.string.updating))
         Thread {
             val results = list.map { SubscriptionUpdater.update(this, it) }
             main.post {
-                refresh()
+                rebuildAll()
                 val msg = results.joinToString("\n") {
                     if (it.error == null) getString(R.string.sub_result, it.sub.name, it.count)
                     else getString(R.string.sub_error, it.sub.name, it.error)
@@ -239,7 +244,6 @@ class SubscriptionsActivity : BaseActivity() {
             }
         }.start()
     }
-
 
     companion object {
         /** Add (sub == null) or edit a subscription. */

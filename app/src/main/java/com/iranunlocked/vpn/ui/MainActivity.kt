@@ -270,6 +270,7 @@ class MainActivity : BaseActivity() {
             SheetItem(R.drawable.ic_apps, 0xFF9D96E8.toInt(), getString(R.string.per_app), null) { startActivity(Intent(this, AppsActivity::class.java)) },
             SheetItem(R.drawable.ic_shield_check, 0xFFE0A23A.toInt(), getString(R.string.activation), null) { startActivity(Intent(this, ActivationActivity::class.java)) },
             SheetItem(R.drawable.ic_menu, 0xFFB6B6B6.toInt(), getString(R.string.settings), null) { startActivity(Intent(this, SettingsActivity::class.java)) },
+            SheetItem(R.drawable.ic_help, 0xFF43C49E.toInt(), getString(R.string.help_title), null) { startActivity(Intent(this, HelpActivity::class.java)) },
             SheetItem(R.drawable.ic_send, 0xFF39B0E5.toInt(), getString(R.string.telegram_channel), null) { Ui.openTelegram(this, "IranUnlocked") },
             SheetItem(R.drawable.ic_send, 0xFF9D96E8.toInt(), getString(R.string.telegram_proxy), null) { startActivity(Intent(this, TelegramProxyActivity::class.java)) },
             SheetItem(R.drawable.ic_share, 0xFFF0384E.toInt(), getString(R.string.share_app), getString(R.string.share_app_sub)) { shareApp() },

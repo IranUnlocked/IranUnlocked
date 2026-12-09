@@ -429,7 +429,7 @@ class ServersActivity : BaseActivity() {
         AlertDialog.Builder(this).setItems(items) { _, which ->
             when (which) {
                 0 -> { store.sortByPing = !store.sortByPing; rebuild() }
-                1 -> { setBusy(true); updateSubscriptions(false) { setBusy(false) } }
+                1 -> { setBusy(true); updateSubscriptions(false, store.engine) { setBusy(false) } }
                 2 -> {
                     val ids = visible.filter { it.delay == -2L }.map { it.id }.toSet()
                     store.saveProfiles(store.profiles().filter { it.id !in ids }); rebuild()
