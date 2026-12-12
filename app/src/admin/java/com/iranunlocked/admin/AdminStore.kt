@@ -23,6 +23,7 @@ object AdminConfig {
 
     const val FREE_SUBS = "free-subs.txt"
     const val NOTICE = "notice.txt"
+    const val MIN_VERSION = "min-version.txt"
     const val OVPN_INDEX = "ovpn/index.txt"
     const val OVPN_DIR = "ovpn/"
     const val BUILD_WORKFLOW = "build.yml"

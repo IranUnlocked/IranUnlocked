@@ -1,5 +1,6 @@
 package com.iranunlocked.vpn.ui
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -99,6 +100,7 @@ class MainActivity : BaseActivity() {
         }
 
         loadNotice()
+        forceUpdateCheck()
 
         Guide.showOnce(this, "main", listOf(
             Guide.Step(connectButton, getString(R.string.guide_main_connect)),
@@ -106,6 +108,26 @@ class MainActivity : BaseActivity() {
             Guide.Step(serverCard, getString(R.string.guide_main_server)),
             Guide.Step(menuButton, getString(R.string.guide_main_menu))
         ))
+    }
+
+    /** Forces an update when the installed version is below the remote minimum required version. */
+    private fun forceUpdateCheck() {
+        Thread {
+            val min = try {
+                java.net.URL(com.iranunlocked.vpn.App.MIN_VERSION_URL).openStream().bufferedReader()
+                    .use { it.readText() }.trim().toIntOrNull()
+            } catch (_: Exception) { null } ?: return@Thread
+            if (com.iranunlocked.vpn.BuildConfig.VERSION_CODE < min) main.post { if (!isFinishing) showForceUpdate() }
+        }.start()
+    }
+
+    private fun showForceUpdate() {
+        AlertDialog.Builder(this)
+            .setCancelable(false)
+            .setTitle(R.string.force_update_title)
+            .setMessage(R.string.force_update_msg)
+            .setPositiveButton(R.string.update_now) { _, _ -> checkForUpdate(manual = true) }
+            .show()
     }
 
     /** Fetches the remote notice and, when it changes, shows it once as a system notification. */
@@ -155,6 +177,7 @@ class MainActivity : BaseActivity() {
         renderState()
         classify()
         main.post(ticker)
+        forceUpdateCheck()
     }
 
     override fun onPause() {

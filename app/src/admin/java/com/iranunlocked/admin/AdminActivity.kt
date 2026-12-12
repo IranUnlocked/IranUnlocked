@@ -24,6 +24,7 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_notice) { open(NoticeActivity::class.java) })
         col.addView(item(R.string.admin_server_check) { open(ServerCheckActivity::class.java) })
         col.addView(item(R.string.admin_release) { triggerRelease() })
+        col.addView(item(R.string.admin_force) { forceDialog() })
         col.addView(item(R.string.admin_settings) { open(AdminSettingsActivity::class.java) })
         setContentView(screen(R.string.admin_home, scroll))
 
@@ -68,6 +69,29 @@ class AdminActivity : BaseActivity() {
         t.layoutParams = lp
         t.setOnClickListener { onClick() }
         return t
+    }
+
+    private fun forceDialog() {
+        val token = AdminStore.token(this)
+        if (token.isEmpty()) { toast(getString(R.string.admin_need_token)); return }
+        AlertDialog.Builder(this).setTitle(R.string.admin_force)
+            .setItems(arrayOf(getString(R.string.admin_force_latest), getString(R.string.admin_force_clear))) { _, w ->
+                writeMin(token, if (w == 0) -1 else 0)
+            }.show()
+    }
+
+    /** Writes min-version.txt. value < 0 means "use the latest user build number". */
+    private fun writeMin(token: String, value: Int) {
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val git = AdminGit(token)
+                val v = if (value < 0) (git.latestRun(AdminConfig.APP_REPO, AdminConfig.BUILD_WORKFLOW)?.number ?: 0) else value
+                val sha = git.getFile(AdminConfig.SUB_REPO, AdminConfig.MIN_VERSION)?.sha
+                git.putFile(AdminConfig.SUB_REPO, AdminConfig.MIN_VERSION, "$v\n", sha, "admin: set min version $v")
+                main.post { toast(getString(R.string.admin_force_done)) }
+            } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
+        }.start()
     }
 
     private fun triggerRelease() {

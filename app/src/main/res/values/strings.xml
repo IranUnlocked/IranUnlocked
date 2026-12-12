@@ -253,6 +253,12 @@
     <string name="admin_add_file">افزودن با فایل</string>
     <string name="admin_encrypt_all">رمزنگاری همه‌ی کانفیگ‌ها</string>
     <string name="admin_encrypt_done">رمزنگاری انجام شد (%1$d کانفیگ)</string>
+    <string name="force_update_title">به‌روزرسانی لازم است</string>
+    <string name="force_update_msg">این نسخه دیگر پشتیبانی نمی‌شود. برای ادامه، برنامه را به‌روزرسانی کنید.</string>
+    <string name="admin_force">اجبار به‌روزرسانی</string>
+    <string name="admin_force_latest">اجبار همه به آخرین نسخه</string>
+    <string name="admin_force_clear">لغو اجبار به‌روزرسانی</string>
+    <string name="admin_force_done">اعمال شد</string>
     <string name="admin_update_available">نسخه‌ی جدید اپ ادمین موجود است</string>
     <string name="admin_update_msg">صفحه‌ی گیت‌هاب در مرورگر باز می‌شود؛ از بخش Artifacts فایل IranUnlocked-Admin را دانلود و نصب کن.</string>
     <string name="admin_open_browser">باز کردن در مرورگر</string>

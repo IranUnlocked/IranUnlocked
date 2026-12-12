@@ -75,6 +75,9 @@ class App : Application() {
         // Floating in-app message, editable from the admin app (empty = no message).
         const val NOTICE_URL = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/notice.txt"
 
+        // Minimum required versionCode; the app forces an update when older. Empty/0 = no force.
+        const val MIN_VERSION_URL = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/min-version.txt"
+
         /** Built-in fallback used until the remote list is fetched. */
         val FREE_SUBS: List<Pair<String, String>> = listOf(
             "VPN-cat" to "https://raw.githubusercontent.com/ShadowException/VPN/refs/heads/main/configs/VPN-cat",
