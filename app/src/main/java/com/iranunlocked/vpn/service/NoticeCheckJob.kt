@@ -53,7 +53,7 @@ class NoticeCheckJob : JobService() {
         /** Shared logic: fetch notice, compare hash, post notification if changed. */
         fun checkAndNotify(ctx: Context) {
             val text = try {
-                java.net.URL(App.NOTICE_URL).openStream().bufferedReader().use { it.readText() }.trim()
+                com.iranunlocked.vpn.data.SubscriptionUpdater.fetch(App.NOTICE_URL).trim()
             } catch (_: Exception) { return }
             if (text.isEmpty()) return
             val sp = ctx.getSharedPreferences("notice", Context.MODE_PRIVATE)

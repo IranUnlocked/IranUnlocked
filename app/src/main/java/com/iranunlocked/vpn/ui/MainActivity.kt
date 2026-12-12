@@ -114,8 +114,8 @@ class MainActivity : BaseActivity() {
     private fun forceUpdateCheck() {
         Thread {
             val min = try {
-                java.net.URL(com.iranunlocked.vpn.App.MIN_VERSION_URL).openStream().bufferedReader()
-                    .use { it.readText() }.trim().toIntOrNull()
+                com.iranunlocked.vpn.data.SubscriptionUpdater.fetch(com.iranunlocked.vpn.App.MIN_VERSION_URL)
+                    .trim().toIntOrNull()
             } catch (_: Exception) { null } ?: return@Thread
             if (com.iranunlocked.vpn.BuildConfig.VERSION_CODE < min) main.post { if (!isFinishing) showForceUpdate() }
         }.start()
