@@ -99,7 +99,7 @@ class MainActivity : BaseActivity() {
         loadNotice()
     }
 
-    /** Fetches the remote notice and shows it as a dismissible banner floating at the bottom. */
+    /** Fetches the remote notice and, when it changes, shows it once as a system notification. */
     private fun loadNotice() {
         Thread {
             val text = try {
@@ -107,45 +107,32 @@ class MainActivity : BaseActivity() {
             } catch (_: Exception) { "" }
             if (text.isEmpty()) return@Thread
             val sp = getSharedPreferences("notice", MODE_PRIVATE)
-            if (sp.getInt("dismissed", 0) == text.hashCode()) return@Thread
-            main.post { if (!isFinishing) showNoticeBanner(text) }
+            if (sp.getInt("shown", 0) == text.hashCode()) return@Thread
+            sp.edit().putInt("shown", text.hashCode()).apply()
+            main.post { if (!isFinishing) postNotice(text) }
         }.start()
     }
 
-    private fun showNoticeBanner(text: String) {
-        val content = findViewById<FrameLayout>(android.R.id.content)
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.HORIZONTAL
-        card.gravity = Gravity.CENTER_VERTICAL
-        card.setBackgroundResource(R.drawable.bg_card)
-        card.elevation = Ui.dp(this, 8f).toFloat()
-        val pad = Ui.dp(this, 14f)
-        card.setPadding(pad, Ui.dp(this, 10f), pad, Ui.dp(this, 10f))
-
-        val msg = TextView(this)
-        msg.text = text
-        msg.textSize = 13f
-        msg.typeface = Ui.regular(this)
-        msg.setTextColor(getColor(R.color.text))
-        card.addView(msg, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-
-        val close = TextView(this)
-        close.text = "✕"
-        close.textSize = 16f
-        close.setTextColor(getColor(R.color.text_secondary))
-        close.setPadding(Ui.dp(this, 10f), 0, Ui.dp(this, 4f), 0)
-        card.addView(close)
-
-        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.gravity = Gravity.BOTTOM
-        val m = Ui.dp(this, 12f)
-        lp.setMargins(m, 0, m, Ui.dp(this, 84f)) // sit above the bottom bar
-        content.addView(card, lp)
-
-        close.setOnClickListener {
-            getSharedPreferences("notice", MODE_PRIVATE).edit().putInt("dismissed", text.hashCode()).apply()
-            content.removeView(card)
+    private fun postNotice(text: String) {
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val ch = "notice"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                android.app.NotificationChannel(ch, getString(R.string.app_name), android.app.NotificationManager.IMPORTANCE_DEFAULT))
         }
+        val pi = android.app.PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            android.app.Notification.Builder(this, ch) else @Suppress("DEPRECATION") android.app.Notification.Builder(this)
+        val n = b.setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        nm.notify(4210, n)
     }
 
     override fun onNewIntent(intent: Intent) {
