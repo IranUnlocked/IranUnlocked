@@ -99,7 +99,14 @@ function t(lang, key, ...args) {
     code:
       "✅ کد فعال‌سازی شما (برای کپی روی آن بزنید):\n\n<code>{0}</code>\n\n" +
       "این کد فقط روی همین دستگاه کار می‌کند و تا {1} روز معتبر است.\n" +
-      "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.",
+      "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.\n\n" +
+      "⚠️ توجه: اگر کانال را ترک کنید، امکان فعال‌سازی مجدد وجود نخواهد داشت.",
+    app:
+      "📥 دانلود برنامه IranUnlocked:\n\n" +
+      "• بیشتر گوشی‌ها (arm64):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-arm64-v8a.apk\n\n" +
+      "• گوشی‌های قدیمی (armeabi-v7a):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-armeabi-v7a.apk\n\n" +
+      "• نسخه‌ی همگانی (universal):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-universal.apk",
+    appBtn: "📥 دانلود برنامه",
     error: "خطایی رخ داد، لطفاً دوباره تلاش کنید.",
   };
   const en = {
@@ -115,7 +122,14 @@ function t(lang, key, ...args) {
     code:
       "✅ Your activation code (tap to copy):\n\n<code>{0}</code>\n\n" +
       "It only works on this device and is valid for {1} days.\n" +
-      "Copy it, then tap “Activate” on the app’s activation screen.",
+      "Copy it, then tap “Activate” on the app’s activation screen.\n\n" +
+      "⚠️ Note: if you leave the channel, re-activation will not be possible.",
+    app:
+      "📥 Download IranUnlocked:\n\n" +
+      "• Most phones (arm64):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-arm64-v8a.apk\n\n" +
+      "• Older phones (armeabi-v7a):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-armeabi-v7a.apk\n\n" +
+      "• Universal:\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-universal.apk",
+    appBtn: "📥 Download the app",
     error: "Something went wrong, please try again.",
   };
   const dict = lang && lang.startsWith("fa") ? fa : lang ? en : fa;
@@ -141,9 +155,17 @@ async function handleUpdate(update, env) {
     if (text.startsWith("/start")) {
       candidate = text.slice(6).trim();
       if (!candidate) {
-        await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "welcome") });
+        await tg(env, "sendMessage", {
+          chat_id: m.chat.id,
+          text: t(lang, "welcome"),
+          reply_markup: { inline_keyboard: [[{ text: t(lang, "appBtn"), callback_data: "app" }]] },
+        });
         return;
       }
+    }
+    if (text === "/app") {
+      await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "app"), disable_web_page_preview: true });
+      return;
     }
     const device = parseDevice(candidate);
     if (!device) {
@@ -158,6 +180,11 @@ async function handleUpdate(update, env) {
     const q = update.callback_query;
     const lang = q.from && q.from.language_code;
     const data = q.data || "";
+    if (data === "app") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      await tg(env, "sendMessage", { chat_id: q.message.chat.id, text: t(lang, "app"), disable_web_page_preview: true });
+      return;
+    }
     if (data.startsWith("chk:")) {
       const device = parseDevice(data.slice(4));
       const member = device && (await isMember(env, q.from.id));
