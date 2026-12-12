@@ -96,6 +96,43 @@ class MainActivity : BaseActivity() {
             updateSubscriptions(silent = true)
         }
 
+        loadNotice()
+    }
+
+    /** Fetches the remote notice and, when it changes, shows it once as a system notification. */
+    private fun loadNotice() {
+        Thread {
+            val text = try {
+                java.net.URL(com.iranunlocked.vpn.App.NOTICE_URL).openStream().bufferedReader().use { it.readText() }.trim()
+            } catch (_: Exception) { "" }
+            if (text.isEmpty()) return@Thread
+            val sp = getSharedPreferences("notice", MODE_PRIVATE)
+            if (sp.getInt("shown", 0) == text.hashCode()) return@Thread
+            sp.edit().putInt("shown", text.hashCode()).apply()
+            main.post { if (!isFinishing) postNotice(text) }
+        }.start()
+    }
+
+    private fun postNotice(text: String) {
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val ch = "notice"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                android.app.NotificationChannel(ch, getString(R.string.app_name), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val pi = android.app.PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            android.app.Notification.Builder(this, ch) else @Suppress("DEPRECATION") android.app.Notification.Builder(this)
+        val n = b.setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        nm.notify(4210, n)
     }
 
     override fun onNewIntent(intent: Intent) {
