@@ -124,7 +124,9 @@ class SubscriptionsActivity : BaseActivity() {
         t1.typeface = Ui.bold(this)
         t1.setTextColor(getColor(R.color.text))
         val t2 = TextView(this)
-        t2.text = desc
+        val sub = store.subscriptions().firstOrNull { it.url == url }
+        val count = if (sub != null) store.profiles().count { it.subscriptionId == sub.id } else 0
+        t2.text = if (count > 0) desc + "  ·  " + getString(R.string.servers_count, count) else desc
         t2.textSize = 11f
         t2.typeface = Ui.regular(this)
         t2.setTextColor(getColor(R.color.text_secondary))

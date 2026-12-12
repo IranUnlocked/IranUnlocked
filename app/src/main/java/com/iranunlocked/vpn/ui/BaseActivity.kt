@@ -165,7 +165,10 @@ abstract class BaseActivity : Activity() {
             main.post {
                 if (isFinishing) return@post
                 if (r == null) { if (manual) toast(getString(R.string.update_latest)); return@post }
-                val notes = r.notes.lines().firstOrNull { it.isNotBlank() && !it.startsWith("Co-Authored") && !it.startsWith("Claude-") } ?: ""
+                val fa = store.language == "fa" ||
+                    (store.language != "en" && java.util.Locale.getDefault().language == "fa")
+                val notes = if (fa) getString(R.string.update_generic_fa)
+                    else r.notes.lines().firstOrNull { it.isNotBlank() && !it.startsWith("Co-Authored") && !it.startsWith("Claude-") } ?: ""
                 AlertDialog.Builder(this)
                     .setTitle(getString(R.string.update_available, r.name))
                     .setMessage(notes + (if (r.size > 0) "\n\n" + Ui.formatBytes(r.size) else ""))

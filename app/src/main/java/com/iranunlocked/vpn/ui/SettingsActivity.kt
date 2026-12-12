@@ -40,6 +40,11 @@ class SettingsActivity : BaseActivity() {
         appearance.addView(choiceRow(R.string.language, languageLabel()) { pickLanguage() })
         appearance.addView(divider())
         appearance.addView(choiceRow(R.string.theme, themeLabel()) { pickTheme() })
+
+        appearance.addView(switchRow(R.string.show_guide, R.string.show_guide_desc, store.showGuide) {
+            store.showGuide = it
+            if (it) Guide.reset(this)
+        })
         box.addView(appearance)
 
         // ---- connection
@@ -104,6 +109,7 @@ class SettingsActivity : BaseActivity() {
         about.addView(divider())
         about.addView(choiceRow(R.string.share_app, "") { shareApp() })
         about.addView(divider())
+        about.addView(switchRow(R.string.update_notify, R.string.update_notify_desc, store.autoUpdateCheck) { store.autoUpdateCheck = it })
         about.addView(choiceRow(R.string.check_update, BuildConfig.VERSION_NAME) { checkForUpdate(manual = true) })
         about.addView(divider())
         val core = infoRow(R.string.core_version_label, "…")

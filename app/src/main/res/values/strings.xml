@@ -117,7 +117,7 @@
     <string name="banner_not_active">🔒 برنامه فعال نیست — برای فعال‌سازی رایگان لمس کنید</string>
     <string name="banner_expired">⏳ اعتبار فعال‌سازی تمام شده — برای تمدید لمس کنید</string>
     <string name="banner_expiring">⏳ %1$d روز تا پایان اعتبار — برای تمدید لمس کنید</string>
-    <string name="default_sub_title">سرورهای رایگان IranUnlocked</string>
+    <string name="default_sub_title">سرورهای IranUnlocked</string>
     <string name="default_sub_desc">به‌روزرسانی خودکار از کانال IranUnlocked</string>
     <string name="free_subs">ساب‌های رایگان</string>
     <string name="telegram_proxy">پروکسی تلگرام</string>
@@ -173,7 +173,17 @@
     <string name="empty_list_ovpn">هنوز کانفیگ OpenVPN اضافه نشده.\nفایل ‎.ovpn را از تلگرام با «Open with / اشتراک‌گذاری» به برنامه بفرستید یا با دکمه + وارد کنید.</string>
     <string name="edit_credentials">ویرایش نام کاربری و رمز</string>
     <string name="udp_no_ping">UDP</string>
-    <string name="default_ovpn_sub_title">سرورهای OpenVPN رایگان IranUnlocked</string>
+    <string name="default_ovpn_sub_title">سرورهای OpenVPN IranUnlocked</string>
+    <string name="update_notify">اطلاع‌رسانی به‌روزرسانی برنامه</string>
+    <string name="update_notify_desc">هنگام باز شدن، وجود نسخه‌ی جدید را بررسی و اطلاع بده</string>
+    <string name="update_generic_fa">نسخه‌ی جدید با بهبودها و رفع اشکال منتشر شده است.</string>
+    <string name="servers_total">مجموع سرورها: %1$d</string>
+    <string name="group_tcp">TCP</string>
+    <string name="group_udp">UDP</string>
+    <string name="dead_servers_title">این کانفیگ‌ها روی اینترنت شما کار نمی‌کنند</string>
+    <string name="guide_got_it">متوجه شدم</string>
+    <string name="show_guide">نمایش راهنمای برنامه</string>
+    <string name="show_guide_desc">راهنمای بار-اول هر صفحه دوباره نشان داده شود</string>
     <string name="update_ovpn">به‌روزرسانی کانفیگ‌های OpenVPN</string>
     <string name="update_v2ray">به‌روزرسانی کانفیگ‌های V2Ray</string>
     <string name="ovpn_sub_off">ابتدا ساب OpenVPN را روشن کنید</string>

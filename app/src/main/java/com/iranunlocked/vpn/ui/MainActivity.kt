@@ -89,7 +89,7 @@ class MainActivity : BaseActivity() {
         handleIntent(intent)
         showLastCrash()
 
-        if (!updateChecked) { updateChecked = true; checkForUpdate(manual = false) }
+        if (!updateChecked) { updateChecked = true; if (store.autoUpdateCheck) checkForUpdate(manual = false) }
 
         if (!autoUpdated && store.autoUpdateSubs && store.subscriptions().isNotEmpty()) {
             autoUpdated = true
