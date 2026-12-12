@@ -199,6 +199,40 @@
     <string name="help_b_settings">در تنظیمات می‌تونی این‌ها رو روشن/خاموش کنی: Kill Switch (قطع اینترنت هنگام قطع ناگهانی تونل)، اتصال مجدد خودکار، اتصال هنگام روشن‌شدن گوشی، انتخاب اپ‌ها (Split Tunneling)، به‌روزرسانی ساب در پس‌زمینه، و پشتیبان‌گیری/بازیابی کانفیگ‌ها.</string>
     <string name="help_t_update">به‌روزرسانی برنامه</string>
     <string name="help_b_update">برنامه به‌صورت خودکار وجود نسخه‌ی جدید رو بررسی می‌کنه. اگه نسخه‌ی تازه‌ای باشه بهت خبر می‌ده تا دانلود و نصب کنی.</string>
+
+    <!-- Admin app -->
+    <string name="admin_app_name">IranUnlocked Admin</string>
+    <string name="admin_home">پنل مدیریت</string>
+    <string name="admin_code_gen">ساخت کد فعال‌سازی</string>
+    <string name="admin_subs">مدیریت ساب‌های V2Ray</string>
+    <string name="admin_ovpn">مدیریت کانفیگ‌های OpenVPN</string>
+    <string name="admin_notice">پیام شناور برنامه</string>
+    <string name="admin_server_check">بررسی سلامت سرورها</string>
+    <string name="admin_release">ساخت نسخه‌ی جدید (Release)</string>
+    <string name="admin_settings">تنظیمات ادمین</string>
+    <string name="admin_pk">کلید خصوصی (JWK)</string>
+    <string name="admin_token">توکن GitHub</string>
+    <string name="admin_save">ذخیره</string>
+    <string name="admin_saved">ذخیره شد</string>
+    <string name="admin_copied">در کلیپ‌بورد کپی شد</string>
+    <string name="admin_need_key">اول کلید خصوصی را در تنظیمات ادمین وارد کن</string>
+    <string name="admin_need_token">اول توکن GitHub را در تنظیمات ادمین وارد کن</string>
+    <string name="admin_device_code">کد دستگاه کاربر</string>
+    <string name="admin_days">مدت اعتبار (روز)</string>
+    <string name="admin_generate">ساخت کد</string>
+    <string name="admin_release_sent">دستور ساخت نسخه ارسال شد. چند دقیقه دیگر روی GitHub آماده می‌شود.</string>
+    <string name="admin_release_confirm">نسخه‌ی جدید ساخته شود؟</string>
+    <string name="admin_working">در حال انجام…</string>
+    <string name="admin_error">خطا: %1$s</string>
+    <string name="admin_add">افزودن</string>
+    <string name="admin_name_hint">نام</string>
+    <string name="admin_url_hint">لینک</string>
+    <string name="admin_config_text">متن کانفیگ</string>
+    <string name="admin_rename">تغییر نام</string>
+    <string name="admin_notice_hint">متن پیام (خالی = بدون پیام)</string>
+    <string name="admin_notice_saved">پیام ذخیره شد</string>
+    <string name="admin_check_start">شروع بررسی</string>
+    <string name="admin_remove_dead">حذف سرورهای خراب (%1$d)</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
     <string name="active_short">فعال تا %1$s</string>

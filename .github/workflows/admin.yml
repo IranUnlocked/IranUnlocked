@@ -1,0 +1,114 @@
+name: Build Admin APK
+
+# Private admin app. Run manually; the APK is uploaded as a workflow artifact
+# (downloadable only by repo collaborators) and is never attached to a public release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  openvpn-native:
+    runs-on: ubuntu-latest
+    env:
+      ICS_COMMIT: 406ca60e28a6a927064539c32f97a0b6839f8d3f
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Restore OpenVPN native libs
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: native-out
+          key: ovpn-native-${{ env.ICS_COMMIT }}-${{ hashFiles('scripts/build-openvpn.sh') }}
+
+      - name: Fetch ics-openvpn sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --filter=blob:none https://github.com/schwabe/ics-openvpn ics
+          cd ics
+          git checkout "$ICS_COMMIT"
+          git submodule update --init --filter=blob:none \
+            main/src/main/cpp/openvpn main/src/main/cpp/openssl main/src/main/cpp/fmt main/src/main/cpp/lz4
+
+      - name: Build OpenVPN for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-openvpn.sh ics native-out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openvpn-native
+          path: native-out
+
+  build-admin:
+    needs: openvpn-native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Use preinstalled Android SDK
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+
+      - name: Get OpenVPN native libs
+        uses: actions/download-artifact@v8
+        with:
+          name: openvpn-native
+          path: app/src/main/jniLibs
+
+      - name: Download Xray core (libv2ray.aar) and geo files
+        run: |
+          set -e
+          mkdir -p app/libs app/src/main/assets
+          curl -fL --retry 3 -o app/libs/libv2ray.aar \
+            https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
+          curl -fL --retry 3 -o app/src/main/assets/geoip.dat \
+            https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
+          curl -fL --retry 3 -o app/src/main/assets/geosite.dat \
+            https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build admin APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export VERSION_NAME="$(TZ=Asia/Tehran date +%Y.%m.%d)-admin"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleAdminRelease || (echo retry; sleep 30; ./gradlew --no-daemon assembleAdminRelease)
+          mkdir -p out
+          for f in app/build/outputs/apk/admin/release/*.apk; do
+            n=$(basename "$f" | sed -e 's/^app-admin-/IranUnlocked-Admin-/' -e 's/-release//')
+            cp "$f" "out/$n"
+          done
+          ls -la out
+
+      - name: Upload admin APK (private artifact)
+        uses: actions/upload-artifact@v7
+        with:
+          name: IranUnlocked-Admin
+          path: out/*.apk
+          if-no-files-found: error

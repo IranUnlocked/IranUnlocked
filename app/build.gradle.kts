@@ -27,6 +27,19 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
     }
 
+    // Two apps from one codebase:
+    //  - "user"  → the public VPN app (com.iranunlocked.vpn)
+    //  - "admin" → a private admin app (com.iranunlocked.admin), built only via the admin workflow
+    flavorDimensions += "mode"
+    productFlavors {
+        create("user") { dimension = "mode" }
+        create("admin") {
+            dimension = "mode"
+            applicationId = "com.iranunlocked.admin"
+            versionNameSuffix = "-admin"
+        }
+    }
+
     signingConfigs {
         if (storePath != null && file(storePath).exists()) {
             create("release") {

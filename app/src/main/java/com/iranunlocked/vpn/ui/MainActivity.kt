@@ -95,6 +95,57 @@ class MainActivity : BaseActivity() {
             autoUpdated = true
             updateSubscriptions(silent = true)
         }
+
+        loadNotice()
+    }
+
+    /** Fetches the remote notice and shows it as a dismissible banner floating at the bottom. */
+    private fun loadNotice() {
+        Thread {
+            val text = try {
+                java.net.URL(com.iranunlocked.vpn.App.NOTICE_URL).openStream().bufferedReader().use { it.readText() }.trim()
+            } catch (_: Exception) { "" }
+            if (text.isEmpty()) return@Thread
+            val sp = getSharedPreferences("notice", MODE_PRIVATE)
+            if (sp.getInt("dismissed", 0) == text.hashCode()) return@Thread
+            main.post { if (!isFinishing) showNoticeBanner(text) }
+        }.start()
+    }
+
+    private fun showNoticeBanner(text: String) {
+        val content = findViewById<FrameLayout>(android.R.id.content)
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.HORIZONTAL
+        card.gravity = Gravity.CENTER_VERTICAL
+        card.setBackgroundResource(R.drawable.bg_card)
+        card.elevation = Ui.dp(this, 8f).toFloat()
+        val pad = Ui.dp(this, 14f)
+        card.setPadding(pad, Ui.dp(this, 10f), pad, Ui.dp(this, 10f))
+
+        val msg = TextView(this)
+        msg.text = text
+        msg.textSize = 13f
+        msg.typeface = Ui.regular(this)
+        msg.setTextColor(getColor(R.color.text))
+        card.addView(msg, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val close = TextView(this)
+        close.text = "✕"
+        close.textSize = 16f
+        close.setTextColor(getColor(R.color.text_secondary))
+        close.setPadding(Ui.dp(this, 10f), 0, Ui.dp(this, 4f), 0)
+        card.addView(close)
+
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.gravity = Gravity.BOTTOM
+        val m = Ui.dp(this, 12f)
+        lp.setMargins(m, 0, m, Ui.dp(this, 84f)) // sit above the bottom bar
+        content.addView(card, lp)
+
+        close.setOnClickListener {
+            getSharedPreferences("notice", MODE_PRIVATE).edit().putInt("dismissed", text.hashCode()).apply()
+            content.removeView(card)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
