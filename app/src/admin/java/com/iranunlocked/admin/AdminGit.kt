@@ -51,6 +51,19 @@ class AdminGit(private val token: String) {
         if (code !in 200..299) throw GitException("dispatch → $code ${shortErr(resp)}")
     }
 
+    data class RunInfo(val number: Int, val url: String)
+
+    /** The latest successful run of a workflow: its run number and the page URL (for downloading artifacts). */
+    fun latestRun(repo: String, workflow: String): RunInfo? {
+        val url = "https://api.github.com/repos/$repo/actions/workflows/$workflow/runs?status=success&per_page=1"
+        val (code, body) = req("GET", url, null)
+        if (code !in 200..299) return null
+        val runs = JSONObject(body).optJSONArray("workflow_runs") ?: return null
+        if (runs.length() == 0) return null
+        val r = runs.getJSONObject(0)
+        return RunInfo(r.getInt("run_number"), r.getString("html_url"))
+    }
+
     // ------------------------------------------------------------ http
 
     private fun contentsUrl(repo: String, path: String): String {

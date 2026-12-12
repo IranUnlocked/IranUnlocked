@@ -26,4 +26,5 @@ object AdminConfig {
     const val OVPN_INDEX = "ovpn/index.txt"
     const val OVPN_DIR = "ovpn/"
     const val BUILD_WORKFLOW = "build.yml"
+    const val ADMIN_WORKFLOW = "admin.yml"
 }

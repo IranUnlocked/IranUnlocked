@@ -2,6 +2,7 @@ package com.iranunlocked.admin
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -25,6 +26,32 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_release) { triggerRelease() })
         col.addView(item(R.string.admin_settings) { open(AdminSettingsActivity::class.java) })
         setContentView(screen(R.string.admin_home, scroll))
+
+        checkAdminUpdate()
+    }
+
+    /** Auto version check: if a newer admin build exists, offer to open GitHub in the browser. */
+    private fun checkAdminUpdate() {
+        val token = AdminStore.token(this)
+        if (token.isEmpty()) return
+        Thread {
+            val info = try {
+                AdminGit(token).latestRun(AdminConfig.APP_REPO, AdminConfig.ADMIN_WORKFLOW)
+            } catch (_: Exception) { null } ?: return@Thread
+            if (info.number > com.iranunlocked.vpn.BuildConfig.VERSION_CODE) {
+                main.post {
+                    if (isFinishing) return@post
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.admin_update_available)
+                        .setMessage(R.string.admin_update_msg)
+                        .setPositiveButton(R.string.admin_open_browser) { _, _ ->
+                            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.url))) } catch (_: Exception) {}
+                        }
+                        .setNegativeButton(R.string.later, null)
+                        .show()
+                }
+            }
+        }.start()
     }
 
     private fun open(cls: Class<*>) = startActivity(Intent(this, cls))

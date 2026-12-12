@@ -235,6 +235,9 @@
     <string name="admin_delete_selected">حذف انتخاب‌شده‌ها (%1$d)</string>
     <string name="admin_add_text">افزودن با متن</string>
     <string name="admin_add_file">افزودن با فایل</string>
+    <string name="admin_update_available">نسخه‌ی جدید اپ ادمین موجود است</string>
+    <string name="admin_update_msg">صفحه‌ی گیت‌هاب در مرورگر باز می‌شود؛ از بخش Artifacts فایل IranUnlocked-Admin را دانلود و نصب کن.</string>
+    <string name="admin_open_browser">باز کردن در مرورگر</string>
     <string name="admin_remove_dead">حذف سرورهای خراب (%1$d)</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
