@@ -158,9 +158,22 @@ async function sendApp(env, chatId, lang) {
   ];
   for (const [name, label] of items) {
     const url = base + name;
-    let res = null;
-    try { res = await tg(env, "sendDocument", { chat_id: chatId, document: url, caption: label }); } catch (_) {}
-    if (!res || !res.ok) {
+    let okSent = false;
+    try {
+      const fr = await fetch(url);
+      if (fr.ok) {
+        const blob = await fr.blob();
+        const fd = new FormData();
+        fd.append("chat_id", String(chatId));
+        fd.append("caption", label);
+        fd.append("document", blob, name);
+        const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: fd });
+        const j = await r.json();
+        okSent = j && j.ok;
+      }
+    } catch (_) {}
+    // fall back to a link if the file is too big (>50MB) or the upload failed
+    if (!okSent) {
       await tg(env, "sendMessage", { chat_id: chatId, text: label + ":\n" + url, disable_web_page_preview: true });
     }
   }
