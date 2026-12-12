@@ -26,6 +26,17 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_release) { triggerRelease() })
         col.addView(item(R.string.admin_force) { forceDialog() })
         col.addView(item(R.string.admin_settings) { open(AdminSettingsActivity::class.java) })
+
+        // version label at bottom
+        val d = resources.displayMetrics.density
+        val ver = TextView(this)
+        ver.text = "v${com.iranunlocked.vpn.BuildConfig.VERSION_NAME}"
+        ver.textSize = 12f; ver.typeface = Ui.regular(this)
+        ver.setTextColor(getColor(R.color.text_secondary))
+        ver.gravity = Gravity.CENTER
+        ver.setPadding(0, (16 * d).toInt(), 0, (8 * d).toInt())
+        col.addView(ver)
+
         setContentView(screen(R.string.admin_home, scroll))
 
         checkAdminUpdate()

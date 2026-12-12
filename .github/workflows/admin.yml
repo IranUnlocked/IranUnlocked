@@ -98,7 +98,7 @@ jobs:
           COUNT=$(gh run list -R "$GITHUB_REPOSITORY" --workflow admin.yml --created ">=${DAY}T00:00:00+03:30" --limit 500 --json databaseId --jq length || echo 1)
           if ! [[ "$COUNT" =~ ^[0-9]+$ ]] || [ "$COUNT" -lt 1 ]; then COUNT=1; fi
           COUNT=$(printf "%02d" "$COUNT")
-          export VERSION_NAME="${DAY}-b${COUNT}-admin"
+          export VERSION_NAME="${DAY}-b${COUNT}"
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           chmod +x gradlew
           ./gradlew --no-daemon -Padmin=true assembleAdminRelease || (echo retry; sleep 30; ./gradlew --no-daemon -Padmin=true assembleAdminRelease)
