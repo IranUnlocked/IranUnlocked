@@ -121,13 +121,24 @@ class MainActivity : BaseActivity() {
         }.start()
     }
 
+    private var forceBlocked = false
+
     private fun showForceUpdate() {
+        forceBlocked = true
         AlertDialog.Builder(this)
             .setCancelable(false)
             .setTitle(R.string.force_update_title)
             .setMessage(R.string.force_update_msg)
-            .setPositiveButton(R.string.update_now) { _, _ -> checkForUpdate(manual = true) }
+            .setPositiveButton(R.string.update_now) { _, _ -> checkForUpdate(manual = true); finish() }
             .show()
+            .apply {
+                setOnKeyListener { _, keyCode, _ -> keyCode == android.view.KeyEvent.KEYCODE_BACK }
+            }
+    }
+
+    override fun onBackPressed() {
+        if (forceBlocked) return   // block exit — only Update button works
+        @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     /** Fetches the remote notice and, when it changes, shows it once as a system notification. */
