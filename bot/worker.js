@@ -100,7 +100,7 @@ function t(lang, key, ...args) {
       "✅ کد فعال‌سازی شما (برای کپی روی آن بزنید):\n\n<code>{0}</code>\n\n" +
       "این کد فقط روی همین دستگاه کار می‌کند و تا {1} روز معتبر است.\n" +
       "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.\n\n" +
-      "⚠️ توجه: اگر کانال را ترک کنید، امکان فعال‌سازی مجدد وجود نخواهد داشت.",
+      "⚠️ توجه: در صورت ترک کانال، حساب شما در فهرست سیاه قرار می‌گیرد و دیگر امکان عضویت مجدد در کانال و فعال‌سازی دوباره‌ی برنامه را نخواهید داشت.",
     app:
       "📥 دانلود برنامه IranUnlocked:\n\n" +
       "• بیشتر گوشی‌ها (arm64):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-arm64-v8a.apk\n\n" +
@@ -123,7 +123,7 @@ function t(lang, key, ...args) {
       "✅ Your activation code (tap to copy):\n\n<code>{0}</code>\n\n" +
       "It only works on this device and is valid for {1} days.\n" +
       "Copy it, then tap “Activate” on the app’s activation screen.\n\n" +
-      "⚠️ Note: if you leave the channel, re-activation will not be possible.",
+      "⚠️ Note: if you leave the channel, your account will be blacklisted — you will not be able to rejoin the channel or activate the app again.",
     app:
       "📥 Download IranUnlocked:\n\n" +
       "• Most phones (arm64):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-arm64-v8a.apk\n\n" +
