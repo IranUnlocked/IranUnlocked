@@ -109,7 +109,7 @@ class ServerCheckActivity : BaseActivity() {
 
     /** Connects to one config and classifies it. Blocking — call off the main thread. */
     private fun testOne(name: String): Int {
-        val text = try { httpGet(ovpnUrl(name)) } catch (_: Exception) { return OTHER }
+        val text = try { com.iranunlocked.vpn.core.CfgCrypt.open(httpGet(ovpnUrl(name))) } catch (_: Exception) { return OTHER }
         if (!OvpnConfig.looksLikeOvpn(text)) return OTHER
         val p = OvpnConfig.toProfile(text, name)
         p.subscriptionId = "admincheck"

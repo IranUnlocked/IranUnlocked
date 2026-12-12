@@ -170,8 +170,9 @@ class OvpnAdminActivity : BaseActivity() {
     }
 
     private fun add(fn: String, text: String) {
+        val enc = com.iranunlocked.vpn.core.CfgCrypt.encrypt(text)
         run("admin: add $fn") { git ->
-            git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn, text, null, "admin: add $fn")
+            git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn, enc, null, "admin: add $fn")
             if (fn !in entries) entries.add(fn)
             saveIndex(git)
         }
