@@ -92,8 +92,14 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ADMIN_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ADMIN_KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          export VERSION_NAME="$(TZ=Asia/Tehran date +%Y.%m.%d)-admin"
+          DAY=$(TZ=Asia/Tehran date +%Y.%m.%d)
+          COUNT=$(gh run list -R "$GITHUB_REPOSITORY" --workflow admin.yml --created ">=${DAY}T00:00:00+03:30" --limit 500 --json databaseId --jq length || echo 1)
+          if ! [[ "$COUNT" =~ ^[0-9]+$ ]] || [ "$COUNT" -lt 1 ]; then COUNT=1; fi
+          COUNT=$(printf "%02d" "$COUNT")
+          export VERSION_NAME="${DAY}-b${COUNT}-admin"
+          echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           chmod +x gradlew
           ./gradlew --no-daemon -Padmin=true assembleAdminRelease || (echo retry; sleep 30; ./gradlew --no-daemon -Padmin=true assembleAdminRelease)
           mkdir -p out
