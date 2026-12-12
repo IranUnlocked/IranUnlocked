@@ -53,6 +53,7 @@ class OvpnAdminActivity : BaseActivity() {
     private fun render() {
         container.removeAllViews()
         if (selected.isNotEmpty()) {
+            container.addView(AdminUi.buttonText(this, getString(R.string.admin_encrypt_selected, selected.size)) { confirmEncryptSelected() })
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
         }
         for (name in entries.toList()) container.addView(row(name))
@@ -170,6 +171,15 @@ class OvpnAdminActivity : BaseActivity() {
         return s
     }
 
+    private fun confirmEncryptSelected() {
+        val list = selected.toList()
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.admin_encrypt_selected, list.size))
+            .setMessage(getString(R.string.admin_encrypt_selected, list.size) + "؟")
+            .setPositiveButton(R.string.admin_save) { _, _ -> encryptList(list) }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
     private fun confirmEncryptAll() {
         AlertDialog.Builder(this)
             .setTitle(R.string.admin_encrypt_all)
@@ -179,14 +189,16 @@ class OvpnAdminActivity : BaseActivity() {
     }
 
     /** Encrypts any still-plaintext config in the index (one-off migration). */
-    private fun encryptAll() {
+    private fun encryptAll() = encryptList(entries.toList())
+
+    /** Encrypts the given list of configs (skips already-encrypted ones). */
+    private fun encryptList(list: List<String>) {
         toast(getString(R.string.admin_working))
         Thread {
             val git = git()
             var done = 0
             var failed = 0
-            val all = entries.toList()
-            for ((i, fn) in all.withIndex()) {
+            for ((i, fn) in list.withIndex()) {
                 try {
                     val f = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn) ?: continue
                     if (!com.iranunlocked.vpn.core.CfgCrypt.isEncrypted(f.text)) {
@@ -194,14 +206,14 @@ class OvpnAdminActivity : BaseActivity() {
                             com.iranunlocked.vpn.core.CfgCrypt.encrypt(f.text), f.sha, "admin: encrypt $fn")
                         done++
                     }
-                    main.post { toast("${i + 1} / ${all.size}") }
+                    main.post { toast("${i + 1} / ${list.size}") }
                 } catch (e: Exception) {
                     failed++
                     main.post { toast("⚠️ $fn: ${e.message?.take(80) ?: "error"}") }
                 }
             }
             val d = done; val f = failed
-            main.post { toast(getString(R.string.admin_encrypt_done, d) + if (f > 0) " ($f ❌)" else "") }
+            main.post { toast(getString(R.string.admin_encrypt_done, d) + if (f > 0) " ($f ❌)" else ""); load() }
         }.start()
     }
 

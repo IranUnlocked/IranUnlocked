@@ -249,6 +249,7 @@
     <string name="admin_notice_saved">پیام ذخیره شد</string>
     <string name="admin_check_start">شروع بررسی</string>
     <string name="admin_delete_selected">حذف انتخاب‌شده‌ها (%1$d)</string>
+    <string name="admin_encrypt_selected">رمزنگاری انتخاب‌شده‌ها (%1$d)</string>
     <string name="admin_add_text">افزودن با متن</string>
     <string name="admin_add_file">افزودن با فایل</string>
     <string name="admin_encrypt_all">رمزنگاری همه‌ی کانفیگ‌ها</string>
