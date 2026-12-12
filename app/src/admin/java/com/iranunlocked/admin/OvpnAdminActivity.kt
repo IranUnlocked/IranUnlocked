@@ -1,19 +1,29 @@
 package com.iranunlocked.admin
 
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.view.Gravity
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.ui.BaseActivity
 import com.iranunlocked.vpn.ui.Ui
 
-/** Add / delete / rename the OpenVPN configs listed in ovpn/index.txt (one .ovpn filename per line). */
+/**
+ * Manage the OpenVPN configs in ovpn/index.txt: add (by pasted text or by picking a .ovpn file),
+ * rename, delete one, or multi-select several and delete them together.
+ */
 class OvpnAdminActivity : BaseActivity() {
 
     private lateinit var container: LinearLayout
-    private var entries = mutableListOf<String>() // filenames
+    private var entries = mutableListOf<String>()            // filenames
+    private val selected = linkedSetOf<String>()             // checked filenames
     private val token by lazy { AdminStore.token(this) }
+    private val REQ_FILE = 992
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,7 +31,7 @@ class OvpnAdminActivity : BaseActivity() {
         val (scroll, col) = AdminUi.scroll(this)
         container = col
         setContentView(screen(R.string.admin_ovpn, scroll,
-            R.drawable.ic_add to { addDialog() }))
+            R.drawable.ic_add to { addChooser() }))
         load()
     }
 
@@ -34,41 +44,67 @@ class OvpnAdminActivity : BaseActivity() {
                 val text = git().getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)?.text ?: ""
                 val list = text.lines().map { it.trim() }
                     .filter { it.isNotEmpty() && !it.startsWith("#") }.toMutableList()
-                main.post { entries = list; render() }
+                main.post { entries = list; selected.retainAll(entries.toSet()); render() }
             } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
         }.start()
     }
 
     private fun render() {
         container.removeAllViews()
+        if (selected.isNotEmpty()) {
+            container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
+        }
         for (name in entries.toList()) container.addView(row(name))
     }
 
-    private fun row(name: String): TextView {
+    private fun row(name: String): LinearLayout {
         val d = resources.displayMetrics.density
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setBackgroundResource(R.drawable.bg_card)
+        row.setPadding((10 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+        val lp = LinearLayout.LayoutParams(-1, -2); lp.setMargins((2 * d).toInt(), (5 * d).toInt(), (2 * d).toInt(), (5 * d).toInt())
+        row.layoutParams = lp
+
+        val cb = CheckBox(this)
+        cb.isChecked = name in selected
+        cb.setOnClickListener {
+            if (cb.isChecked) selected.add(name) else selected.remove(name)
+            render()
+        }
+        row.addView(cb)
+
         val t = TextView(this)
         t.text = name; t.textSize = 14f; t.typeface = Ui.regular(this)
         t.setTextColor(getColor(R.color.text))
         t.textDirection = android.view.View.TEXT_DIRECTION_LTR
-        t.setBackgroundResource(R.drawable.bg_card)
-        t.setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
-        val lp = LinearLayout.LayoutParams(-1, -2); lp.setMargins((2 * d).toInt(), (5 * d).toInt(), (2 * d).toInt(), (5 * d).toInt())
-        t.layoutParams = lp
+        t.setPadding((8 * d).toInt(), 0, 0, 0)
         t.setOnClickListener {
             AlertDialog.Builder(this).setTitle(name)
                 .setItems(arrayOf(getString(R.string.admin_rename), getString(R.string.delete))) { _, w ->
-                    if (w == 0) renameDialog(name) else delete(name)
+                    if (w == 0) renameDialog(name) else delete(listOf(name))
                 }.show()
         }
-        return t
+        row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        return row
     }
 
-    private fun addDialog() {
+    // ------------------------------------------------------------ add
+
+    private fun addChooser() {
+        AlertDialog.Builder(this).setTitle(R.string.admin_add)
+            .setItems(arrayOf(getString(R.string.admin_add_text), getString(R.string.admin_add_file))) { _, w ->
+                if (w == 0) addTextDialog() else pickFile()
+            }.show()
+    }
+
+    private fun addTextDialog(prefillName: String = "", prefillText: String = "") {
         val d = resources.displayMetrics.density
         val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL
         box.setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0)
-        val name = AdminUi.edit(this, "server.ovpn", "", ltr = true)
-        val cfg = AdminUi.edit(this, getString(R.string.admin_config_text), "", multiline = true, ltr = true)
+        val name = AdminUi.edit(this, "server.ovpn", prefillName, ltr = true)
+        val cfg = AdminUi.edit(this, getString(R.string.admin_config_text), prefillText, multiline = true, ltr = true)
         box.addView(name); box.addView(cfg)
         AlertDialog.Builder(this).setTitle(R.string.admin_add).setView(box)
             .setPositiveButton(R.string.admin_save) { _, _ ->
@@ -77,6 +113,33 @@ class OvpnAdminActivity : BaseActivity() {
                 add(fn, text)
             }.setNegativeButton(R.string.cancel, null).show()
     }
+
+    private fun pickFile() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        startActivityForResult(i, REQ_FILE)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_FILE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                addTextDialog(prefillName = displayName(uri), prefillText = text)
+            } catch (e: Exception) { toast(getString(R.string.admin_error, e.message ?: "")) }
+        }
+    }
+
+    private fun displayName(uri: Uri): String {
+        var name = "server.ovpn"
+        contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (i >= 0 && c.moveToFirst()) name = c.getString(i)
+        }
+        return name
+    }
+
+    // ------------------------------------------------------------ rename / delete
 
     private fun renameDialog(old: String) {
         val d = resources.displayMetrics.density
@@ -90,6 +153,14 @@ class OvpnAdminActivity : BaseActivity() {
                 if (nn.isEmpty() || nn == old) return@setPositiveButton
                 rename(old, nn)
             }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun confirmDeleteSelected() {
+        val list = selected.toList()
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.admin_delete_selected, list.size) + "؟")
+            .setPositiveButton(R.string.delete) { _, _ -> delete(list) }
+            .setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun normalize(n: String): String {
@@ -106,11 +177,13 @@ class OvpnAdminActivity : BaseActivity() {
         }
     }
 
-    private fun delete(fn: String) {
-        run("admin: delete $fn") { git ->
-            val f = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn)
-            if (f != null) git.deleteFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn, f.sha, "admin: delete $fn")
-            entries.remove(fn)
+    private fun delete(names: List<String>) {
+        run("admin: delete ${names.size}") { git ->
+            for (fn in names) {
+                val f = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn)
+                if (f != null) git.deleteFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn, f.sha, "admin: delete $fn")
+                entries.remove(fn); selected.remove(fn)
+            }
             saveIndex(git)
         }
     }
@@ -121,11 +194,11 @@ class OvpnAdminActivity : BaseActivity() {
             git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + nn, f.text, null, "admin: add $nn")
             git.deleteFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + old, f.sha, "admin: remove $old")
             entries = entries.map { if (it == old) nn else it }.toMutableList()
+            selected.remove(old)
             saveIndex(git)
         }
     }
 
-    /** Rewrites ovpn/index.txt from [entries]. Must run on the worker thread. */
     private fun saveIndex(git: AdminGit) {
         val content = entries.joinToString("\n") + "\n"
         val sha = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)?.sha
@@ -137,7 +210,7 @@ class OvpnAdminActivity : BaseActivity() {
         Thread {
             try {
                 block(git())
-                main.post { toast(getString(R.string.admin_saved)); load() }
+                main.post { toast(getString(R.string.admin_saved)); selected.clear(); load() }
             } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
         }.start()
     }
