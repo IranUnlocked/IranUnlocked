@@ -50,9 +50,9 @@ export default {
         `<body style="font-family:system-ui;background:#0d0d0f;color:#eee;margin:0;padding:40px;text-align:center">` +
         `<h2 style="color:#F0384E">IranUnlocked</h2>` +
         `<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:24px">` +
-        card("کل کاربران", s.total, "#5BA6EE") +
-        card("فعال", s.active, "#43C49E") +
-        card("منقضی‌شده", s.expired, "#EF9F27") +
+        statsCard("کل کاربران", s.total, "#5BA6EE") +
+        statsCard("فعال", s.active, "#43C49E") +
+        statsCard("منقضی‌شده", s.expired, "#EF9F27") +
         `</div><p style="color:#888;margin-top:28px;font-size:13px">به‌روز: ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC</p></body>`;
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
@@ -85,12 +85,21 @@ async function tg(env, method, body) {
   return r.json();
 }
 
+// ---------------------------------------------------------------- i18n
+
 function t(lang, key, ...args) {
   const fa = {
-    welcome:
-      "سلام! 👋\nبرای فعال‌سازی برنامه IranUnlocked:\n\n" +
-      "۱. برنامه را باز کنید و وارد صفحه فعال‌سازی شوید.\n" +
-      "۲. دکمه «دریافت کد از ربات» را بزنید، یا کد دستگاه را همین‌جا بفرستید.",
+    welcomeTitle: "به IranUnlocked خوش آمدید! 🔓",
+    welcomeSteps:
+      "مراحل استفاده:\n\n" +
+      "1️⃣  برنامه را دانلود و نصب کنید\n" +
+      "2️⃣  عضو کانال ما شوید\n" +
+      "3️⃣  کد فعال‌سازی را دریافت کنید\n\n" +
+      "از دکمه‌های زیر استفاده کنید 👇",
+    downloadBtn: "📥 دانلود برنامه",
+    activateBtn: "🔑 دریافت کد فعال‌سازی",
+    guideBtn: "📖 راهنمای اتصال",
+    supportBtn: "💬 پشتیبانی",
     badCode: "کد دستگاه معتبر نیست. کد ۱۰ حرفی داخل برنامه را دقیقاً بفرستید (مثل ABCDE-12345).",
     join: "برای دریافت کد فعال‌سازی باید عضو کانال {0} باشید.\nبعد از عضویت، دکمه «عضو شدم» را بزنید.",
     joinBtn: "📢 عضویت در کانال",
@@ -101,36 +110,55 @@ function t(lang, key, ...args) {
       "این کد فقط روی همین دستگاه کار می‌کند و تا {1} روز معتبر است.\n" +
       "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.\n\n" +
       "⚠️ توجه: در صورت ترک کانال، حساب شما در فهرست سیاه قرار می‌گیرد و دیگر امکان عضویت مجدد در کانال و فعال‌سازی دوباره‌ی برنامه را نخواهید داشت.",
-    app:
-      "📥 دانلود برنامه IranUnlocked:\n\n" +
-      "• بیشتر گوشی‌ها (arm64):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-arm64-v8a.apk\n\n" +
-      "• گوشی‌های قدیمی (armeabi-v7a):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-armeabi-v7a.apk\n\n" +
-      "• نسخه‌ی همگانی (universal):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-universal.apk",
-    appBtn: "📥 دانلود برنامه",
+    activatePrompt: "کد دستگاه ۱۰ حرفی را که در برنامه نمایش داده شده بفرستید.\n(مثال: ABCDE-12345)",
+    guideText:
+      "📖 راهنمای اتصال:\n\n" +
+      "1️⃣  برنامه را باز کنید\n" +
+      "2️⃣  از لیست سرورها یک سرور انتخاب کنید\n" +
+      "3️⃣  دکمه اتصال را بزنید\n" +
+      "4️⃣  اگر سرور وصل نشد، سرور دیگری را امتحان کنید\n\n" +
+      "💡 نکته: سرورهای با پینگ کمتر سرعت بهتری دارند.",
+    supportText: "💬 برای پشتیبانی به ادمین پیام دهید:\n{0}",
+    appTitle: "📥 دانلود IranUnlocked",
+    appVersion: "نسخه: {0}",
     error: "خطایی رخ داد، لطفاً دوباره تلاش کنید.",
+    backBtn: "🔙 بازگشت",
   };
   const en = {
-    welcome:
-      "Hi! 👋\nTo activate the IranUnlocked app:\n\n" +
-      "1. Open the app and go to the activation screen.\n" +
-      "2. Tap “Get code from bot”, or send your device code here.",
+    welcomeTitle: "Welcome to IranUnlocked! 🔓",
+    welcomeSteps:
+      "How to get started:\n\n" +
+      "1️⃣  Download and install the app\n" +
+      "2️⃣  Join our channel\n" +
+      "3️⃣  Get your activation code\n\n" +
+      "Use the buttons below 👇",
+    downloadBtn: "📥 Download App",
+    activateBtn: "🔑 Get Activation Code",
+    guideBtn: "📖 Connection Guide",
+    supportBtn: "💬 Support",
     badCode: "That device code is not valid. Send the exact 10-character code shown in the app (like ABCDE-12345).",
-    join: "You need to join {0} to get an activation code.\nAfter joining, tap “I joined”.",
+    join: "You need to join {0} to get an activation code.\nAfter joining, tap "I joined".",
     joinBtn: "📢 Join the channel",
     checkBtn: "✅ I joined",
     notYet: "You are not a member of the channel yet.",
     code:
       "✅ Your activation code (tap to copy):\n\n<code>{0}</code>\n\n" +
       "It only works on this device and is valid for {1} days.\n" +
-      "Copy it, then tap “Activate” on the app’s activation screen.\n\n" +
+      "Copy it, then tap "Activate" on the app's activation screen.\n\n" +
       "⚠️ Note: if you leave the channel, your account will be blacklisted — you will not be able to rejoin the channel or activate the app again.",
-    app:
-      "📥 Download IranUnlocked:\n\n" +
-      "• Most phones (arm64):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-arm64-v8a.apk\n\n" +
-      "• Older phones (armeabi-v7a):\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-armeabi-v7a.apk\n\n" +
-      "• Universal:\nhttps://github.com/IranUnlocked/IranUnlocked/releases/latest/download/IranUnlocked-universal.apk",
-    appBtn: "📥 Download the app",
+    activatePrompt: "Send the 10-character device code shown in the app.\n(Example: ABCDE-12345)",
+    guideText:
+      "📖 Connection Guide:\n\n" +
+      "1️⃣  Open the app\n" +
+      "2️⃣  Select a server from the list\n" +
+      "3️⃣  Tap the connect button\n" +
+      "4️⃣  If a server doesn't work, try another one\n\n" +
+      "💡 Tip: servers with lower ping have better speed.",
+    supportText: "💬 For support, message the admin:\n{0}",
+    appTitle: "📥 Download IranUnlocked",
+    appVersion: "Version: {0}",
     error: "Something went wrong, please try again.",
+    backBtn: "🔙 Back",
   };
   const dict = lang && lang.startsWith("en") ? en : fa;
   let s = dict[key] || fa[key];
@@ -138,19 +166,63 @@ function t(lang, key, ...args) {
   return s;
 }
 
-function langMenu(lang) {
-  return [
-    [{ text: "🇮🇷 فارسی", callback_data: "lang:fa" }, { text: "🇬🇧 English", callback_data: "lang:en" }],
-    [{ text: t(lang, "appBtn"), callback_data: "app" }],
-  ];
+// ---------------------------------------------------------------- menus
+
+function mainMenu(lang) {
+  return {
+    inline_keyboard: [
+      [{ text: t(lang, "downloadBtn"), callback_data: "app" }],
+      [{ text: t(lang, "activateBtn"), callback_data: "activate" }],
+      [{ text: t(lang, "guideBtn"), callback_data: "guide" }, { text: t(lang, "supportBtn"), callback_data: "support" }],
+      [{ text: "🇮🇷 فارسی", callback_data: "lang:fa" }, { text: "🇬🇧 English", callback_data: "lang:en" }],
+    ],
+  };
 }
 
-/** Per-user language, stored in KV. Defaults to Persian. */
-/** Sends the three release APKs as documents (with the link as caption, and a text fallback). */
+function backButton(lang) {
+  return { inline_keyboard: [[{ text: t(lang, "backBtn"), callback_data: "home" }]] };
+}
+
+// ---------------------------------------------------------------- welcome
+
+function welcomeText(lang) {
+  return t(lang, "welcomeTitle") + "\n\n" + t(lang, "welcomeSteps");
+}
+
+// ---------------------------------------------------------------- latest version from GitHub
+
+let cachedVersion = null;
+let cachedVersionTime = 0;
+
+async function getLatestVersion() {
+  const now = Date.now();
+  // cache for 10 minutes
+  if (cachedVersion && now - cachedVersionTime < 600_000) return cachedVersion;
+  try {
+    const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/latest", {
+      headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
+    });
+    if (r.ok) {
+      const j = await r.json();
+      cachedVersion = j.name || j.tag_name || null;
+      cachedVersionTime = now;
+    }
+  } catch (_) {}
+  return cachedVersion;
+}
+
+// ---------------------------------------------------------------- send app
+
 async function sendApp(env, chatId, lang) {
   const base = "https://github.com/IranUnlocked/IranUnlocked/releases/latest/download/";
   const en = lang === "en";
-  await tg(env, "sendMessage", { chat_id: chatId, text: en ? "📥 Download IranUnlocked:" : "📥 دانلود برنامه IranUnlocked:" });
+
+  // fetch version
+  const ver = await getLatestVersion();
+  let header = t(lang, "appTitle");
+  if (ver) header += "\n" + t(lang, "appVersion", ver);
+
+  await tg(env, "sendMessage", { chat_id: chatId, text: header });
   const items = [
     ["IranUnlocked-arm64-v8a.apk", en ? "Most phones (arm64)" : "بیشتر گوشی‌ها (arm64)"],
     ["IranUnlocked-armeabi-v7a.apk", en ? "Older phones (armeabi-v7a)" : "گوشی‌های قدیمی (armeabi-v7a)"],
@@ -172,12 +244,15 @@ async function sendApp(env, chatId, lang) {
         okSent = j && j.ok;
       }
     } catch (_) {}
-    // fall back to a link if the file is too big (>50MB) or the upload failed
     if (!okSent) {
       await tg(env, "sendMessage", { chat_id: chatId, text: label + ":\n" + url, disable_web_page_preview: true });
     }
   }
+  // back button after files
+  await tg(env, "sendMessage", { chat_id: chatId, text: "⬆️", reply_markup: backButton(lang) });
 }
+
+// ---------------------------------------------------------------- language
 
 async function getLang(env, userId) {
   if (env.STATS && userId) {
@@ -190,12 +265,15 @@ async function setLang(env, userId, lang) {
   if (env.STATS && userId) await env.STATS.put("lang:" + userId, lang);
 }
 
+// ---------------------------------------------------------------- update handler
+
 async function handleUpdate(update, env) {
   if (update.message) {
     const m = update.message;
     if (m.chat.type !== "private") return;
     const lang = await getLang(env, m.from && m.from.id);
     const text = (m.text || "").trim();
+
     if (text === "/stats") {
       if (env.OWNER_ID && String(m.from.id) === String(env.OWNER_ID) && env.STATS) {
         const s = await computeStats(env);
@@ -203,22 +281,27 @@ async function handleUpdate(update, env) {
       }
       return;
     }
+
     let candidate = text;
     if (text.startsWith("/start")) {
       candidate = text.slice(6).trim();
       if (!candidate) {
+        // Show redesigned welcome
         await tg(env, "sendMessage", {
           chat_id: m.chat.id,
-          text: t(lang, "welcome"),
-          reply_markup: { inline_keyboard: langMenu(lang) },
+          text: welcomeText(lang),
+          reply_markup: mainMenu(lang),
         });
         return;
       }
     }
+
     if (text === "/app") {
       await sendApp(env, m.chat.id, lang);
       return;
     }
+
+    // Try to parse as device code
     const device = parseDevice(candidate);
     if (!device) {
       await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "badCode") });
@@ -232,22 +315,75 @@ async function handleUpdate(update, env) {
     const q = update.callback_query;
     let lang = await getLang(env, q.from && q.from.id);
     const data = q.data || "";
+
+    // Language switch
     if (data.startsWith("lang:")) {
       lang = data.slice(5) === "en" ? "en" : "fa";
       await setLang(env, q.from.id, lang);
       await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
-      await tg(env, "sendMessage", {
+      await tg(env, "editMessageText", {
         chat_id: q.message.chat.id,
-        text: t(lang, "welcome"),
-        reply_markup: { inline_keyboard: langMenu(lang) },
+        message_id: q.message.message_id,
+        text: welcomeText(lang),
+        reply_markup: mainMenu(lang),
       });
       return;
     }
+
+    // Home / back
+    if (data === "home") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      await tg(env, "editMessageText", {
+        chat_id: q.message.chat.id,
+        message_id: q.message.message_id,
+        text: welcomeText(lang),
+        reply_markup: mainMenu(lang),
+      });
+      return;
+    }
+
+    // Download
     if (data === "app") {
       await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
       await sendApp(env, q.message.chat.id, lang);
       return;
     }
+
+    // Activate — prompt for device code
+    if (data === "activate") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      await tg(env, "sendMessage", {
+        chat_id: q.message.chat.id,
+        text: t(lang, "activatePrompt"),
+        reply_markup: backButton(lang),
+      });
+      return;
+    }
+
+    // Guide
+    if (data === "guide") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      await tg(env, "sendMessage", {
+        chat_id: q.message.chat.id,
+        text: t(lang, "guideText"),
+        reply_markup: backButton(lang),
+      });
+      return;
+    }
+
+    // Support
+    if (data === "support") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      const channel = env.CHANNEL || "@IranUnlocked";
+      await tg(env, "sendMessage", {
+        chat_id: q.message.chat.id,
+        text: t(lang, "supportText", channel),
+        reply_markup: backButton(lang),
+      });
+      return;
+    }
+
+    // Check membership
     if (data.startsWith("chk:")) {
       const device = parseDevice(data.slice(4));
       const member = device && (await isMember(env, q.from.id));
@@ -261,6 +397,8 @@ async function handleUpdate(update, env) {
   }
 }
 
+// ---------------------------------------------------------------- membership check
+
 async function isMember(env, userId) {
   const r = await tg(env, "getChatMember", { chat_id: env.CHANNEL, user_id: userId });
   if (!r.ok) {
@@ -270,6 +408,8 @@ async function isMember(env, userId) {
   const st = r.result.status;
   return st === "creator" || st === "administrator" || st === "member" || (st === "restricted" && r.result.is_member);
 }
+
+// ---------------------------------------------------------------- issue code
 
 async function issue(env, chatId, userId, device, lang) {
   const channel = env.CHANNEL || "@IranUnlocked";
@@ -294,7 +434,6 @@ async function issue(env, chatId, userId, device, lang) {
 
 // ---------------------------------------------------------------- stats (anonymous)
 
-/** Records an activation keyed by device code. Metadata only: expiry + first-seen. No IP, no logs. */
 async function recordActivation(env, device, userId, days) {
   if (!env.STATS) return;
   const id = "dev:" + encodeDevice(device);
@@ -309,7 +448,6 @@ async function recordActivation(env, device, userId, days) {
   } catch (e) { console.log("stats put failed", e); }
 }
 
-/** Counts unique devices ever activated, and how many are currently expired/active. */
 async function computeStats(env) {
   const now = Math.floor(Date.now() / 1000);
   let cursor = undefined, total = 0, expired = 0, active = 0;
@@ -325,7 +463,7 @@ async function computeStats(env) {
   return { total, expired, active };
 }
 
-function card(label, value, color) {
+function statsCard(label, value, color) {
   return `<div style="background:#17171c;border-radius:16px;padding:22px 26px;min-width:110px">` +
     `<div style="font-size:34px;font-weight:600;color:${color}">${value}</div>` +
     `<div style="color:#aaa;font-size:13px;margin-top:6px">${label}</div></div>`;
@@ -333,7 +471,6 @@ function card(label, value, color) {
 
 // ---------------------------------------------------------------- codes
 
-/** 10 Crockford base32 chars (dashes/spaces ignored) -> 6 bytes, or null */
 function parseDevice(s) {
   const clean = (s || "").toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
   if (!/^[0-9A-HJKMNP-TV-Z]{10}$/.test(clean)) return null;
@@ -367,7 +504,6 @@ async function signingKey(env) {
   return cachedKey;
 }
 
-/** payload = ver(1) | device(6) | expiry unix seconds (4, BE) | telegram user id (8, BE); code = "IU-" + b64url(payload | sig64) */
 async function makeCode(env, device, userId, days) {
   const payload = new Uint8Array(19);
   const dv = new DataView(payload.buffer);

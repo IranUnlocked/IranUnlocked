@@ -27,16 +27,17 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
     }
 
-    // Two apps from one codebase:
-    //  - "user"  → the public VPN app (com.iranunlocked.vpn)
-    //  - "admin" → a private admin app (com.iranunlocked.admin), built only via the admin workflow
-    flavorDimensions += "mode"
-    productFlavors {
-        create("user") { dimension = "mode" }
-        create("admin") {
-            dimension = "mode"
-            applicationId = "com.iranunlocked.admin"
-            versionNameSuffix = "-admin"
+    // Admin app: pass -Padmin=true to Gradle (only used in admin.yml).
+    // Without the flag the APK is the plain user app — NO product flavors.
+    val isAdmin = (project.findProperty("admin") as? String) == "true"
+    if (isAdmin) {
+        flavorDimensions += "mode"
+        productFlavors {
+            create("admin") {
+                dimension = "mode"
+                applicationId = "com.iranunlocked.admin"
+                versionNameSuffix = "-admin"
+            }
         }
     }
 

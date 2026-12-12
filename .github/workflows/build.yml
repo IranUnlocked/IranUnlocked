@@ -112,10 +112,10 @@ jobs:
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           chmod +x gradlew
-          ./gradlew --no-daemon assembleUserRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleUserRelease)
+          ./gradlew --no-daemon assembleRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleRelease)
           mkdir -p out
-          for f in app/build/outputs/apk/user/release/*.apk; do
-            n=$(basename "$f" | sed -e 's/^app-user-/IranUnlocked-/' -e 's/-release//')
+          for f in app/build/outputs/apk/release/*.apk; do
+            n=$(basename "$f" | sed -e 's/^app-/IranUnlocked-/' -e 's/-release//')
             cp "$f" "out/$n"
           done
           ls -la out
@@ -160,7 +160,10 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: ${{ env.VERSION_NAME }}
           target_commitish: ${{ github.sha }}
-          body: ${{ github.event.head_commit.message }}
+          body: |
+            **نسخه: ${{ env.VERSION_NAME }}**
+
+            ${{ github.event.head_commit.message }}
           make_latest: true
           files: out/*.apk
 

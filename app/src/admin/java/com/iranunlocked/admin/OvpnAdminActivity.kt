@@ -182,20 +182,26 @@ class OvpnAdminActivity : BaseActivity() {
     private fun encryptAll() {
         toast(getString(R.string.admin_working))
         Thread {
-            try {
-                val git = git()
-                var n = 0
-                for (fn in entries.toList()) {
+            val git = git()
+            var done = 0
+            var failed = 0
+            val all = entries.toList()
+            for ((i, fn) in all.withIndex()) {
+                try {
                     val f = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn) ?: continue
                     if (!com.iranunlocked.vpn.core.CfgCrypt.isEncrypted(f.text)) {
                         git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn,
                             com.iranunlocked.vpn.core.CfgCrypt.encrypt(f.text), f.sha, "admin: encrypt $fn")
-                        n++
+                        done++
                     }
+                    main.post { toast("${i + 1} / ${all.size}") }
+                } catch (e: Exception) {
+                    failed++
+                    main.post { toast("⚠️ $fn: ${e.message?.take(80) ?: "error"}") }
                 }
-                val done = n
-                main.post { toast(getString(R.string.admin_encrypt_done, done)) }
-            } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
+            }
+            val d = done; val f = failed
+            main.post { toast(getString(R.string.admin_encrypt_done, d) + if (f > 0) " ($f ❌)" else "") }
         }.start()
     }
 
