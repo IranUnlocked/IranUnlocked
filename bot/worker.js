@@ -148,14 +148,14 @@ function t(lang, key, ...args) {
     supportBtn: "💬 Support",
     aboutBtn: "ℹ️ About",
     badCode: "That device code is not valid. Send the exact 10-character code shown in the app (like ABCDE-12345).",
-    join: "You need to join {0} to get an activation code.\nAfter joining, tap "I joined".",
+    join: "You need to join {0} to get an activation code.\nAfter joining, tap \"I joined\".",
     joinBtn: "📢 Join the channel",
     checkBtn: "✅ I joined",
     notYet: "You are not a member of the channel yet.",
     code:
       "✅ Your activation code (tap to copy):\n\n<code>{0}</code>\n\n" +
       "It only works on this device and is valid for {1} days.\n" +
-      "Copy it, then tap "Activate" on the app's activation screen.\n\n" +
+      "Copy it, then tap \"Activate\" on the app's activation screen.\n\n" +
       "⚠️ Note: if you leave the channel, your account will be blacklisted — you will not be able to rejoin the channel or activate the app again.",
     activatePrompt: "Send the 10-character device code shown in the app.\n(Example: ABCDE-12345)",
     guideText:
