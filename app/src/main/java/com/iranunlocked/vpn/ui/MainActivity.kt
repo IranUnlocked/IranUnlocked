@@ -38,6 +38,8 @@ class MainActivity : BaseActivity() {
     private var protocolIcon: ImageView? = null
     private lateinit var autoIcon: ImageView
     private lateinit var autoProgress: ProgressBar
+    private var protocolButton: View? = null
+    private var menuButton: View? = null
 
     private val stateListener: () -> Unit = { renderState() }
     private val ticker = object : Runnable {
@@ -97,6 +99,13 @@ class MainActivity : BaseActivity() {
         }
 
         loadNotice()
+
+        Guide.showOnce(this, "main", listOf(
+            Guide.Step(connectButton, getString(R.string.guide_main_connect)),
+            Guide.Step(protocolButton, getString(R.string.guide_main_proto)),
+            Guide.Step(serverCard, getString(R.string.guide_main_server)),
+            Guide.Step(menuButton, getString(R.string.guide_main_menu))
+        ))
     }
 
     /** Fetches the remote notice and, when it changes, shows it once as a system notification. */
@@ -254,6 +263,8 @@ class MainActivity : BaseActivity() {
         protoLp.gravity = (if (menuLeft) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL
         bar.addView(menu, menuLp)
         bar.addView(proto, protoLp)
+        menuButton = menu
+        protocolButton = proto
         renderProtocol()
     }
 

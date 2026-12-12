@@ -182,6 +182,12 @@
     <string name="group_udp">UDP</string>
     <string name="dead_servers_title">این کانفیگ‌ها روی اینترنت شما کار نمی‌کنند</string>
     <string name="guide_got_it">متوجه شدم</string>
+    <string name="guide_main_connect">این دکمه برای وصل و قطع شدن است.</string>
+    <string name="guide_main_proto">از این‌جا بین V2Ray و OpenVPN جابه‌جا شو.</string>
+    <string name="guide_main_server">سرور فعلی این‌جاست؛ بزن تا لیست سرورها باز شود.</string>
+    <string name="guide_main_menu">منوی برنامه: تنظیمات، ساب‌ها، راهنما و بیشتر.</string>
+    <string name="guide_servers_auto">اتصال خودکار: «اولین پاسخ» سریع‌ترین سروری که جواب بدهد را وصل می‌کند و «بهترین پینگ» همه را تست و کم‌پینگ‌ترین را انتخاب می‌کند.</string>
+    <string name="guide_servers_ping">با این دکمه پینگِ همه‌ی سرورها گرفته می‌شود.</string>
     <string name="show_guide">نمایش راهنمای برنامه</string>
     <string name="show_guide_desc">راهنمای بار-اول هر صفحه دوباره نشان داده شود</string>
     <string name="update_ovpn">به‌روزرسانی کانفیگ‌های OpenVPN</string>
