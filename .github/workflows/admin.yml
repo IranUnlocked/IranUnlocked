@@ -69,16 +69,13 @@ jobs:
           name: openvpn-native
           path: app/src/main/jniLibs
 
-      - name: Download Xray core (libv2ray.aar) and geo files
+      - name: Download Xray core (libv2ray.aar)
         run: |
           set -e
-          mkdir -p app/libs app/src/main/assets
+          mkdir -p app/libs
+          # The admin app never runs Xray, so the large geoip/geosite routing files are skipped.
           curl -fL --retry 3 -o app/libs/libv2ray.aar \
             https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
-          curl -fL --retry 3 -o app/src/main/assets/geoip.dat \
-            https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
-          curl -fL --retry 3 -o app/src/main/assets/geosite.dat \
-            https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
 
       - name: Prepare signing key
         env:
@@ -100,10 +97,8 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleAdminRelease || (echo retry; sleep 30; ./gradlew --no-daemon assembleAdminRelease)
           mkdir -p out
-          for f in app/build/outputs/apk/admin/release/*.apk; do
-            n=$(basename "$f" | sed -e 's/^app-admin-/IranUnlocked-Admin-/' -e 's/-release//')
-            cp "$f" "out/$n"
-          done
+          # ship a single arm64 APK (fits virtually all modern phones)
+          cp app/build/outputs/apk/admin/release/app-admin-arm64-v8a-release.apk out/IranUnlocked-Admin.apk
           ls -la out
 
       - name: Upload admin APK (private artifact)
