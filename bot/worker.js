@@ -132,7 +132,7 @@ function t(lang, key, ...args) {
     appBtn: "📥 Download the app",
     error: "Something went wrong, please try again.",
   };
-  const dict = lang && lang.startsWith("fa") ? fa : lang ? en : fa;
+  const dict = lang && lang.startsWith("en") ? en : fa;
   let s = dict[key] || fa[key];
   args.forEach((a, i) => (s = s.replace(`{${i}}`, a)));
   return s;
