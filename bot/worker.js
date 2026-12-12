@@ -98,8 +98,9 @@ function t(lang, key, ...args) {
       "از دکمه‌های زیر استفاده کنید 👇",
     downloadBtn: "📥 دانلود برنامه",
     activateBtn: "🔑 دریافت کد فعال‌سازی",
-    guideBtn: "📖 راهنمای اتصال",
+    guideBtn: "📖 راهنمای فعال‌سازی",
     supportBtn: "💬 پشتیبانی",
+    aboutBtn: "ℹ️ درباره برنامه",
     badCode: "کد دستگاه معتبر نیست. کد ۱۰ حرفی داخل برنامه را دقیقاً بفرستید (مثل ABCDE-12345).",
     join: "برای دریافت کد فعال‌سازی باید عضو کانال {0} باشید.\nبعد از عضویت، دکمه «عضو شدم» را بزنید.",
     joinBtn: "📢 عضویت در کانال",
@@ -112,12 +113,21 @@ function t(lang, key, ...args) {
       "⚠️ توجه: در صورت ترک کانال، حساب شما در فهرست سیاه قرار می‌گیرد و دیگر امکان عضویت مجدد در کانال و فعال‌سازی دوباره‌ی برنامه را نخواهید داشت.",
     activatePrompt: "کد دستگاه ۱۰ حرفی را که در برنامه نمایش داده شده بفرستید.\n(مثال: ABCDE-12345)",
     guideText:
-      "📖 راهنمای اتصال:\n\n" +
-      "1️⃣  برنامه را باز کنید\n" +
-      "2️⃣  از لیست سرورها یک سرور انتخاب کنید\n" +
-      "3️⃣  دکمه اتصال را بزنید\n" +
-      "4️⃣  اگر سرور وصل نشد، سرور دیگری را امتحان کنید\n\n" +
-      "💡 نکته: سرورهای با پینگ کمتر سرعت بهتری دارند.",
+      "📖 راهنمای فعال‌سازی:\n\n" +
+      "1️⃣  برنامه را دانلود و نصب کنید\n" +
+      "2️⃣  عضو کانال @IranUnlocked شوید\n" +
+      "3️⃣  در ربات دکمه «دریافت کد فعال‌سازی» را بزنید\n" +
+      "4️⃣  کد دستگاه را که برنامه نشان می‌دهد بفرستید\n" +
+      "5️⃣  کد فعال‌سازی را کپی کنید و در برنامه وارد کنید\n\n" +
+      "💡 نکته: کد فعال‌سازی فقط روی همان دستگاه کار می‌کند.",
+    aboutText:
+      "ℹ️ درباره IranUnlocked\n\n" +
+      "برنامه‌ای رایگان برای دسترسی آزاد به اینترنت.\n\n" +
+      "🔹 پشتیبانی از پروتکل‌های V2Ray، OpenVPN و WireGuard\n" +
+      "🔹 سرورهای متعدد با آپدیت خودکار\n" +
+      "🔹 رایگان و بدون تبلیغات\n\n" +
+      "📢 کانال: @IranUnlocked\n" +
+      "💬 گروه پشتیبانی: @IranUnlocked_Group",
     supportText: "💬 برای پشتیبانی وارد گروه شوید:\nhttps://t.me/IranUnlocked_Group",
     appTitle: "📥 دانلود IranUnlocked",
     appVersion: "نسخه: {0}",
@@ -134,8 +144,9 @@ function t(lang, key, ...args) {
       "Use the buttons below 👇",
     downloadBtn: "📥 Download App",
     activateBtn: "🔑 Get Activation Code",
-    guideBtn: "📖 Connection Guide",
+    guideBtn: "📖 Activation Guide",
     supportBtn: "💬 Support",
+    aboutBtn: "ℹ️ About",
     badCode: "That device code is not valid. Send the exact 10-character code shown in the app (like ABCDE-12345).",
     join: "You need to join {0} to get an activation code.\nAfter joining, tap "I joined".",
     joinBtn: "📢 Join the channel",
@@ -148,12 +159,21 @@ function t(lang, key, ...args) {
       "⚠️ Note: if you leave the channel, your account will be blacklisted — you will not be able to rejoin the channel or activate the app again.",
     activatePrompt: "Send the 10-character device code shown in the app.\n(Example: ABCDE-12345)",
     guideText:
-      "📖 Connection Guide:\n\n" +
-      "1️⃣  Open the app\n" +
-      "2️⃣  Select a server from the list\n" +
-      "3️⃣  Tap the connect button\n" +
-      "4️⃣  If a server doesn't work, try another one\n\n" +
-      "💡 Tip: servers with lower ping have better speed.",
+      "📖 Activation Guide:\n\n" +
+      "1️⃣  Download and install the app\n" +
+      "2️⃣  Join the @IranUnlocked channel\n" +
+      "3️⃣  Tap \"Get Activation Code\" in the bot\n" +
+      "4️⃣  Send the device code shown in the app\n" +
+      "5️⃣  Copy the activation code and enter it in the app\n\n" +
+      "💡 Tip: the activation code only works on the same device.",
+    aboutText:
+      "ℹ️ About IranUnlocked\n\n" +
+      "A free app for unrestricted internet access.\n\n" +
+      "🔹 Supports V2Ray, OpenVPN & WireGuard\n" +
+      "🔹 Multiple servers with automatic updates\n" +
+      "🔹 Free with no ads\n\n" +
+      "📢 Channel: @IranUnlocked\n" +
+      "💬 Support group: @IranUnlocked_Group",
     supportText: "💬 For support, join the group:\nhttps://t.me/IranUnlocked_Group",
     appTitle: "📥 Download IranUnlocked",
     appVersion: "Version: {0}",
@@ -173,7 +193,8 @@ function mainMenu(lang) {
     inline_keyboard: [
       [{ text: t(lang, "downloadBtn"), callback_data: "app" }],
       [{ text: t(lang, "activateBtn"), callback_data: "activate" }],
-      [{ text: t(lang, "guideBtn"), callback_data: "guide" }, { text: t(lang, "supportBtn"), callback_data: "support" }],
+      [{ text: t(lang, "guideBtn"), callback_data: "guide" }, { text: t(lang, "aboutBtn"), callback_data: "about" }],
+      [{ text: t(lang, "supportBtn"), callback_data: "support" }],
       [{ text: "🇮🇷 فارسی", callback_data: "lang:fa" }, { text: "🇬🇧 English", callback_data: "lang:en" }],
     ],
   };
@@ -366,6 +387,17 @@ async function handleUpdate(update, env) {
       await tg(env, "sendMessage", {
         chat_id: q.message.chat.id,
         text: t(lang, "guideText"),
+        reply_markup: backButton(lang),
+      });
+      return;
+    }
+
+    // About
+    if (data === "about") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      await tg(env, "sendMessage", {
+        chat_id: q.message.chat.id,
+        text: t(lang, "aboutText"),
         reply_markup: backButton(lang),
       });
       return;
