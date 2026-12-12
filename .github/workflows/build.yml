@@ -124,6 +124,15 @@ jobs:
           done
           ls -la out
 
+      - name: Print signing certificate SHA-256
+        run: |
+          apksigner=$(find "$ANDROID_HOME" -name apksigner -type f 2>/dev/null | head -1)
+          if [ -n "$apksigner" ]; then
+            "$apksigner" verify --print-certs out/IranUnlocked-arm64-v8a.apk 2>&1 | grep SHA-256 || true
+          else
+            keytool -printcert -jarfile out/IranUnlocked-arm64-v8a.apk 2>&1 | grep SHA256 || true
+          fi
+
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:
