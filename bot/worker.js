@@ -258,7 +258,7 @@ async function sendApp(env, chatId, lang) {
         const blob = await fr.blob();
         const fd = new FormData();
         fd.append("chat_id", String(chatId));
-        fd.append("caption", ver ? `${label}\n📌 ${ver}\n🔗 github.com/IranUnlocked/IranUnlocked` : label);
+        fd.append("caption", ver ? `${label}\n📌 ${ver}\n🔗 https://github.com/IranUnlocked/IranUnlocked` : label);
         fd.append("document", blob, name);
         const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: fd });
         const j = await r.json();
