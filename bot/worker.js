@@ -138,11 +138,30 @@ function t(lang, key, ...args) {
   return s;
 }
 
+function langMenu(lang) {
+  return [
+    [{ text: "🇮🇷 فارسی", callback_data: "lang:fa" }, { text: "🇬🇧 English", callback_data: "lang:en" }],
+    [{ text: t(lang, "appBtn"), callback_data: "app" }],
+  ];
+}
+
+/** Per-user language, stored in KV. Defaults to Persian. */
+async function getLang(env, userId) {
+  if (env.STATS && userId) {
+    const v = await env.STATS.get("lang:" + userId);
+    if (v) return v;
+  }
+  return "fa";
+}
+async function setLang(env, userId, lang) {
+  if (env.STATS && userId) await env.STATS.put("lang:" + userId, lang);
+}
+
 async function handleUpdate(update, env) {
   if (update.message) {
     const m = update.message;
     if (m.chat.type !== "private") return;
-    const lang = m.from && m.from.language_code;
+    const lang = await getLang(env, m.from && m.from.id);
     const text = (m.text || "").trim();
     if (text === "/stats") {
       if (env.OWNER_ID && String(m.from.id) === String(env.OWNER_ID) && env.STATS) {
@@ -158,7 +177,7 @@ async function handleUpdate(update, env) {
         await tg(env, "sendMessage", {
           chat_id: m.chat.id,
           text: t(lang, "welcome"),
-          reply_markup: { inline_keyboard: [[{ text: t(lang, "appBtn"), callback_data: "app" }]] },
+          reply_markup: { inline_keyboard: langMenu(lang) },
         });
         return;
       }
@@ -178,8 +197,19 @@ async function handleUpdate(update, env) {
 
   if (update.callback_query) {
     const q = update.callback_query;
-    const lang = q.from && q.from.language_code;
+    let lang = await getLang(env, q.from && q.from.id);
     const data = q.data || "";
+    if (data.startsWith("lang:")) {
+      lang = data.slice(5) === "en" ? "en" : "fa";
+      await setLang(env, q.from.id, lang);
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      await tg(env, "sendMessage", {
+        chat_id: q.message.chat.id,
+        text: t(lang, "welcome"),
+        reply_markup: { inline_keyboard: langMenu(lang) },
+      });
+      return;
+    }
     if (data === "app") {
       await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
       await tg(env, "sendMessage", { chat_id: q.message.chat.id, text: t(lang, "app"), disable_web_page_preview: true });
