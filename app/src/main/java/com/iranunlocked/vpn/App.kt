@@ -14,6 +14,7 @@ class App : Application() {
         installCrashLogger()
         addDefaultSubscription()
         cleanupRemovedSubs()
+        com.iranunlocked.vpn.service.NoticeCheckJob.schedule(this)
     }
 
     /** Removes subscriptions that were dropped from the app (e.g. the unsupported WARP sub). */
