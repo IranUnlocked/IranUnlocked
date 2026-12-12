@@ -112,7 +112,7 @@ jobs:
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           chmod +x gradlew
-          ./gradlew --no-daemon assembleUserRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleUserRelease)
+          ./gradlew --no-daemon assembleUserRelease assembleAdminRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleUserRelease assembleAdminRelease)
           mkdir -p out
           for f in app/build/outputs/apk/user/release/*.apk; do
             n=$(basename "$f" | sed -e 's/^app-user-/IranUnlocked-/' -e 's/-release//')
