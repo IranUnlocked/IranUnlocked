@@ -31,7 +31,8 @@ class OvpnAdminActivity : BaseActivity() {
         val (scroll, col) = AdminUi.scroll(this)
         container = col
         setContentView(screen(R.string.admin_ovpn, scroll,
-            R.drawable.ic_add to { addChooser() }))
+            R.drawable.ic_add to { addChooser() },
+            R.drawable.ic_shield_check to { confirmEncryptAll() }))
         load()
     }
 
@@ -167,6 +168,35 @@ class OvpnAdminActivity : BaseActivity() {
         var s = n.trim()
         if (s.isNotEmpty() && !s.endsWith(".ovpn", true) && !s.endsWith(".conf", true)) s += ".ovpn"
         return s
+    }
+
+    private fun confirmEncryptAll() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.admin_encrypt_all)
+            .setMessage(R.string.admin_encrypt_all)
+            .setPositiveButton(R.string.admin_save) { _, _ -> encryptAll() }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
+    /** Encrypts any still-plaintext config in the index (one-off migration). */
+    private fun encryptAll() {
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val git = git()
+                var n = 0
+                for (fn in entries.toList()) {
+                    val f = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn) ?: continue
+                    if (!com.iranunlocked.vpn.core.CfgCrypt.isEncrypted(f.text)) {
+                        git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn,
+                            com.iranunlocked.vpn.core.CfgCrypt.encrypt(f.text), f.sha, "admin: encrypt $fn")
+                        n++
+                    }
+                }
+                val done = n
+                main.post { toast(getString(R.string.admin_encrypt_done, done)) }
+            } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
+        }.start()
     }
 
     private fun add(fn: String, text: String) {
