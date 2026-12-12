@@ -3,6 +3,7 @@ package com.iranunlocked.admin
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.iranunlocked.vpn.App
@@ -17,23 +18,32 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Connects briefly to each OpenVPN config from the index and flags the ones whose data is exhausted
- * (they reject the username/password). The flagged configs can then be removed from GitHub.
+ * Connects briefly to each OpenVPN config and flags the ones whose data is exhausted (rejected with
+ * an auth / username-password error) so they can be removed from GitHub. One server at a time.
  */
 class ServerCheckActivity : BaseActivity() {
 
-    private lateinit var container: LinearLayout
+    private lateinit var progress: TextView
+    private lateinit var rows: LinearLayout
     private val token by lazy { AdminStore.token(this) }
-    private val dead = mutableListOf<String>()      // filenames rejected with auth error
+    private val dead = mutableListOf<String>()
     private val resultViews = mutableMapOf<String, TextView>()
     @Volatile private var running = false
+
+    private val ALIVE = 0; private val DEAD = 1; private val OTHER = 2
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (token.isEmpty()) { toast(getString(R.string.admin_need_token)); finish(); return }
         val (scroll, col) = AdminUi.scroll(this)
-        container = col
         col.addView(AdminUi.button(this, R.string.admin_check_start) { prepareAndStart() })
+        progress = TextView(this)
+        progress.textSize = 13f; progress.gravity = Gravity.CENTER
+        progress.setTextColor(getColor(R.color.text_secondary))
+        progress.setPadding(0, Ui.dp(this, 12f), 0, Ui.dp(this, 8f))
+        col.addView(progress)
+        rows = LinearLayout(this); rows.orientation = LinearLayout.VERTICAL
+        col.addView(rows)
         setContentView(screen(R.string.admin_server_check, scroll))
     }
 
@@ -48,36 +58,22 @@ class ServerCheckActivity : BaseActivity() {
         if (requestCode == 991 && resultCode == RESULT_OK) startCheck()
     }
 
-    private fun addRow(name: String, status: String) {
-        val d = resources.displayMetrics.density
-        val t = TextView(this)
-        t.text = "$name — $status"; t.textSize = 13f; t.typeface = Ui.regular(this)
-        t.setTextColor(getColor(R.color.text))
-        t.textDirection = android.view.View.TEXT_DIRECTION_LTR
-        t.setBackgroundResource(R.drawable.bg_card)
-        t.setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
-        val lp = LinearLayout.LayoutParams(-1, -2); lp.setMargins((2 * d).toInt(), (4 * d).toInt(), (2 * d).toInt(), (4 * d).toInt())
-        t.layoutParams = lp
-        container.addView(t)
-        resultViews[name] = t
-    }
-
     private fun startCheck() {
         running = true
-        dead.clear(); resultViews.clear()
-        container.removeAllViews()
-        // deterministic behaviour while testing
+        dead.clear(); resultViews.clear(); rows.removeAllViews()
         store.autoReconnect = false
         store.killSwitch = false
         store.engine = "openvpn"
-        toast(getString(R.string.admin_working))
 
         Thread {
             try {
                 val index = AdminGit(token).getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)?.text ?: ""
                 val names = index.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-                for (name in names) {
-                    main.post { addRow(name, "…") }
+                names.forEachIndexed { i, name ->
+                    main.post {
+                        progress.text = "در حال تست ${i + 1} از ${names.size}"
+                        addRow(name)
+                    }
                     val verdict = testOne(name)
                     if (verdict == DEAD) dead.add(name)
                     main.post { resultViews[name]?.text = "$name — ${label(verdict)}" }
@@ -87,15 +83,29 @@ class ServerCheckActivity : BaseActivity() {
             } finally {
                 main.post {
                     running = false
-                    if (dead.isNotEmpty()) container.addView(
+                    progress.text = "تمام شد — ${dead.size} سرور خراب"
+                    if (dead.isNotEmpty()) rows.addView(
                         AdminUi.buttonText(this, getString(R.string.admin_remove_dead, dead.size)) { removeDead() })
                 }
             }
         }.start()
     }
 
-    private val ALIVE = 0; private val DEAD = 1; private val OTHER = 2
-    private fun label(v: Int) = when (v) { ALIVE -> "✅"; DEAD -> "🔑 یوزر/پس"; else -> "⚠️" }
+    private fun label(v: Int) = when (v) { ALIVE -> "✅ سالم"; DEAD -> "🔑 یوزر/پس"; else -> "⚠️ بی‌پاسخ" }
+
+    private fun addRow(name: String) {
+        val d = resources.displayMetrics.density
+        val t = TextView(this)
+        t.text = "$name — ⏳"; t.textSize = 13f; t.typeface = Ui.regular(this)
+        t.setTextColor(getColor(R.color.text))
+        t.textDirection = android.view.View.TEXT_DIRECTION_LTR
+        t.setBackgroundResource(R.drawable.bg_card)
+        t.setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+        val lp = LinearLayout.LayoutParams(-1, -2); lp.setMargins((2 * d).toInt(), (4 * d).toInt(), (2 * d).toInt(), (4 * d).toInt())
+        t.layoutParams = lp
+        rows.addView(t)
+        resultViews[name] = t
+    }
 
     /** Connects to one config and classifies it. Blocking — call off the main thread. */
     private fun testOne(name: String): Int {
@@ -109,22 +119,23 @@ class ServerCheckActivity : BaseActivity() {
         var verdict = OTHER
         try {
             Tunnel.start(this)
-            // wait until it starts connecting
+            // wait until it starts connecting (leaves STOPPED), up to 6s
             var w = 0
-            while (VpnState.status == VpnState.Status.STOPPED && w < 12) { Thread.sleep(400); w++ }
-            val deadline = System.currentTimeMillis() + 28_000
+            while (VpnState.status == VpnState.Status.STOPPED && w < 15) { Thread.sleep(400); w++ }
+            // then wait for a result, up to 16s
+            val deadline = System.currentTimeMillis() + 16_000
             while (System.currentTimeMillis() < deadline) {
                 when (VpnState.status) {
                     VpnState.Status.CONNECTED -> { verdict = ALIVE; break }
                     VpnState.Status.STOPPED -> { verdict = if (isAuth(VpnState.lastError)) DEAD else OTHER; break }
                     else -> {}
                 }
-                Thread.sleep(500)
+                Thread.sleep(400)
             }
         } finally {
             Tunnel.stop(this)
             var w = 0
-            while (VpnState.status != VpnState.Status.STOPPED && w < 15) { Thread.sleep(300); w++ }
+            while (VpnState.status != VpnState.Status.STOPPED && w < 20) { Thread.sleep(300); w++ }
             OvpnConfig.delete(this, p.id)
             store.saveProfiles(store.profiles().filter { it.id != p.id })
             store.selectedId = null
