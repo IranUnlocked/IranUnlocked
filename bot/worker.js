@@ -146,6 +146,26 @@ function langMenu(lang) {
 }
 
 /** Per-user language, stored in KV. Defaults to Persian. */
+/** Sends the three release APKs as documents (with the link as caption, and a text fallback). */
+async function sendApp(env, chatId, lang) {
+  const base = "https://github.com/IranUnlocked/IranUnlocked/releases/latest/download/";
+  const en = lang === "en";
+  await tg(env, "sendMessage", { chat_id: chatId, text: en ? "📥 Download IranUnlocked:" : "📥 دانلود برنامه IranUnlocked:" });
+  const items = [
+    ["IranUnlocked-arm64-v8a.apk", en ? "Most phones (arm64)" : "بیشتر گوشی‌ها (arm64)"],
+    ["IranUnlocked-armeabi-v7a.apk", en ? "Older phones (armeabi-v7a)" : "گوشی‌های قدیمی (armeabi-v7a)"],
+    ["IranUnlocked-universal.apk", en ? "Universal" : "نسخه‌ی همگانی (universal)"],
+  ];
+  for (const [name, label] of items) {
+    const url = base + name;
+    let res = null;
+    try { res = await tg(env, "sendDocument", { chat_id: chatId, document: url, caption: label }); } catch (_) {}
+    if (!res || !res.ok) {
+      await tg(env, "sendMessage", { chat_id: chatId, text: label + ":\n" + url, disable_web_page_preview: true });
+    }
+  }
+}
+
 async function getLang(env, userId) {
   if (env.STATS && userId) {
     const v = await env.STATS.get("lang:" + userId);
@@ -183,7 +203,7 @@ async function handleUpdate(update, env) {
       }
     }
     if (text === "/app") {
-      await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "app"), disable_web_page_preview: true });
+      await sendApp(env, m.chat.id, lang);
       return;
     }
     const device = parseDevice(candidate);
@@ -212,7 +232,7 @@ async function handleUpdate(update, env) {
     }
     if (data === "app") {
       await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
-      await tg(env, "sendMessage", { chat_id: q.message.chat.id, text: t(lang, "app"), disable_web_page_preview: true });
+      await sendApp(env, q.message.chat.id, lang);
       return;
     }
     if (data.startsWith("chk:")) {
