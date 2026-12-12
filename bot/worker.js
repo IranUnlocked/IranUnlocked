@@ -118,7 +118,7 @@ function t(lang, key, ...args) {
       "3️⃣  دکمه اتصال را بزنید\n" +
       "4️⃣  اگر سرور وصل نشد، سرور دیگری را امتحان کنید\n\n" +
       "💡 نکته: سرورهای با پینگ کمتر سرعت بهتری دارند.",
-    supportText: "💬 برای پشتیبانی به ادمین پیام دهید:\n{0}",
+    supportText: "💬 برای پشتیبانی وارد گروه شوید:\nhttps://t.me/IranUnlocked_Group",
     appTitle: "📥 دانلود IranUnlocked",
     appVersion: "نسخه: {0}",
     error: "خطایی رخ داد، لطفاً دوباره تلاش کنید.",
@@ -154,7 +154,7 @@ function t(lang, key, ...args) {
       "3️⃣  Tap the connect button\n" +
       "4️⃣  If a server doesn't work, try another one\n\n" +
       "💡 Tip: servers with lower ping have better speed.",
-    supportText: "💬 For support, message the admin:\n{0}",
+    supportText: "💬 For support, join the group:\nhttps://t.me/IranUnlocked_Group",
     appTitle: "📥 Download IranUnlocked",
     appVersion: "Version: {0}",
     error: "Something went wrong, please try again.",
@@ -374,10 +374,9 @@ async function handleUpdate(update, env) {
     // Support
     if (data === "support") {
       await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
-      const channel = env.CHANNEL || "@IranUnlocked";
       await tg(env, "sendMessage", {
         chat_id: q.message.chat.id,
-        text: t(lang, "supportText", channel),
+        text: t(lang, "supportText"),
         reply_markup: backButton(lang),
       });
       return;
