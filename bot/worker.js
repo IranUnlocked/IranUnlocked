@@ -214,43 +214,70 @@ function welcomeText(lang) {
 
 let cachedVersion = null;
 let cachedVersionTime = 0;
+const VERSION_KV_KEY = "app_version";
+const VERSION_KV_TTL = 3600; // 1 hour TTL in KV
 
-async function getLatestVersion() {
+async function getLatestVersion(env) {
   const now = Date.now();
-  // cache for 10 minutes
+  // 1) in-memory cache (fast path, survives within same isolate)
   if (cachedVersion && now - cachedVersionTime < 600_000) return cachedVersion;
+
+  // 2) try GitHub API
+  let fetched = null;
   try {
     const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/latest", {
       headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
     });
     if (r.ok) {
       const j = await r.json();
-      cachedVersion = j.name || j.tag_name || null;
-      cachedVersionTime = now;
+      fetched = j.name || j.tag_name || null;
     }
   } catch (_) {}
-  // fallback: HEAD the download URL and extract version from the redirect
-  if (!cachedVersion) {
+
+  // 3) if API failed, try redirect fallback (doesn't consume API quota)
+  if (!fetched) {
     try {
       const r = await fetch("https://github.com/IranUnlocked/IranUnlocked/releases/latest", {
         redirect: "manual",
       });
       const loc = r.headers.get("location") || "";
-      // e.g. .../releases/tag/build-89 → we need the release name, try fetching that tag
       const tag = loc.split("/tag/").pop();
       if (tag) {
+        // try API for this specific tag
         const r2 = await fetch(`https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/tags/${tag}`, {
           headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
         });
         if (r2.ok) {
           const j2 = await r2.json();
-          cachedVersion = j2.name || j2.tag_name || null;
-          cachedVersionTime = now;
+          fetched = j2.name || j2.tag_name || null;
         }
       }
     } catch (_) {}
   }
-  return cachedVersion;
+
+  // 4) if we got a version from GitHub, update both memory + KV
+  if (fetched) {
+    cachedVersion = fetched;
+    cachedVersionTime = now;
+    if (env && env.STATS) {
+      try { await env.STATS.put(VERSION_KV_KEY, fetched); } catch (_) {}
+    }
+    return cachedVersion;
+  }
+
+  // 5) GitHub failed entirely → read from KV (persistent across isolates)
+  if (env && env.STATS) {
+    try {
+      const kv = await env.STATS.get(VERSION_KV_KEY);
+      if (kv) {
+        cachedVersion = kv;
+        cachedVersionTime = now;
+        return cachedVersion;
+      }
+    } catch (_) {}
+  }
+
+  return cachedVersion; // may still be null on very first run
 }
 
 // ---------------------------------------------------------------- send app
@@ -260,7 +287,7 @@ async function sendApp(env, chatId, lang) {
   const en = lang === "en";
 
   // fetch version
-  const ver = await getLatestVersion();
+  const ver = await getLatestVersion(env);
   let header = t(lang, "appTitle");
   if (ver) header += "\n" + t(lang, "appVersion", ver);
 
