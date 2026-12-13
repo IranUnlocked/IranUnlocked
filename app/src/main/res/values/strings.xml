@@ -217,4 +217,7 @@
     <string name="active_short">فعال تا %1$s</string>
     <string name="not_active_short">فعال نیست · فعال‌سازی رایگان</string>
     <string name="expired_short">منقضی شده · تمدید</string>
+    <string name="update_notify">اطلاع‌رسانی به‌روزرسانی برنامه</string>
+    <string name="update_notify_desc">هنگام باز شدن، وجود نسخه‌ی جدید را بررسی و اطلاع بده</string>
+    <string name="update_generic_fa">نسخه‌ی جدید با بهبودها و رفع اشکال منتشر شده است.</string>
 </resources>
