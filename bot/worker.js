@@ -374,11 +374,43 @@ async function handleUpdate(update, env) {
     const lang = await getLang(env, m.from && m.from.id);
     const text = (m.text || "").trim();
 
+    // Track user chat_id for broadcast
+    if (env.STATS && m.from && m.from.id) {
+      try { await env.STATS.put("user:" + m.from.id, String(m.chat.id)); } catch (_) {}
+    }
+
     if (text === "/stats") {
       if (env.OWNER_ID && String(m.from.id) === String(env.OWNER_ID) && env.STATS) {
         const s = await computeStats(env);
         await tg(env, "sendMessage", { chat_id: m.chat.id, text: `👥 کل کاربران: ${s.total}\n✅ فعال: ${s.active}\n⏳ منقضی‌شده: ${s.expired}` });
       }
+      return;
+    }
+
+    // Broadcast: owner sends /broadcast <message>
+    if (text.startsWith("/broadcast ")) {
+      if (!env.OWNER_ID || String(m.from.id) !== String(env.OWNER_ID)) return;
+      if (!env.STATS) { await tg(env, "sendMessage", { chat_id: m.chat.id, text: "KV not bound." }); return; }
+      const msg = text.slice(11).trim();
+      if (!msg) return;
+      // Collect all user chat_ids
+      let cursor = undefined, chatIds = new Set();
+      do {
+        const list = await env.STATS.list({ prefix: "user:", cursor, limit: 1000 });
+        for (const k of list.keys) {
+          const cid = await env.STATS.get(k.name);
+          if (cid) chatIds.add(cid);
+        }
+        cursor = list.list_complete ? null : list.cursor;
+      } while (cursor);
+      let sent = 0, failed = 0;
+      for (const cid of chatIds) {
+        try {
+          const r = await tg(env, "sendMessage", { chat_id: cid, text: msg, parse_mode: "HTML" });
+          if (r.ok) sent++; else failed++;
+        } catch (_) { failed++; }
+      }
+      await tg(env, "sendMessage", { chat_id: m.chat.id, text: `📢 ارسال شد: ${sent} ✅\nخطا: ${failed} ❌` });
       return;
     }
 
