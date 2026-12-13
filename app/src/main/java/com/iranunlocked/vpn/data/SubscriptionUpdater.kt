@@ -99,10 +99,10 @@ object SubscriptionUpdater {
     private fun updateOvpn(ctx: Context, sub: Subscription, entries: List<String>, single: String?): Result {
         val store = Store.get(ctx)
         val files = ArrayList<Pair<String, String>>() // text, file name
-        if (single != null) files.add(com.iranunlocked.vpn.core.CfgCrypt.open(single) to sub.name)
+        if (single != null) files.add(single to sub.name)
         for (e in entries) {
             try {
-                val text = com.iranunlocked.vpn.core.CfgCrypt.open(fetch(resolve(sub.url, e)))
+                val text = fetch(resolve(sub.url, e))
                 if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) files.add(text to e.substringAfterLast('/'))
             } catch (_: Exception) { }
         }
