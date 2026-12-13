@@ -13,25 +13,8 @@ object SubscriptionUpdater {
     class Result(val sub: Subscription, val count: Int, val error: String?)
 
     /** Downloads a subscription body. Goes through the running tunnel when connected, else direct. */
-    /** Fetches [url]; if a GitHub raw URL fails, retries once via the jsDelivr CDN mirror. */
     fun fetch(url: String): String {
-        return try {
-            fetchRaw(url)
-        } catch (e: Exception) {
-            val mirror = mirrorOf(url)
-            if (mirror != null) {
-                try { return fetchRaw(mirror) } catch (_: Exception) { }
-            }
-            throw e
-        }
-    }
-
-    /** raw.githubusercontent.com/OWNER/REPO/[refs/heads/]BRANCH/PATH → jsDelivr CDN. */
-    private fun mirrorOf(url: String): String? {
-        val m = Regex("https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/(?:refs/heads/)?([^/]+)/(.+)").find(url)
-            ?: return null
-        val (o, r, b, p) = m.destructured
-        return "https://cdn.jsdelivr.net/gh/$o/$r@$b/$p"
+        return fetchRaw(url)
     }
 
     private fun fetchRaw(url: String): String {
