@@ -95,6 +95,7 @@ function t(lang, key, ...args) {
       "1️⃣  برنامه را دانلود و نصب کنید\n" +
       "2️⃣  عضو کانال ما شوید\n" +
       "3️⃣  کد فعال‌سازی را دریافت کنید\n\n" +
+      "⚠️ توجه: در صورت ترک کانال، حساب شما در فهرست سیاه قرار می‌گیرد و دیگر امکان عضویت مجدد و فعال‌سازی دوباره را نخواهید داشت.\n\n" +
       "از دکمه‌های زیر استفاده کنید 👇",
     downloadBtn: "📥 دانلود برنامه",
     activateBtn: "🔑 دریافت کد فعال‌سازی",
@@ -141,6 +142,7 @@ function t(lang, key, ...args) {
       "1️⃣  Download and install the app\n" +
       "2️⃣  Join our channel\n" +
       "3️⃣  Get your activation code\n\n" +
+      "⚠️ Warning: If you leave the channel, your account will be blacklisted and you will not be able to rejoin or reactivate the app.\n\n" +
       "Use the buttons below 👇",
     downloadBtn: "📥 Download App",
     activateBtn: "🔑 Get Activation Code",
