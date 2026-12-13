@@ -374,10 +374,11 @@ class OpenVpnService : VpnService() {
         if (store.autoReconnect) {
             if (++reconnectAttempts > 20) { fail(err); return }
             val p = profile ?: return
+            val gen = generation  // use current generation for reconnect
             worker.execute {
                 try { Thread.sleep(3000) } catch (_: Exception) { }
-                if (stopping) return@execute
-                try { killProcess(); run(p) } catch (e: Throwable) { if (!stopping) onProcessDied() }
+                if (gen != generation || stopping) return@execute
+                try { killProcess(); run(p, gen) } catch (e: Throwable) { if (gen == generation && !stopping) onProcessDied() }
             }
         }
         // kill-switch only: stay blocked until the user disconnects
