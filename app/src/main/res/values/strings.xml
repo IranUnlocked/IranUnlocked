@@ -272,6 +272,12 @@
     <string name="admin_no_update">شما آخرین نسخه را دارید</string>
     <string name="admin_worker_url">آدرس Worker</string>
     <string name="admin_webhook_secret">رمز Webhook</string>
+    <string name="admin_backup_title">پشتیبان‌گیری تنظیمات</string>
+    <string name="admin_backup_export">کپی تنظیمات در کلیپ‌بورد</string>
+    <string name="admin_backup_import">بازیابی از کلیپ‌بورد</string>
+    <string name="admin_backup_copied">تنظیمات در کلیپ‌بورد کپی شد — جایی امن ذخیره کن</string>
+    <string name="admin_backup_restored">تنظیمات بازیابی شد</string>
+    <string name="admin_backup_invalid">متن کلیپ‌بورد معتبر نیست</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
     <string name="active_short">فعال تا %1$s</string>

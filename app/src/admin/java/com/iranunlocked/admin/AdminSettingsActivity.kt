@@ -1,8 +1,11 @@
 package com.iranunlocked.admin
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Bundle
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.ui.BaseActivity
+import org.json.JSONObject
 
 /** Stores the private key (JWK) and GitHub token, encrypted on the device. */
 class AdminSettingsActivity : BaseActivity() {
@@ -34,6 +37,40 @@ class AdminSettingsActivity : BaseActivity() {
             AdminStore.setWebhookSecret(this, whSecret.text.toString())
             toast(getString(R.string.admin_saved))
             finish()
+        })
+
+        // ---- backup / restore
+        col.addView(AdminUi.label(this, getString(R.string.admin_backup_title)))
+
+        col.addView(AdminUi.button(this, R.string.admin_backup_export) {
+            val json = JSONObject()
+            json.put("pk", pk.text.toString())
+            json.put("token", token.text.toString())
+            json.put("worker", worker.text.toString())
+            json.put("wh", whSecret.text.toString())
+            val clip = getSystemService(ClipboardManager::class.java)
+            clip.setPrimaryClip(ClipData.newPlainText("admin-backup", json.toString()))
+            toast(getString(R.string.admin_backup_copied))
+        })
+
+        col.addView(AdminUi.button(this, R.string.admin_backup_import) {
+            try {
+                val clip = getSystemService(ClipboardManager::class.java)
+                val text = clip.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
+                val json = JSONObject(text)
+                pk.setText(json.optString("pk", ""))
+                token.setText(json.optString("token", ""))
+                worker.setText(json.optString("worker", ""))
+                whSecret.setText(json.optString("wh", ""))
+                // auto-save
+                AdminStore.setPrivateKey(this, pk.text.toString())
+                AdminStore.setToken(this, token.text.toString())
+                AdminStore.setWorkerUrl(this, worker.text.toString())
+                AdminStore.setWebhookSecret(this, whSecret.text.toString())
+                toast(getString(R.string.admin_backup_restored))
+            } catch (_: Exception) {
+                toast(getString(R.string.admin_backup_invalid))
+            }
         })
 
         setContentView(screen(R.string.admin_settings, scroll))
