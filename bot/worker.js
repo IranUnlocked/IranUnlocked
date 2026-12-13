@@ -332,7 +332,10 @@ async function sendApp(env, chatId, lang) {
       }
     } catch (_) {}
     if (!okSent) {
-      await tg(env, "sendMessage", { chat_id: chatId, text: label + ":\n" + url, disable_web_page_preview: true });
+      const fallbackText = ver
+        ? `${label}\n📌 نسخه: ${ver}\n🔗 ${url}`
+        : `${label}\n🔗 ${url}`;
+      await tg(env, "sendMessage", { chat_id: chatId, text: fallbackText, disable_web_page_preview: true });
     }
   }
   // back button after files
