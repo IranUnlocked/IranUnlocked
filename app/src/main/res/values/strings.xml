@@ -143,6 +143,7 @@
     <string name="ovpn_auth_needed">این کانفیگ نام کاربری و رمز لازم دارد</string>
     <string name="ovpn_failed">اتصال OpenVPN برقرار نشد</string>
     <string name="import_ovpn">ورود فایل ‎.ovpn</string>
+    <string name="import_ovpn_folder">ورود پوشه (همه فایل‌ها)</string>
     <string name="paste_config">وارد کردن متن کانفیگ</string>
     <string name="import_file">ورود از فایل (‎.conf / ‎.json / لینک)</string>
     <string name="share_app">اشتراک‌گذاری برنامه</string>

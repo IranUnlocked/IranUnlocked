@@ -345,12 +345,13 @@ abstract class BaseActivity : Activity() {
     fun showAddMenu() {
         if (store.engine == "openvpn") {
             rtlMenu(getString(R.string.add_config),
-                arrayOf(getString(R.string.import_ovpn), getString(R.string.paste_config), getString(R.string.from_clipboard))) { w ->
+                arrayOf(getString(R.string.import_ovpn), getString(R.string.import_ovpn_folder), getString(R.string.paste_config), getString(R.string.from_clipboard))) { w ->
                 when (w) {
                     0 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_OVPN)
-                    1 -> promptConfigText()
-                    2 -> importFromClipboard()
+                    1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_OVPN_FOLDER)
+                    2 -> promptConfigText()
+                    3 -> importFromClipboard()
                 }
             }
             return
@@ -542,6 +543,37 @@ abstract class BaseActivity : Activity() {
     }
 
     /** Reads shared/opened files: .ovpn configs, or text files with links. */
+    private fun importOvpnFolder(treeUri: android.net.Uri) {
+        Thread {
+            val uris = ArrayList<android.net.Uri>()
+            val docId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+            val childUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+            contentResolver.query(childUri, arrayOf(
+                android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE
+            ), null, null, null)?.use { c ->
+                val idCol = c.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = c.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = c.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE)
+                while (c.moveToNext()) {
+                    val mime = if (mimeCol >= 0) c.getString(mimeCol) else ""
+                    if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) continue
+                    val name = if (nameCol >= 0) c.getString(nameCol) ?: "" else ""
+                    if (name.endsWith(".ovpn", ignoreCase = true) || name.endsWith(".conf", ignoreCase = true)) {
+                        val id = c.getString(idCol)
+                        uris.add(android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, id))
+                    }
+                }
+            }
+            if (uris.isEmpty()) {
+                main.post { toast(getString(R.string.nothing_found)) }
+            } else {
+                main.post { importUris(uris) }
+            }
+        }.start()
+    }
+
     fun importUris(uris: List<android.net.Uri>) {
         Thread {
             val items = uris.mapNotNull { uri ->
@@ -640,6 +672,9 @@ abstract class BaseActivity : Activity() {
                 data.data?.let { if (it !in uris) uris.add(it) }
                 importUris(uris)
             }
+            REQ_OVPN_FOLDER -> if (resultCode == RESULT_OK && data?.data != null) {
+                importOvpnFolder(data.data!!)
+            }
             REQ_SCAN -> if (resultCode == RESULT_OK) {
                 data?.getStringExtra(ScanActivity.EXTRA_RESULT)?.let { importText(it) }
             }
@@ -693,5 +728,6 @@ abstract class BaseActivity : Activity() {
         const val REQ_OVPN = 5
         const val REQ_BACKUP_SAVE = 6
         const val REQ_BACKUP_OPEN = 7
+        const val REQ_OVPN_FOLDER = 8
     }
 }
