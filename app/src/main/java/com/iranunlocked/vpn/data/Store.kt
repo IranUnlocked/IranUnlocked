@@ -177,6 +177,16 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("auto_update_subs", true)
         set(v) = prefs.edit().putBoolean("auto_update_subs", v).apply()
 
+    /** Notify about a new app version on launch. */
+    var autoUpdateCheck: Boolean
+        get() = prefs.getBoolean("auto_update_check", true)
+        set(v) = prefs.edit().putBoolean("auto_update_check", v).apply()
+
+    /** Show the one-time first-run coach guide on each screen. */
+    var showGuide: Boolean
+        get() = prefs.getBoolean("show_guide", true)
+        set(v) = prefs.edit().putBoolean("show_guide", v).apply()
+
     /** Auto-connect the last server when the device finishes booting. */
     var connectOnBoot: Boolean
         get() = prefs.getBoolean("connect_on_boot", false)
