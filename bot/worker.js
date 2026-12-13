@@ -234,7 +234,7 @@ async function getLatestVersion(env) {
     }
   } catch (_) {}
 
-  // 3) if API failed, try redirect fallback (doesn't consume API quota)
+  // 3) if API failed, try redirect fallback (doesn't consume API quota for the redirect itself)
   if (!fetched) {
     try {
       const r = await fetch("https://github.com/IranUnlocked/IranUnlocked/releases/latest", {
@@ -244,12 +244,30 @@ async function getLatestVersion(env) {
       const tag = loc.split("/tag/").pop();
       if (tag) {
         // try API for this specific tag
-        const r2 = await fetch(`https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/tags/${tag}`, {
-          headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
-        });
-        if (r2.ok) {
-          const j2 = await r2.json();
-          fetched = j2.name || j2.tag_name || null;
+        try {
+          const r2 = await fetch(`https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/tags/${tag}`, {
+            headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
+          });
+          if (r2.ok) {
+            const j2 = await r2.json();
+            fetched = j2.name || j2.tag_name || null;
+          }
+        } catch (_) {}
+        // if API also failed, scrape version from the release page HTML
+        if (!fetched && tag) {
+          try {
+            const r3 = await fetch(`https://github.com/IranUnlocked/IranUnlocked/releases/tag/${tag}`, {
+              headers: { "User-Agent": "IranUnlocked-Bot" },
+            });
+            if (r3.ok) {
+              const html = await r3.text();
+              // release page title contains the release name: e.g. "Release 2026.12.13-b09"
+              const m = html.match(/<title>\s*Release\s+([^\s<]+)/i);
+              if (m) fetched = m[1];
+            }
+          } catch (_) {}
+          // last resort: use tag name itself
+          if (!fetched) fetched = tag;
         }
       }
     } catch (_) {}
