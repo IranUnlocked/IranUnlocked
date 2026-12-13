@@ -13,7 +13,28 @@ object SubscriptionUpdater {
     class Result(val sub: Subscription, val count: Int, val error: String?)
 
     /** Downloads a subscription body. Goes through the running tunnel when connected, else direct. */
+    /** Fetches [url]; if a GitHub raw URL fails, retries once via the jsDelivr CDN mirror. */
     fun fetch(url: String): String {
+        return try {
+            fetchRaw(url)
+        } catch (e: Exception) {
+            val mirror = mirrorOf(url)
+            if (mirror != null) {
+                try { return fetchRaw(mirror) } catch (_: Exception) { }
+            }
+            throw e
+        }
+    }
+
+    /** raw.githubusercontent.com/OWNER/REPO/[refs/heads/]BRANCH/PATH → jsDelivr CDN. */
+    private fun mirrorOf(url: String): String? {
+        val m = Regex("https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/(?:refs/heads/)?([^/]+)/(.+)").find(url)
+            ?: return null
+        val (o, r, b, p) = m.destructured
+        return "https://cdn.jsdelivr.net/gh/$o/$r@$b/$p"
+    }
+
+    private fun fetchRaw(url: String): String {
         val attempts = if (VpnState.running) {
             listOf(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", 10808)), Proxy.NO_PROXY)
         } else {
@@ -78,10 +99,10 @@ object SubscriptionUpdater {
     private fun updateOvpn(ctx: Context, sub: Subscription, entries: List<String>, single: String?): Result {
         val store = Store.get(ctx)
         val files = ArrayList<Pair<String, String>>() // text, file name
-        if (single != null) files.add(single to sub.name)
+        if (single != null) files.add(com.iranunlocked.vpn.core.CfgCrypt.open(single) to sub.name)
         for (e in entries) {
             try {
-                val text = fetch(resolve(sub.url, e))
+                val text = com.iranunlocked.vpn.core.CfgCrypt.open(fetch(resolve(sub.url, e)))
                 if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) files.add(text to e.substringAfterLast('/'))
             } catch (_: Exception) { }
         }

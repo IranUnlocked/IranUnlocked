@@ -171,6 +171,14 @@ class OpenVpnService : VpnService() {
         val arg = line.substring(colon + 1)
         when (type) {
             "HOLD" -> { send("bytecount 2"); send("state on"); send("hold release") }
+            // Traffic is flowing — the tunnel is up. Safety net for when the CONNECTED state
+            // notification is missed (e.g. switching servers while connected, persist-tun).
+            "BYTECOUNT" -> if (VpnState.status == VpnState.Status.CONNECTING && !stopping) {
+                reconnectAttempts = 0
+                disableBlocking()
+                VpnState.set(VpnState.Status.CONNECTED, profile?.name ?: "")
+                main.post { goForeground(profile?.name ?: "", connected = true) }
+            }
             "STATE" -> onState(arg)
             "NEED-OK" -> onNeedOk(arg)
             "PASSWORD" -> onPassword(arg)
