@@ -92,6 +92,11 @@ class ServersActivity : BaseActivity() {
 
         setContentView(root)
         store.profile(store.selectedId)?.let { expanded.add(it.countryCode ?: OTHER) }
+
+        Guide.showOnce(this, "servers", listOf(
+            Guide.Step(firstChip, getString(R.string.guide_servers_auto)),
+            Guide.Step(pingButton, getString(R.string.guide_servers_ping))
+        ))
     }
 
     override fun onResume() {
@@ -230,7 +235,7 @@ class ServersActivity : BaseActivity() {
     private fun rebuild() {
         val all = store.engineProfiles()
         val subs = if (store.engine == "openvpn") emptyList() else store.subscriptions()
-        if (group != GROUP_ALL && group != GROUP_MANUAL && subs.none { it.id == group }) group = GROUP_ALL
+        if (group !in setOf(GROUP_ALL, GROUP_MANUAL, GROUP_TCP, GROUP_UDP) && subs.none { it.id == group }) group = GROUP_ALL
 
         // chips
         chipRow.removeAllViews()
@@ -239,6 +244,15 @@ class ServersActivity : BaseActivity() {
         val manual = all.count { it.subscriptionId.isEmpty() }
         if (manual > 0 && subs.isNotEmpty()) groups.add(GROUP_MANUAL to getString(R.string.manual) + " ($manual)")
         subs.forEach { s -> groups.add(s.id to s.name.ifEmpty { "Sub" } + " (" + all.count { it.subscriptionId == s.id } + ")") }
+        // OpenVPN: offer TCP / UDP groups
+        if (store.engine == "openvpn") {
+            val tcp = all.count { it.network == "tcp" }
+            val udp = all.size - tcp
+            if (tcp > 0 && udp > 0) {
+                groups.add(GROUP_TCP to getString(R.string.group_tcp) + " ($tcp)")
+                groups.add(GROUP_UDP to getString(R.string.group_udp) + " ($udp)")
+            }
+        }
         if (groups.size > 1) {
             for ((id, label) in groups) {
                 val tv = TextView(this)
@@ -259,6 +273,8 @@ class ServersActivity : BaseActivity() {
         visible = when (group) {
             GROUP_ALL -> all
             GROUP_MANUAL -> all.filter { it.subscriptionId.isEmpty() }
+            GROUP_TCP -> all.filter { it.network == "tcp" }
+            GROUP_UDP -> all.filter { it.network != "tcp" }
             else -> all.filter { it.subscriptionId == group }
         }
 
@@ -276,7 +292,20 @@ class ServersActivity : BaseActivity() {
             return
         }
 
-        val byCountry = visible.groupBy { it.countryCode ?: OTHER }
+        // total count line
+        val total = TextView(this)
+        total.text = getString(R.string.servers_total, visible.size)
+        total.textSize = 12f
+        total.typeface = Ui.bold(this)
+        total.setTextColor(getColor(R.color.text_secondary))
+        total.setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
+        content.addView(total)
+
+        // servers that failed the ping go into a separate "not working" section
+        val dead = visible.filter { it.delay == -2L }
+        val live = visible.filter { it.delay != -2L }
+
+        val byCountry = live.groupBy { it.countryCode ?: OTHER }
         // countries with a working server first, fastest first; untested and unknown at the end
         fun best(l: List<Profile>) = l.filter { it.delay > 0 }.minOfOrNull { it.delay } ?: Long.MAX_VALUE
         val ordered = byCountry.entries.sortedWith(
@@ -285,6 +314,46 @@ class ServersActivity : BaseActivity() {
                 .thenByDescending { it.value.size }
         )
         for ((code, list) in ordered) content.addView(countryCard(code, list))
+        if (dead.isNotEmpty()) content.addView(deadCard(dead))
+    }
+
+    /** A collapsible card holding the servers that failed the ping on this network. */
+    private fun deadCard(list: List<Profile>): View {
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.setBackgroundResource(R.drawable.bg_card)
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(0, dp(6f), 0, dp(6f))
+        card.layoutParams = lp
+
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
+        val title = TextView(this)
+        title.text = getString(R.string.dead_servers_title) + "  (" + list.size + ")"
+        title.textSize = 13f
+        title.typeface = Ui.bold(this)
+        title.setTextColor(getColor(R.color.bad))
+        head.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val arrow = ImageView(this)
+        arrow.setImageResource(R.drawable.ic_expand)
+        head.addView(arrow, LinearLayout.LayoutParams(dp(26f), dp(26f)))
+        card.addView(head)
+
+        val rows = LinearLayout(this)
+        rows.orientation = LinearLayout.VERTICAL
+        rows.setPadding(dp(8f), 0, dp(8f), dp(10f))
+        for (p in list) rows.addView(serverRow(p))
+        rows.visibility = View.GONE
+        arrow.rotation = 0f
+        card.addView(rows)
+        head.setOnClickListener {
+            val open = rows.visibility != View.VISIBLE
+            rows.visibility = if (open) View.VISIBLE else View.GONE
+            arrow.rotation = if (open) 180f else 0f
+        }
+        return card
     }
 
     private fun countryCard(code: String, list: List<Profile>): View {
@@ -447,6 +516,8 @@ class ServersActivity : BaseActivity() {
     companion object {
         private const val GROUP_ALL = "__all"
         private const val GROUP_MANUAL = "__manual"
+        private const val GROUP_TCP = "__tcp"
+        private const val GROUP_UDP = "__udp"
         private const val OTHER = "__other"
     }
 }
