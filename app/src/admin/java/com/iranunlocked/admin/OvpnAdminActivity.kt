@@ -24,6 +24,7 @@ class OvpnAdminActivity : BaseActivity() {
     private val selected = linkedSetOf<String>()             // checked filenames
     private val token by lazy { AdminStore.token(this) }
     private val REQ_FILE = 992
+    private val REQ_FOLDER = 993
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,8 +97,12 @@ class OvpnAdminActivity : BaseActivity() {
 
     private fun addChooser() {
         AlertDialog.Builder(this).setTitle(R.string.admin_add)
-            .setItems(arrayOf(getString(R.string.admin_add_text), getString(R.string.admin_add_file))) { _, w ->
-                if (w == 0) addTextDialog() else pickFile()
+            .setItems(arrayOf(getString(R.string.admin_add_text), getString(R.string.admin_add_file), getString(R.string.import_ovpn_folder))) { _, w ->
+                when (w) {
+                    0 -> addTextDialog()
+                    1 -> pickFile()
+                    2 -> pickFolder()
+                }
             }.show()
     }
 
@@ -121,6 +126,10 @@ class OvpnAdminActivity : BaseActivity() {
         startActivityForResult(i, REQ_FILE)
     }
 
+    private fun pickFolder() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_FOLDER)
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_FILE && resultCode == RESULT_OK) {
@@ -130,6 +139,57 @@ class OvpnAdminActivity : BaseActivity() {
                 addTextDialog(prefillName = displayName(uri), prefillText = text)
             } catch (e: Exception) { toast(getString(R.string.admin_error, e.message ?: "")) }
         }
+        if (requestCode == REQ_FOLDER && resultCode == RESULT_OK) {
+            val treeUri = data?.data ?: return
+            importFolder(treeUri)
+        }
+    }
+
+    private fun importFolder(treeUri: Uri) {
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val git = git()
+                val docId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+                val childUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+                val files = mutableListOf<Pair<String, String>>() // name to content
+                contentResolver.query(childUri, arrayOf(
+                    android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE
+                ), null, null, null)?.use { c ->
+                    val idCol = c.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameCol = c.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeCol = c.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    while (c.moveToNext()) {
+                        val mime = if (mimeCol >= 0) c.getString(mimeCol) ?: "" else ""
+                        if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) continue
+                        val name = if (nameCol >= 0) c.getString(nameCol) ?: "" else ""
+                        if (name.endsWith(".ovpn", ignoreCase = true) || name.endsWith(".conf", ignoreCase = true)) {
+                            val id = c.getString(idCol)
+                            val fileUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                            val text = contentResolver.openInputStream(fileUri)?.bufferedReader()?.use { it.readText() } ?: ""
+                            if (text.isNotBlank()) files.add(name to text)
+                        }
+                    }
+                }
+                if (files.isEmpty()) {
+                    main.post { toast(getString(R.string.nothing_found)) }
+                    return@Thread
+                }
+                for ((i, pair) in files.withIndex()) {
+                    val (fn, text) = pair
+                    val enc = com.iranunlocked.vpn.core.CfgCrypt.encrypt(text)
+                    git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn, enc, null, "admin: add $fn")
+                    if (fn !in entries) entries.add(fn)
+                    main.post { toast("${i + 1} / ${files.size}") }
+                }
+                saveIndex(git)
+                main.post { toast(getString(R.string.admin_saved)); selected.clear(); load() }
+            } catch (e: Exception) {
+                main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
+            }
+        }.start()
     }
 
     private fun displayName(uri: Uri): String {
