@@ -229,6 +229,27 @@ async function getLatestVersion() {
       cachedVersionTime = now;
     }
   } catch (_) {}
+  // fallback: HEAD the download URL and extract version from the redirect
+  if (!cachedVersion) {
+    try {
+      const r = await fetch("https://github.com/IranUnlocked/IranUnlocked/releases/latest", {
+        redirect: "manual",
+      });
+      const loc = r.headers.get("location") || "";
+      // e.g. .../releases/tag/build-89 → we need the release name, try fetching that tag
+      const tag = loc.split("/tag/").pop();
+      if (tag) {
+        const r2 = await fetch(`https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/tags/${tag}`, {
+          headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
+        });
+        if (r2.ok) {
+          const j2 = await r2.json();
+          cachedVersion = j2.name || j2.tag_name || null;
+          cachedVersionTime = now;
+        }
+      }
+    } catch (_) {}
+  }
   return cachedVersion;
 }
 
@@ -258,7 +279,7 @@ async function sendApp(env, chatId, lang) {
         const blob = await fr.blob();
         const fd = new FormData();
         fd.append("chat_id", String(chatId));
-        fd.append("caption", ver ? `${label}\n📌 نسخه: ${ver}\n🔗 ${url}` : label);
+        fd.append("caption", ver ? `${label}\n📌 نسخه: ${ver}\n🔗 ${url}` : `${label}\n🔗 ${url}`);
         fd.append("document", blob, name);
         const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: fd });
         const j = await r.json();
