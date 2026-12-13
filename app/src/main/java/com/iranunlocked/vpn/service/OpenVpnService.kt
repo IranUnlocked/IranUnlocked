@@ -45,6 +45,8 @@ class OpenVpnService : VpnService() {
     @Volatile private var profile: Profile? = null
     @Volatile private var blockingTun: ParcelFileDescriptor? = null
     @Volatile private var reconnectAttempts = 0
+    /** Incremented on each startVpn(); event handlers ignore stale generations. */
+    @Volatile private var generation = 0
     @Volatile private var authUser = ""
     @Volatile private var authPass = ""
     private val log = ArrayDeque<String>()
@@ -80,19 +82,22 @@ class OpenVpnService : VpnService() {
         profile = p
         stopping = false
         reconnectAttempts = 0
+        val gen = ++generation  // new generation — stale events from old connection will be ignored
         VpnState.set(VpnState.Status.CONNECTING, p.name)
         worker.execute {
+            if (gen != generation) return@execute  // a newer startVpn() was called; skip
             try {
                 killProcess()
-                run(p)
+                if (gen != generation) return@execute
+                run(p, gen)
             } catch (e: Throwable) {
                 Log.e(TAG, "openvpn failed", e)
-                if (!stopping) fail(e.message ?: e.javaClass.simpleName)
+                if (gen == generation && !stopping) fail(e.message ?: e.javaClass.simpleName)
             }
         }
     }
 
-    private fun run(p: Profile) {
+    private fun run(p: Profile, gen: Int) {
         val text = OvpnConfig.read(this, p.id) ?: throw IllegalStateException("config missing")
         // credentials: the inline <auth-user-pass> block wins (it refreshes with each config
         // update); fall back to what the user entered only when the config has no inline auth
@@ -132,22 +137,22 @@ class OpenVpnService : VpnService() {
         Thread {
             proc.waitFor()
             if (mgmt == null) try { LocalSocket().connect(LocalSocketAddress(sock.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM)) } catch (_: Exception) { }
-            if (!stopping) onProcessDied()
+            if (gen == generation && !stopping) onProcessDied()
         }.start()
 
         val conn = srv.accept()
-        if (!proc.isAlive) return
+        if (!proc.isAlive || gen != generation) return
         mgmt = conn
         out = conn.outputStream
         send("version 3")
-        readLoop(conn)
+        readLoop(conn, gen)
     }
 
-    private fun readLoop(conn: LocalSocket) {
+    private fun readLoop(conn: LocalSocket, gen: Int) {
         val input = conn.inputStream
         val buf = ByteArray(4096)
         var pending = ""
-        while (true) {
+        while (gen == generation) {
             val n = try { input.read(buf) } catch (e: Exception) { -1 }
             if (n <= 0) break
             try { conn.ancillaryFileDescriptors?.let { synchronized(fds) { it.forEach { fd -> fds.addLast(fd) } } } } catch (_: Exception) { }
@@ -157,12 +162,13 @@ class OpenVpnService : VpnService() {
                 if (i < 0) break
                 val line = pending.substring(0, i).trimEnd('\r')
                 pending = pending.substring(i + 1)
-                try { handle(line) } catch (e: Exception) { Log.w(TAG, "mgmt line failed: $line", e) }
+                try { handle(line, gen) } catch (e: Exception) { Log.w(TAG, "mgmt line failed: $line", e) }
             }
         }
     }
 
-    private fun handle(line: String) {
+    private fun handle(line: String, gen: Int) {
+        if (gen != generation) return  // stale event from old connection
         if (line.startsWith("PROTECTFD: ")) { protectNext(); return }
         if (!line.startsWith(">")) return
         val colon = line.indexOf(':')
@@ -173,16 +179,16 @@ class OpenVpnService : VpnService() {
             "HOLD" -> { send("bytecount 2"); send("state on"); send("hold release") }
             // Traffic is flowing — the tunnel is up. Safety net for when the CONNECTED state
             // notification is missed (e.g. switching servers while connected, persist-tun).
-            "BYTECOUNT" -> if (VpnState.status == VpnState.Status.CONNECTING && !stopping) {
+            "BYTECOUNT" -> if (gen == generation && VpnState.status == VpnState.Status.CONNECTING && !stopping) {
                 reconnectAttempts = 0
                 disableBlocking()
                 VpnState.set(VpnState.Status.CONNECTED, profile?.name ?: "")
                 main.post { goForeground(profile?.name ?: "", connected = true) }
             }
-            "STATE" -> onState(arg)
+            "STATE" -> if (gen == generation) onState(arg)
             "NEED-OK" -> onNeedOk(arg)
             "PASSWORD" -> onPassword(arg)
-            "FATAL" -> { synchronized(log) { log.addLast(arg) }; if (!stopping) fail(arg) }
+            "FATAL" -> { synchronized(log) { log.addLast(arg) }; if (gen == generation && !stopping) fail(arg) }
         }
     }
 
