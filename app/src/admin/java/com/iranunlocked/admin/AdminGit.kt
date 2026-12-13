@@ -64,6 +64,22 @@ class AdminGit(private val token: String) {
         return RunInfo(r.getInt("run_number"), r.getString("html_url"))
     }
 
+    /** Total download count across all assets of the latest release. */
+    fun releaseDownloads(repo: String): Int {
+        val url = "https://api.github.com/repos/$repo/releases?per_page=5"
+        val (code, body) = req("GET", url, null)
+        if (code !in 200..299) return 0
+        val arr = org.json.JSONArray(body)
+        var total = 0
+        for (i in 0 until arr.length()) {
+            val assets = arr.getJSONObject(i).optJSONArray("assets") ?: continue
+            for (j in 0 until assets.length()) {
+                total += assets.getJSONObject(j).optInt("download_count", 0)
+            }
+        }
+        return total
+    }
+
     // ------------------------------------------------------------ http
 
     private fun contentsUrl(repo: String, path: String): String {

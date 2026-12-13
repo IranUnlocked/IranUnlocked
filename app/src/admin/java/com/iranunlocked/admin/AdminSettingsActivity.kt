@@ -19,9 +19,19 @@ class AdminSettingsActivity : BaseActivity() {
         val token = AdminUi.edit(this, "ghp_…", AdminStore.token(this), multiline = false, ltr = true)
         col.addView(token)
 
+        col.addView(AdminUi.label(this, getString(R.string.admin_worker_url)))
+        val worker = AdminUi.edit(this, "https://your-worker.workers.dev", AdminStore.workerUrl(this), multiline = false, ltr = true)
+        col.addView(worker)
+
+        col.addView(AdminUi.label(this, getString(R.string.admin_webhook_secret)))
+        val whSecret = AdminUi.edit(this, "WEBHOOK_SECRET", AdminStore.webhookSecret(this), multiline = false, ltr = true)
+        col.addView(whSecret)
+
         col.addView(AdminUi.button(this, R.string.admin_save) {
             AdminStore.setPrivateKey(this, pk.text.toString())
             AdminStore.setToken(this, token.text.toString())
+            AdminStore.setWorkerUrl(this, worker.text.toString())
+            AdminStore.setWebhookSecret(this, whSecret.text.toString())
             toast(getString(R.string.admin_saved))
             finish()
         })

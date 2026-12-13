@@ -39,6 +39,14 @@ export default {
       return new Response(JSON.stringify(r, null, 2), { headers: { "content-type": "application/json" } });
     }
 
+    // JSON stats API for admin app: GET /stats-json?key=<WEBHOOK_SECRET>
+    if (url.pathname === "/stats-json") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return new Response(JSON.stringify({total:0,active:0,expired:0}), { headers: { "content-type": "application/json" } });
+      const s = await computeStats(env);
+      return new Response(JSON.stringify(s), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
+    }
+
     // Private stats page: open https://<worker>/stats?key=<WEBHOOK_SECRET>
     if (url.pathname === "/stats") {
       if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });

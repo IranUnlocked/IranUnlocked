@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.iranunlocked.vpn.R
@@ -15,9 +16,36 @@ import com.iranunlocked.vpn.ui.Ui
 /** Admin home: a list of management actions. */
 class AdminActivity : BaseActivity() {
 
+    private lateinit var statsRow: LinearLayout
+    private lateinit var totalTv: TextView
+    private lateinit var activeTv: TextView
+    private lateinit var downloadsTv: TextView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, col) = AdminUi.scroll(this)
+        val d = resources.displayMetrics.density
+
+        // ---- stats dashboard
+        statsRow = LinearLayout(this)
+        statsRow.orientation = LinearLayout.HORIZONTAL
+        statsRow.gravity = Gravity.CENTER
+        val statsLp = LinearLayout.LayoutParams(-1, -2)
+        statsLp.setMargins((2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt())
+        statsRow.layoutParams = statsLp
+
+        totalTv = statCard(getString(R.string.admin_stat_total), "…", "#5BA6EE")
+        activeTv = statCard(getString(R.string.admin_stat_active), "…", "#43C49E")
+        downloadsTv = statCard(getString(R.string.admin_stat_downloads), "…", "#EF9F27")
+
+        val cardLp = LinearLayout.LayoutParams(0, -2, 1f)
+        cardLp.setMargins((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+        statsRow.addView(totalTv, LinearLayout.LayoutParams(cardLp))
+        statsRow.addView(activeTv, LinearLayout.LayoutParams(cardLp))
+        statsRow.addView(downloadsTv, LinearLayout.LayoutParams(cardLp))
+        col.addView(statsRow)
+
+        // ---- menu items
         col.addView(item(R.string.admin_code_gen) { open(CodeGenActivity::class.java) })
         col.addView(item(R.string.admin_subs) { open(SubsAdminActivity::class.java) })
         col.addView(item(R.string.admin_ovpn) { open(OvpnAdminActivity::class.java) })
@@ -25,10 +53,10 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_server_check) { open(ServerCheckActivity::class.java) })
         col.addView(item(R.string.admin_release) { triggerRelease() })
         col.addView(item(R.string.admin_force) { forceDialog() })
+        col.addView(item(R.string.admin_check_update) { manualCheckUpdate() })
         col.addView(item(R.string.admin_settings) { open(AdminSettingsActivity::class.java) })
 
         // version label at bottom
-        val d = resources.displayMetrics.density
         val ver = TextView(this)
         ver.text = "v${com.iranunlocked.vpn.BuildConfig.VERSION_NAME}"
         ver.textSize = 12f; ver.typeface = Ui.regular(this)
@@ -40,19 +68,97 @@ class AdminActivity : BaseActivity() {
         setContentView(screen(R.string.admin_home, scroll))
 
         checkAdminUpdate()
+        loadStats()
     }
+
+    // ------------------------------------------------------------ stats dashboard
+
+    private fun statCard(label: String, value: String, colorHex: String): TextView {
+        val d = resources.displayMetrics.density
+        val tv = TextView(this)
+        tv.textSize = 12f
+        tv.typeface = Ui.bold(this)
+        tv.gravity = Gravity.CENTER
+        tv.setBackgroundResource(R.drawable.bg_card)
+        tv.setPadding((8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt())
+        tv.text = "$value\n$label"
+        tv.setTextColor(android.graphics.Color.parseColor(colorHex))
+        return tv
+    }
+
+    private fun updateStatCard(tv: TextView, value: String, label: String, colorHex: String) {
+        tv.text = "$value\n$label"
+        tv.setTextColor(android.graphics.Color.parseColor(colorHex))
+    }
+
+    private fun loadStats() {
+        // Load download count from GitHub
+        val token = AdminStore.token(this)
+        if (token.isNotEmpty()) {
+            Thread {
+                try {
+                    val downloads = AdminGit(token).releaseDownloads(AdminConfig.APP_REPO)
+                    main.post {
+                        if (!isFinishing) updateStatCard(downloadsTv, "$downloads", getString(R.string.admin_stat_downloads), "#EF9F27")
+                    }
+                } catch (_: Exception) {}
+            }.start()
+        }
+
+        // Load bot stats from worker
+        val workerUrl = AdminStore.workerUrl(this)
+        val whSecret = AdminStore.webhookSecret(this)
+        if (workerUrl.isNotEmpty() && whSecret.isNotEmpty()) {
+            Thread {
+                try {
+                    val url = "${workerUrl.trimEnd('/')}/stats-json?key=$whSecret"
+                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 10000
+                    conn.setRequestProperty("User-Agent", "IranUnlocked-Admin")
+                    val code = conn.responseCode
+                    if (code in 200..299) {
+                        val json = conn.inputStream.bufferedReader().use { it.readText() }
+                        val obj = org.json.JSONObject(json)
+                        val total = obj.optInt("total", 0)
+                        val active = obj.optInt("active", 0)
+                        main.post {
+                            if (!isFinishing) {
+                                updateStatCard(totalTv, "$total", getString(R.string.admin_stat_total), "#5BA6EE")
+                                updateStatCard(activeTv, "$active", getString(R.string.admin_stat_active), "#43C49E")
+                            }
+                        }
+                    }
+                    conn.disconnect()
+                } catch (_: Exception) {}
+            }.start()
+        }
+    }
+
+    // ------------------------------------------------------------ update check
 
     /** Auto version check: if a newer admin build exists, offer to open GitHub in the browser. */
     private fun checkAdminUpdate() {
         val token = AdminStore.token(this)
         if (token.isEmpty()) return
+        doCheckUpdate(token, false)
+    }
+
+    private fun manualCheckUpdate() {
+        val token = AdminStore.token(this)
+        if (token.isEmpty()) { toast(getString(R.string.admin_need_token)); return }
+        toast(getString(R.string.admin_working))
+        doCheckUpdate(token, true)
+    }
+
+    private fun doCheckUpdate(token: String, manual: Boolean) {
         Thread {
             val info = try {
                 AdminGit(token).latestRun(AdminConfig.APP_REPO, AdminConfig.ADMIN_WORKFLOW)
-            } catch (_: Exception) { null } ?: return@Thread
-            if (info.number > com.iranunlocked.vpn.BuildConfig.VERSION_CODE) {
-                main.post {
-                    if (isFinishing) return@post
+            } catch (_: Exception) { null }
+            main.post {
+                if (isFinishing) return@post
+                if (info != null && info.number > com.iranunlocked.vpn.BuildConfig.VERSION_CODE) {
                     AlertDialog.Builder(this)
                         .setTitle(R.string.admin_update_available)
                         .setMessage(R.string.admin_update_msg)
@@ -61,10 +167,14 @@ class AdminActivity : BaseActivity() {
                         }
                         .setNegativeButton(R.string.later, null)
                         .show()
+                } else if (manual) {
+                    toast(getString(R.string.admin_no_update))
                 }
             }
         }.start()
     }
+
+    // ------------------------------------------------------------ menu actions
 
     private fun open(cls: Class<*>) = startActivity(Intent(this, cls))
 

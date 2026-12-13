@@ -13,6 +13,12 @@ object AdminStore {
 
     fun token(ctx: Context): String = Crypt.readText(f(ctx, "admin_gh.enc")) ?: ""
     fun setToken(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_gh.enc"), v.trim())
+
+    fun workerUrl(ctx: Context): String = Crypt.readText(f(ctx, "admin_worker.enc")) ?: ""
+    fun setWorkerUrl(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_worker.enc"), v.trim())
+
+    fun webhookSecret(ctx: Context): String = Crypt.readText(f(ctx, "admin_wh.enc")) ?: ""
+    fun setWebhookSecret(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_wh.enc"), v.trim())
 }
 
 /** Repos and paths the admin app edits. */

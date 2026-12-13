@@ -265,6 +265,13 @@
     <string name="admin_update_msg">صفحه‌ی گیت‌هاب در مرورگر باز می‌شود؛ از بخش Artifacts فایل IranUnlocked-Admin را دانلود و نصب کن.</string>
     <string name="admin_open_browser">باز کردن در مرورگر</string>
     <string name="admin_remove_dead">حذف سرورهای خراب (%1$d)</string>
+    <string name="admin_stat_total">کل کاربران</string>
+    <string name="admin_stat_active">فعال</string>
+    <string name="admin_stat_downloads">دانلود</string>
+    <string name="admin_check_update">بررسی به‌روزرسانی ادمین</string>
+    <string name="admin_no_update">شما آخرین نسخه را دارید</string>
+    <string name="admin_worker_url">آدرس Worker</string>
+    <string name="admin_webhook_secret">رمز Webhook</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
     <string name="active_short">فعال تا %1$s</string>
