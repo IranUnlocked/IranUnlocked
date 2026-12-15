@@ -177,10 +177,9 @@ class ActivationAdminActivity : BaseActivity() {
                 textDirection = View.TEXT_DIRECTION_LTR
                 setTextColor(getColor(R.color.text_secondary))
                 setPadding(0, dp(2), 0, 0)
-                setTextIsSelectable(true)
             }
-            // Long-click on user info copies @username (or numeric ID as fallback)
-            userTv.setOnLongClickListener {
+            // Tap on user info copies @username (or numeric ID as fallback)
+            userTv.setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 if (item.username.isNotEmpty()) {
                     cm.setPrimaryClip(ClipData.newPlainText("Telegram Username", "@${item.username}"))
@@ -189,7 +188,6 @@ class ActivationAdminActivity : BaseActivity() {
                     cm.setPrimaryClip(ClipData.newPlainText("Telegram ID", item.userId.toString()))
                     Toast.makeText(this, "آیدی تلگرام کپی شد: ${item.userId}", Toast.LENGTH_SHORT).show()
                 }
-                true
             }
             row.addView(userTv)
         }
