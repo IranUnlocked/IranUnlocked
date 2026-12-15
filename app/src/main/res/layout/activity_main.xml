@@ -239,60 +239,15 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- footer: refresh sub (right) | auto-connect FAB (right) -->
+            <!-- footer: auto-connect (left) | spacer | refresh sub (right) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:gravity="center_vertical|end"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <!-- refresh sub button + label (right side) -->
-                <FrameLayout
-                    android:id="@+id/refreshSubFab"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_fab_orange"
-                    android:elevation="4dp">
-
-                    <ImageView
-                        android:id="@+id/refreshSubIcon"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_refresh"
-                        android:tint="#FFFFFF" />
-
-                    <ProgressBar
-                        android:id="@+id/refreshSubProgress"
-                        style="@android:style/Widget.Material.ProgressBar.Small"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_gravity="center"
-                        android:indeterminateTint="#FFFFFF"
-                        android:visibility="gone" />
-                </FrameLayout>
-
-                <TextView
-                    android:id="@+id/refreshSubLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginEnd="14dp"
-                    android:text="@string/update_subs"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <!-- auto-connect label + button -->
-                <TextView
-                    android:id="@+id/autoLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:text="@string/auto_connect"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
+                <!-- auto-connect (left side) -->
                 <FrameLayout
                     android:id="@+id/autoFab"
                     android:layout_width="40dp"
@@ -310,6 +265,56 @@
 
                     <ProgressBar
                         android:id="@+id/autoProgress"
+                        style="@android:style/Widget.Material.ProgressBar.Small"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:indeterminateTint="#FFFFFF"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/autoLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/auto_connect"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <!-- spacer pushes refresh to right -->
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <!-- refresh sub (right side, touching edge) -->
+                <TextView
+                    android:id="@+id/refreshSubLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/update_subs"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <FrameLayout
+                    android:id="@+id/refreshSubFab"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_fab_orange"
+                    android:elevation="4dp">
+
+                    <ImageView
+                        android:id="@+id/refreshSubIcon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_refresh"
+                        android:tint="#FFFFFF" />
+
+                    <ProgressBar
+                        android:id="@+id/refreshSubProgress"
                         style="@android:style/Widget.Material.ProgressBar.Small"
                         android:layout_width="20dp"
                         android:layout_height="20dp"
