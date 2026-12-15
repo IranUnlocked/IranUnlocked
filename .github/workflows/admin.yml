@@ -94,9 +94,14 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          DAY=$(TZ=Asia/Tehran date +%Y.%m.%d)
-          BN=$(printf "%02d" "$VERSION_CODE")
-          export VERSION_NAME="${DAY}-b${BN}"
+          TODAY=$(TZ=Asia/Tehran date +%Y.%m.%d)
+          # Count existing admin workflow runs today for daily build number
+          # Admin doesn't have releases, so use run_number modulo approach
+          # We count completed admin runs for today via API
+          EXISTING=$(gh api repos/${{ github.repository }}/actions/workflows/admin.yml/runs --jq "[.workflow_runs[] | select(.created_at | startswith(\"$(date -u +%Y-%m-%d)\"))] | length" 2>/dev/null || echo "0")
+          BN=$(printf "%02d" $((EXISTING)))
+          [ "$BN" = "00" ] && BN="01"
+          export VERSION_NAME="${TODAY}-b${BN}"
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           chmod +x gradlew
           ./gradlew --no-daemon -Padmin=true assembleAdminRelease || (echo retry; sleep 30; ./gradlew --no-daemon -Padmin=true assembleAdminRelease)

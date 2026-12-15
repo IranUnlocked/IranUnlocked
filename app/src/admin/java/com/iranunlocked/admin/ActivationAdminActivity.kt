@@ -179,14 +179,17 @@ class ActivationAdminActivity : BaseActivity() {
                 setPadding(0, dp(2), 0, 0)
                 setTextIsSelectable(true)
             }
-            // Long-click on user info copies Telegram ID
-            if (item.userId > 0) {
-                userTv.setOnLongClickListener {
-                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            // Long-click on user info copies @username (or numeric ID as fallback)
+            userTv.setOnLongClickListener {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                if (item.username.isNotEmpty()) {
+                    cm.setPrimaryClip(ClipData.newPlainText("Telegram Username", "@${item.username}"))
+                    Toast.makeText(this, "یوزرنیم کپی شد: @${item.username}", Toast.LENGTH_SHORT).show()
+                } else if (item.userId > 0) {
                     cm.setPrimaryClip(ClipData.newPlainText("Telegram ID", item.userId.toString()))
                     Toast.makeText(this, "آیدی تلگرام کپی شد: ${item.userId}", Toast.LENGTH_SHORT).show()
-                    true
                 }
+                true
             }
             row.addView(userTv)
         }
