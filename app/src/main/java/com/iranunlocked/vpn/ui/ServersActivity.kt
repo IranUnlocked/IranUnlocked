@@ -309,11 +309,33 @@ class ServersActivity : BaseActivity() {
             fetchBtn.setOnClickListener {
                 fetchBtn.isEnabled = false
                 fetchBtn.text = getString(R.string.fetching_servers)
-                updateSubscriptions(silent = false) {
-                    fetchBtn.isEnabled = true
-                    fetchBtn.text = getString(R.string.fetch_servers)
-                    reload()
-                }
+                Thread {
+                    val results = com.iranunlocked.vpn.data.SubscriptionUpdater.updateAll(this)
+                    main.post {
+                        if (isFinishing) return@post
+                        fetchBtn.isEnabled = true
+                        fetchBtn.text = getString(R.string.fetch_servers)
+                        onDataChanged()
+                        val total = results.sumOf { it.count }
+                        val errors = results.filter { it.error != null }
+                        val success = results.filter { it.error == null }
+                        val msg = buildString {
+                            if (total > 0) {
+                                append("✅ $total سرور دریافت شد")
+                                if (errors.isNotEmpty()) {
+                                    append("\n⚠️ ${errors.size} ساب‌اسکریپشن خطا داشت")
+                                }
+                            } else if (errors.isNotEmpty()) {
+                                append("❌ خطا در دریافت سرورها")
+                                for (e in errors) append("\n${e.sub.name}: ${e.error}")
+                            } else {
+                                append("سروری یافت نشد")
+                            }
+                        }
+                        toast(msg)
+                        reload()
+                    }
+                }.start()
             }
             content.addView(fetchBtn)
             return
