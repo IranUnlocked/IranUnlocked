@@ -7,7 +7,7 @@ import org.json.JSONObject
 /**
  * Checks GitHub Releases for a newer build and finds the APK link for this phone's CPU.
  * The download itself happens in the browser: the app never installs packages.
- * Releases are tagged "v2026.12.16-b01" by the CI workflow.
+ * Releases are tagged "build-<versionCode>" by the CI workflow.
  */
 object Updater {
 
@@ -18,16 +18,10 @@ object Updater {
     /** Newer release or null. Network call — run off the main thread. */
     fun check(): Release? {
         val json = JSONObject(SubscriptionUpdater.fetch(API))
-        // tag format: "v2026.12.16-b01"
-        val tagName = json.optString("tag_name").removePrefix("v")
-        if (tagName.isEmpty()) return null
-        val currentVersion = BuildConfig.VERSION_NAME
-        if (tagName == currentVersion) return null
-        // Compare numerically: parse "2026.12.16-b02" → (20261216, 2)
-        val remote = parseVersion(tagName)
-        val current = parseVersion(currentVersion)
-        if (remote.first < current.first) return null
-        if (remote.first == current.first && remote.second <= current.second) return null
+        // tag format: "build-<run_number>" e.g. "build-112"
+        val tag = json.optString("tag_name")
+        val code = tag.substringAfter("build-", "").toIntOrNull() ?: return null
+        if (code <= BuildConfig.VERSION_CODE) return null
         val assets = json.optJSONArray("assets") ?: return null
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
         var url = ""
@@ -41,17 +35,7 @@ object Updater {
         }
         if (url.isEmpty()) fallback?.let { url = it.first; size = it.second }
         if (url.isEmpty()) return null
-        return Release(BuildConfig.VERSION_CODE + 1, json.optString("name"), json.optString("body"), url, size)
-    }
-
-    /** Parse "2026.12.16-b02" → (20261216, 2) for numeric comparison */
-    private fun parseVersion(ver: String): Pair<Long, Int> {
-        return try {
-            val parts = ver.split("-b")
-            val date = parts[0].replace(".", "").toLong()
-            val build = parts.getOrNull(1)?.toInt() ?: 0
-            date to build
-        } catch (_: Exception) { 0L to 0 }
+        return Release(code, json.optString("name"), json.optString("body"), url, size)
     }
 
 }
