@@ -147,6 +147,7 @@ class ActivationActivity : BaseActivity() {
             }
             Activation.Reason.EXPIRED -> toast(getString(R.string.activation_expired))
             Activation.Reason.OTHER_DEVICE -> toast(getString(R.string.activation_other_device))
+            Activation.Reason.REVOKED -> toast(getString(R.string.activation_revoked))
             else -> toast(getString(R.string.activation_invalid))
         }
     }

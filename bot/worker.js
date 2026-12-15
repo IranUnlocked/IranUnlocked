@@ -77,7 +77,11 @@ export default {
       try {
         const { device } = await request.json();
         if (!device || !env.STATS) return jsonResp({ active: false });
-        const rec = await env.STATS.getWithMetadata("act:" + device.toUpperCase().replace(/[\s-]/g, ""));
+        const clean = device.toUpperCase().replace(/[\s-]/g, "");
+        // Check if device is revoked
+        const revoked = await env.STATS.get("revoked:" + clean);
+        if (revoked !== null) return jsonResp({ active: false, revoked: true });
+        const rec = await env.STATS.getWithMetadata("act:" + clean);
         if (!rec || !rec.metadata) return jsonResp({ active: false });
         const now = Math.floor(Date.now() / 1000);
         const exp = rec.metadata.exp || 0;
@@ -107,8 +111,12 @@ export default {
       if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp({ ok: false });
       const { device } = await request.json();
-      const key = "act:" + (device || "").toUpperCase().replace(/[\s-]/g, "");
-      await env.STATS.delete(key);
+      const clean = (device || "").toUpperCase().replace(/[\s-]/g, "");
+      // Delete both Worker activation (act:) and old ECDSA record (dev:)
+      await env.STATS.delete("act:" + clean);
+      await env.STATS.delete("dev:" + clean);
+      // Mark device as revoked so re-entering old ECDSA code won't work
+      await env.STATS.put("revoked:" + clean, "", { metadata: { at: Math.floor(Date.now() / 1000) } });
       return jsonResp({ ok: true });
     }
 
@@ -190,6 +198,10 @@ function t(lang, key, ...args) {
       "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.\n\n" +
       "⚠️ توجه: در صورت ترک کانال، حساب شما در فهرست سیاه قرار می‌گیرد و دیگر امکان عضویت مجدد در کانال و فعال‌سازی دوباره‌ی برنامه را نخواهید داشت.",
     activatePrompt: "کد دستگاه ۱۰ حرفی را که در برنامه نمایش داده شده بفرستید.\n(مثال: ABCDE-12345)",
+    deleteBtn: "🗑 حذف نشست فعال‌سازی",
+    deletePrompt: "کد دستگاه ۱۰ حرفی را بفرستید تا فعال‌سازی آن حذف شود.\n(مثال: ABCDE-12345)",
+    deleteConfirm: "✅ فعال‌سازی دستگاه {0} حذف شد.\nبرای فعال‌سازی مجدد باید دوباره درخواست کد دهید.",
+    deleteNotFound: "فعال‌سازی برای این دستگاه یافت نشد.",
     guideText:
       "📖 راهنمای فعال‌سازی:\n\n" +
       "1️⃣  برنامه را دانلود و نصب کنید\n" +
@@ -237,6 +249,10 @@ function t(lang, key, ...args) {
       "Copy it, then tap \"Activate\" on the app's activation screen.\n\n" +
       "⚠️ Note: if you leave the channel, your account will be blacklisted — you will not be able to rejoin the channel or activate the app again.",
     activatePrompt: "Send the 10-character device code shown in the app.\n(Example: ABCDE-12345)",
+    deleteBtn: "🗑 Delete Activation Session",
+    deletePrompt: "Send the 10-character device code to delete its activation.\n(Example: ABCDE-12345)",
+    deleteConfirm: "✅ Activation for device {0} has been deleted.\nYou'll need to request a new code to reactivate.",
+    deleteNotFound: "No activation found for this device.",
     guideText:
       "📖 Activation Guide:\n\n" +
       "1️⃣  Download and install the app\n" +
@@ -272,6 +288,7 @@ function mainMenu(lang) {
     inline_keyboard: [
       [{ text: t(lang, "downloadBtn"), callback_data: "app" }],
       [{ text: t(lang, "activateBtn"), callback_data: "activate" }],
+      [{ text: t(lang, "deleteBtn"), callback_data: "delete_session" }],
       [{ text: t(lang, "guideBtn"), callback_data: "guide" }, { text: t(lang, "aboutBtn"), callback_data: "about" }],
       [{ text: t(lang, "supportBtn"), callback_data: "support" }],
       [{ text: "🇮🇷 فارسی", callback_data: "lang:fa" }, { text: "🇬🇧 English", callback_data: "lang:en" }],
@@ -502,6 +519,21 @@ async function handleUpdate(update, env) {
       return;
     }
 
+    // Check if user is in "delete session" mode
+    if (env.STATS) {
+      const mode = await env.STATS.get("mode:" + m.from.id);
+      if (mode === "delete") {
+        await env.STATS.delete("mode:" + m.from.id);
+        const device = parseDevice(candidate);
+        if (!device) {
+          await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "badCode") });
+          return;
+        }
+        await deleteSession(env, m.chat.id, m.from, device, lang);
+        return;
+      }
+    }
+
     // Try to parse as device code
     const device = parseDevice(candidate);
     if (!device) {
@@ -594,6 +626,18 @@ async function handleUpdate(update, env) {
       return;
     }
 
+    // Delete session — prompt for device code
+    if (data === "delete_session") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      if (env.STATS) await env.STATS.put("mode:" + q.from.id, "delete", { expirationTtl: 300 }); // 5-min TTL
+      await tg(env, "sendMessage", {
+        chat_id: q.message.chat.id,
+        text: t(lang, "deletePrompt"),
+        reply_markup: backButton(lang),
+      });
+      return;
+    }
+
     // Check membership
     if (data.startsWith("chk:")) {
       const device = parseDevice(data.slice(4));
@@ -668,6 +712,8 @@ async function registerWorkerActivation(env, device, fromUser, days) {
   const deviceCode = encodeDevice(device);
   const now = Math.floor(Date.now() / 1000);
   const key = "act:" + deviceCode;
+  // Clear any revocation flag when a new activation is issued
+  try { await env.STATS.delete("revoked:" + deviceCode); } catch (_) {}
   const userId = fromUser.id;
   const firstName = fromUser.first_name || "";
   const lastName = fromUser.last_name || "";
@@ -677,6 +723,34 @@ async function registerWorkerActivation(env, device, fromUser, days) {
     const created = (prev && prev.metadata && prev.metadata.created) ? prev.metadata.created : now;
     await env.STATS.put(key, "", { metadata: { exp: now + days * 86400, userId, firstName, lastName, username, created, last: now } });
   } catch (e) { console.log("worker activation put failed", e); }
+}
+
+/** Delete a user's activation session (both ECDSA and Worker records). */
+async function deleteSession(env, chatId, fromUser, device, lang) {
+  if (!env.STATS) {
+    await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "deleteNotFound"), reply_markup: backButton(lang) });
+    return;
+  }
+  const deviceCode = encodeDevice(device);
+  let found = false;
+  // Check act: key belongs to this user
+  const rec = await env.STATS.getWithMetadata("act:" + deviceCode);
+  if (rec && rec.metadata && rec.metadata.userId === fromUser.id) {
+    await env.STATS.delete("act:" + deviceCode);
+    found = true;
+  }
+  // Also delete dev: (ECDSA record)
+  const dev = await env.STATS.get("dev:" + deviceCode);
+  if (dev !== null) {
+    await env.STATS.delete("dev:" + deviceCode);
+    found = true;
+  }
+  if (found) {
+    const code = deviceCode.substring(0, 5) + "-" + deviceCode.substring(5);
+    await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "deleteConfirm", code), reply_markup: backButton(lang) });
+  } else {
+    await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "deleteNotFound"), reply_markup: backButton(lang) });
+  }
 }
 
 async function computeStats(env) {

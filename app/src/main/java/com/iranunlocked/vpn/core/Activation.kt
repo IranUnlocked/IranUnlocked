@@ -21,7 +21,7 @@ object Activation {
     private const val CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
     class Result(val valid: Boolean, val expiresAt: Long, val userId: Long, val reason: Reason)
-    enum class Reason { OK, MALFORMED, BAD_SIGNATURE, OTHER_DEVICE, EXPIRED }
+    enum class Reason { OK, MALFORMED, BAD_SIGNATURE, OTHER_DEVICE, EXPIRED, REVOKED }
 
     /** 6 bytes derived from a stable per-install id. */
     fun deviceBytes(androidId: String, packageName: String): ByteArray {

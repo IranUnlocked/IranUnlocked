@@ -47,10 +47,28 @@ object License {
         return ecdsa // return ECDSA result (might be expired/malformed)
     }
 
-    /** Saves the ECDSA code if it is valid for this device; returns the verification result either way. */
+    /** Saves the ECDSA code if it is valid for this device; returns the verification result either way.
+     *  Also checks with worker — if device is revoked, the code is rejected. */
     fun activate(ctx: Context, text: String): Activation.Result {
         val r = Activation.verify(text, device(ctx))
-        if (r.valid) Store.get(ctx).activationCode = Activation.extract(text) ?: text.trim()
+        if (!r.valid) return r
+
+        // Before accepting, check with Worker if device is revoked
+        val workerUrl = WorkerActivation.getWorkerUrl()
+        if (workerUrl.isNotEmpty()) {
+            try {
+                val store = Store.get(ctx)
+                val result = WorkerActivation.forceRecheck(store, deviceCode(ctx))
+                if (result.reason == WorkerActivation.Reason.REVOKED) {
+                    // Device is blacklisted — reject the activation code
+                    return Activation.Result(false, 0, 0, Activation.Reason.REVOKED)
+                }
+            } catch (_: Exception) {
+                // Network error — allow activation (offline use case)
+            }
+        }
+
+        Store.get(ctx).activationCode = Activation.extract(text) ?: text.trim()
         return r
     }
 
@@ -64,10 +82,11 @@ object License {
         val store = Store.get(ctx)
         if (!WorkerActivation.shouldRecheck(store)) return
         val result = WorkerActivation.check(store, deviceCode(ctx))
-        // If worker explicitly says NOT_ACTIVATED or EXPIRED, clear ECDSA code too
+        // If worker explicitly says NOT_ACTIVATED, EXPIRED, or REVOKED, clear ECDSA code too
         // so admin revocation fully deactivates the app
         if (result.reason == WorkerActivation.Reason.NOT_ACTIVATED ||
-            result.reason == WorkerActivation.Reason.EXPIRED) {
+            result.reason == WorkerActivation.Reason.EXPIRED ||
+            result.reason == WorkerActivation.Reason.REVOKED) {
             store.activationCode = ""
         }
     }
@@ -79,7 +98,8 @@ object License {
         val store = Store.get(ctx)
         val result = WorkerActivation.forceRecheck(store, deviceCode(ctx))
         if (result.reason == WorkerActivation.Reason.NOT_ACTIVATED ||
-            result.reason == WorkerActivation.Reason.EXPIRED) {
+            result.reason == WorkerActivation.Reason.EXPIRED ||
+            result.reason == WorkerActivation.Reason.REVOKED) {
             store.activationCode = ""
         }
     }

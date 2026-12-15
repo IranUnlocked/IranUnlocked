@@ -1,6 +1,9 @@
 package com.iranunlocked.admin
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -9,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.ui.BaseActivity
 import com.iranunlocked.vpn.ui.Ui
@@ -173,6 +177,16 @@ class ActivationAdminActivity : BaseActivity() {
                 textDirection = View.TEXT_DIRECTION_LTR
                 setTextColor(getColor(R.color.text_secondary))
                 setPadding(0, dp(2), 0, 0)
+                setTextIsSelectable(true)
+            }
+            // Long-click on user info copies Telegram ID
+            if (item.userId > 0) {
+                userTv.setOnLongClickListener {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Telegram ID", item.userId.toString()))
+                    Toast.makeText(this, "آیدی تلگرام کپی شد: ${item.userId}", Toast.LENGTH_SHORT).show()
+                    true
+                }
             }
             row.addView(userTv)
         }
@@ -185,18 +199,24 @@ class ActivationAdminActivity : BaseActivity() {
 
     private fun showMenu(item: Item) {
         val code = if (item.device.length == 10) item.device.substring(0, 5) + "-" + item.device.substring(5) else item.device
-        val options = arrayOf(
+        val optionsList = mutableListOf(
             getString(R.string.admin_extend_30),
             getString(R.string.admin_extend_custom),
             getString(R.string.admin_revoke)
         )
+        if (item.userId > 0) optionsList.add("کپی آیدی تلگرام")
         AlertDialog.Builder(this)
             .setTitle(code)
-            .setItems(options) { _, w ->
+            .setItems(optionsList.toTypedArray()) { _, w ->
                 when (w) {
                     0 -> extend(item, 30)
                     1 -> showExtendDialog(item)
                     2 -> confirmRevoke(item)
+                    3 -> {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Telegram ID", item.userId.toString()))
+                        toast("آیدی تلگرام کپی شد: ${item.userId}")
+                    }
                 }
             }
             .show()

@@ -112,6 +112,7 @@
     <string name="activation_expired">کد فعال‌سازی منقضی شده؛ از ربات کد جدید بگیرید</string>
     <string name="activation_other_device">این کد برای دستگاه دیگری صادر شده است</string>
     <string name="activation_invalid">کد فعال‌سازی معتبر نیست</string>
+    <string name="activation_revoked">فعال‌سازی این دستگاه لغو شده است؛ از ربات کد جدید بگیرید</string>
     <string name="not_activated">فعال نشده</string>
     <string name="active_until">فعال تا %1$s</string>
     <string name="need_activation">ابتدا برنامه را فعال کنید</string>

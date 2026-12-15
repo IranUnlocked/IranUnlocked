@@ -30,7 +30,7 @@ object WorkerActivation {
     private const val CHECK_INTERVAL = 1L * 3600 // every 1 hour
 
     class Result(val active: Boolean, val expiresAt: Long, val reason: Reason)
-    enum class Reason { OK, NOT_ACTIVATED, EXPIRED, NETWORK_ERROR, NO_WORKER }
+    enum class Reason { OK, NOT_ACTIVATED, EXPIRED, REVOKED, NETWORK_ERROR, NO_WORKER }
 
     /** Set the worker URL (called from remote config or admin). */
     fun setWorkerUrl(url: String) { workerUrl = url.trimEnd('/') }
@@ -69,6 +69,12 @@ object WorkerActivation {
                 val exp = json.optLong("expiresAt", 0)
                 store.workerActivationExpiry = exp
                 return Result(true, exp, Reason.OK)
+            }
+
+            // Check if device has been revoked by admin
+            if (json.optBoolean("revoked", false)) {
+                store.workerActivationExpiry = 0
+                return Result(false, 0, Reason.REVOKED)
             }
 
             if (json.optBoolean("expired", false)) {
