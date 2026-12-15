@@ -41,6 +41,8 @@ class MainActivity : BaseActivity() {
     private lateinit var autoProgress: ProgressBar
     private var protocolButton: View? = null
     private var menuButton: View? = null
+    private lateinit var refreshSubIcon: ImageView
+    private lateinit var refreshSubProgress: ProgressBar
 
     private val stateListener: () -> Unit = { renderState() }
     private val ticker = object : Runnable {
@@ -75,11 +77,14 @@ class MainActivity : BaseActivity() {
         activationIcon = findViewById(R.id.activationIcon)
         autoIcon = findViewById(R.id.autoIcon)
         autoProgress = findViewById(R.id.autoProgress)
+        refreshSubIcon = findViewById(R.id.refreshSubIcon)
+        refreshSubProgress = findViewById(R.id.refreshSubProgress)
 
         connectButton.setOnClickListener { toggleConnection() }
         findViewById<View>(R.id.serverCard).setOnClickListener { openServers() }
         findViewById<View>(R.id.autoFab).setOnClickListener { runAuto() }
         findViewById<View>(R.id.autoLabel).setOnClickListener { runAuto() }
+        findViewById<View>(R.id.refreshSubFab).setOnClickListener { refreshSubscriptions() }
         findViewById<View>(R.id.activationRow).setOnClickListener { startActivity(Intent(this, ActivationActivity::class.java)) }
         setupBottomBar()
 
@@ -417,6 +422,19 @@ class MainActivity : BaseActivity() {
             autoIcon.visibility = View.VISIBLE
             autoProgress.visibility = View.GONE
             renderState()
+        }
+    }
+
+    private fun refreshSubscriptions() {
+        if (store.subscriptions().isEmpty()) {
+            toast(getString(R.string.no_subs))
+            return
+        }
+        refreshSubIcon.visibility = View.INVISIBLE
+        refreshSubProgress.visibility = View.VISIBLE
+        updateSubscriptions(silent = false) {
+            refreshSubIcon.visibility = View.VISIBLE
+            refreshSubProgress.visibility = View.GONE
         }
     }
 

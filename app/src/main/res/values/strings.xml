@@ -42,6 +42,7 @@
     <string name="update">به‌روزرسانی</string>
     <string name="sub_result">%1$s: %2$d کانفیگ</string>
     <string name="sub_error">%1$s: خطا (%2$s)</string>
+    <string name="no_subs">ابتدا یک اشتراک اضافه کنید</string>
     <string name="all">همه</string>
     <string name="manual">دستی</string>
     <string name="confirm_delete_all">همه کانفیگ‌های این گروه حذف شوند؟</string>

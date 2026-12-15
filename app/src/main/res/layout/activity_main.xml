@@ -272,6 +272,32 @@
                         android:textSize="12sp" />
                 </LinearLayout>
 
+                <FrameLayout
+                    android:id="@+id/refreshSubFab"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_fab_small"
+                    android:elevation="4dp">
+
+                    <ImageView
+                        android:id="@+id/refreshSubIcon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_refresh"
+                        android:tint="#FFFFFF" />
+
+                    <ProgressBar
+                        android:id="@+id/refreshSubProgress"
+                        style="@android:style/Widget.Material.ProgressBar.Small"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:indeterminateTint="#FFFFFF"
+                        android:visibility="gone" />
+                </FrameLayout>
+
                 <TextView
                     android:id="@+id/autoLabel"
                     android:layout_width="wrap_content"
