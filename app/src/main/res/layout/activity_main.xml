@@ -247,21 +247,11 @@
                 android:gravity="center_vertical|end"
                 android:orientation="horizontal">
 
-                <!-- refresh sub label + button (right side) -->
-                <TextView
-                    android:id="@+id/refreshSubLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:text="@string/update_subs"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
+                <!-- refresh sub button + label (right side) -->
                 <FrameLayout
                     android:id="@+id/refreshSubFab"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:layout_marginEnd="14dp"
                     android:background="@drawable/bg_fab_orange"
                     android:elevation="4dp">
 
@@ -282,6 +272,16 @@
                         android:indeterminateTint="#FFFFFF"
                         android:visibility="gone" />
                 </FrameLayout>
+
+                <TextView
+                    android:id="@+id/refreshSubLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="14dp"
+                    android:text="@string/update_subs"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
 
                 <!-- auto-connect label + button -->
                 <TextView
@@ -319,33 +319,34 @@
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- activation status (centered below) -->
-            <LinearLayout
-                android:id="@+id/activationRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_row"
-                android:gravity="center"
-                android:orientation="horizontal"
-                android:padding="6dp">
-
-                <ImageView
-                    android:id="@+id/activationIcon"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:src="@drawable/ic_shield_check" />
-
-                <TextView
-                    android:id="@+id/activationText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-            </LinearLayout>
         </LinearLayout>
     </ScrollView>
+
+    <!-- activation status (pinned above bottom bar) -->
+    <LinearLayout
+        android:id="@+id/activationRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_row"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp">
+
+        <ImageView
+            android:id="@+id/activationIcon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/ic_shield_check" />
+
+        <TextView
+            android:id="@+id/activationText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <!-- bottom bar: menu + protocol selector (arranged by language in code) -->
     <View

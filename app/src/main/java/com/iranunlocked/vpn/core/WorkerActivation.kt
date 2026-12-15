@@ -27,7 +27,7 @@ object WorkerActivation {
     private const val GRACE_SECONDS = GRACE_DAYS * 86400
 
     /** How often to re-check with worker (seconds). */
-    private const val CHECK_INTERVAL = 12L * 3600 // every 12 hours
+    private const val CHECK_INTERVAL = 1L * 3600 // every 1 hour
 
     class Result(val active: Boolean, val expiresAt: Long, val reason: Reason)
     enum class Reason { OK, NOT_ACTIVATED, EXPIRED, NETWORK_ERROR, NO_WORKER }
@@ -101,15 +101,28 @@ object WorkerActivation {
     /**
      * Quick local check using cached data. No network.
      * Returns true if cached worker activation is still valid.
+     * Note: when worker returns NOT_ACTIVATED or EXPIRED, expiry is set to 0,
+     * so this returns false immediately after a successful revocation check.
      */
     fun isActiveCached(store: Store): Boolean {
         val exp = store.workerActivationExpiry
         if (exp <= 0) return false
         val now = System.currentTimeMillis() / 1000
         if (exp > now) return true
-        // Expired, check grace period
+        // Expired but within grace period — only if we haven't checked recently
         val lastCheck = store.workerActivationCheckedAt
-        return lastCheck > 0 && (now - lastCheck) < GRACE_SECONDS && exp > lastCheck
+        if (lastCheck > 0 && (now - lastCheck) < GRACE_SECONDS && exp > lastCheck) {
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Force an immediate re-check regardless of CHECK_INTERVAL.
+     * Call this e.g. when user opens app or connects VPN.
+     */
+    fun forceRecheck(store: Store, deviceCode: String): Result {
+        return check(store, deviceCode)
     }
 
     /** Whether enough time has passed to re-check with the worker. */
