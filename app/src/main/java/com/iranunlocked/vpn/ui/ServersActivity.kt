@@ -333,7 +333,7 @@ class ServersActivity : BaseActivity() {
                             }
                         }
                         toast(msg)
-                        reload()
+                        rebuild()
                     }
                 }.start()
             }
