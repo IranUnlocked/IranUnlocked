@@ -197,6 +197,8 @@ function t(lang, key, ...args) {
       "این کد فقط روی همین دستگاه کار می‌کند و تا {1} روز معتبر است.\n" +
       "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.\n\n" +
       "⚠️ توجه: در صورت ترک کانال، حساب شما در فهرست سیاه قرار می‌گیرد و دیگر امکان عضویت مجدد در کانال و فعال‌سازی دوباره‌ی برنامه را نخواهید داشت.",
+    alreadyActive: "⚠️ این دستگاه هنوز {0} روز فعال‌سازی دارد.\n\nآیا می‌خواهید نشست قبلی را حذف کنید و کد جدید بگیرید؟",
+    replaceBtn: "🔄 حذف و دریافت کد جدید",
     activatePrompt: "کد دستگاه ۱۰ حرفی را که در برنامه نمایش داده شده بفرستید.\n(مثال: ABCDE-12345)",
     deleteBtn: "🗑 حذف نشست فعال‌سازی",
     deletePrompt: "کد دستگاه ۱۰ حرفی را بفرستید تا فعال‌سازی آن حذف شود.\n(مثال: ABCDE-12345)",
@@ -248,6 +250,8 @@ function t(lang, key, ...args) {
       "It only works on this device and is valid for {1} days.\n" +
       "Copy it, then tap \"Activate\" on the app's activation screen.\n\n" +
       "⚠️ Note: if you leave the channel, your account will be blacklisted — you will not be able to rejoin the channel or activate the app again.",
+    alreadyActive: "⚠️ This device still has {0} days of activation left.\n\nDo you want to delete the current session and get a new code?",
+    replaceBtn: "🔄 Delete & get new code",
     activatePrompt: "Send the 10-character device code shown in the app.\n(Example: ABCDE-12345)",
     deleteBtn: "🗑 Delete Activation Session",
     deletePrompt: "Send the 10-character device code to delete its activation.\n(Example: ABCDE-12345)",
@@ -638,6 +642,21 @@ async function handleUpdate(update, env) {
       return;
     }
 
+    // Replace activation — user confirmed they want a new code
+    if (data.startsWith("replace:")) {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      const deviceCode = data.slice(8);
+      // Delete old records
+      if (env.STATS) {
+        try { await env.STATS.delete("act:" + deviceCode); } catch (_) {}
+        try { await env.STATS.delete("dev:" + deviceCode); } catch (_) {}
+      }
+      // Re-construct device from deviceCode and issue new code
+      const device = deviceCode.substring(0, 5) + "-" + deviceCode.substring(5);
+      await issue(env, q.message.chat.id, q.from, device, lang);
+      return;
+    }
+
     // Check membership
     if (data.startsWith("chk:")) {
       const device = parseDevice(data.slice(4));
@@ -683,11 +702,33 @@ async function issue(env, chatId, fromUser, device, lang) {
     return;
   }
 
-  // Delete any previous activation for this device before issuing a new one
+  // Check if this device already has an active (non-expired) activation
   if (env.STATS) {
     const deviceCode = encodeDevice(device);
-    try { await env.STATS.delete("act:" + deviceCode); } catch (_) {}
-    try { await env.STATS.delete("dev:" + deviceCode); } catch (_) {}
+    const existing = await env.STATS.getWithMetadata("act:" + deviceCode);
+    if (existing && existing.metadata) {
+      const now = Math.floor(Date.now() / 1000);
+      const exp = existing.metadata.exp || 0;
+      if (exp > now) {
+        // Still active — ask user if they want to replace it
+        const remainDays = Math.ceil((exp - now) / 86400);
+        await tg(env, "sendMessage", {
+          chat_id: chatId,
+          text: t(lang, "alreadyActive", String(remainDays)),
+          parse_mode: "HTML",
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: t(lang, "replaceBtn"), callback_data: "replace:" + deviceCode }],
+              [{ text: t(lang, "backBtn"), callback_data: "home" }],
+            ],
+          },
+        });
+        return;
+      }
+      // Expired — auto-delete old records
+      try { await env.STATS.delete("act:" + deviceCode); } catch (_) {}
+      try { await env.STATS.delete("dev:" + deviceCode); } catch (_) {}
+    }
   }
 
   const days = parseInt(env.VALID_DAYS || "30", 10);
