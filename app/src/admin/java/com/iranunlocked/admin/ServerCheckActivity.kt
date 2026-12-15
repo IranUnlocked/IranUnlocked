@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
 import android.view.Gravity
+import android.view.WindowManager
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.iranunlocked.vpn.App
@@ -18,16 +20,20 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Connects briefly to each OpenVPN config and flags the ones whose data is exhausted (rejected with
- * an auth / username-password error) so they can be removed from GitHub. One server at a time.
+ * Connects briefly to each selected OpenVPN config and flags the ones whose data is exhausted
+ * (rejected with an auth / username-password error) so they can be removed from GitHub.
+ * Supports selective testing via checkboxes and keeps the screen on during test.
  */
 class ServerCheckActivity : BaseActivity() {
 
     private lateinit var progress: TextView
     private lateinit var rows: LinearLayout
+    private lateinit var selectAllCb: CheckBox
     private val token by lazy { AdminStore.token(this) }
     private val dead = mutableListOf<String>()
     private val resultViews = mutableMapOf<String, TextView>()
+    private val selected = linkedSetOf<String>()
+    private var allNames = listOf<String>()
     @Volatile private var running = false
 
     private val ALIVE = 0; private val DEAD = 1; private val OTHER = 2
@@ -36,7 +42,27 @@ class ServerCheckActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         if (token.isEmpty()) { toast(getString(R.string.admin_need_token)); finish(); return }
         val (scroll, col) = AdminUi.scroll(this)
+        val d = resources.displayMetrics.density
+
+        // select all checkbox
+        val selRow = LinearLayout(this)
+        selRow.orientation = LinearLayout.HORIZONTAL
+        selRow.gravity = Gravity.CENTER_VERTICAL
+        selRow.setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (4 * d).toInt())
+        selectAllCb = CheckBox(this)
+        selectAllCb.setOnClickListener { toggleSelectAll(selectAllCb.isChecked) }
+        selRow.addView(selectAllCb)
+        val selLabel = TextView(this)
+        selLabel.text = getString(R.string.admin_select_all)
+        selLabel.textSize = 14f; selLabel.typeface = Ui.bold(this)
+        selLabel.setTextColor(getColor(R.color.text))
+        selLabel.setPadding((8 * d).toInt(), 0, 0, 0)
+        selLabel.setOnClickListener { selectAllCb.performClick() }
+        selRow.addView(selLabel)
+        col.addView(selRow)
+
         col.addView(AdminUi.button(this, R.string.admin_check_start) { prepareAndStart() })
+
         progress = TextView(this)
         progress.textSize = 13f; progress.gravity = Gravity.CENTER
         progress.setTextColor(getColor(R.color.text_secondary))
@@ -45,10 +71,68 @@ class ServerCheckActivity : BaseActivity() {
         rows = LinearLayout(this); rows.orientation = LinearLayout.VERTICAL
         col.addView(rows)
         setContentView(screen(R.string.admin_server_check, scroll))
+        loadConfigList()
+    }
+
+    private fun loadConfigList() {
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val index = AdminGit(token).getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)?.text ?: ""
+                val names = index.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+                main.post {
+                    allNames = names
+                    selected.addAll(names)
+                    selectAllCb.isChecked = true
+                    renderCheckboxes()
+                }
+            } catch (e: Exception) {
+                main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
+            }
+        }.start()
+    }
+
+    private fun renderCheckboxes() {
+        rows.removeAllViews(); resultViews.clear()
+        val d = resources.displayMetrics.density
+        for (name in allNames) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setBackgroundResource(R.drawable.bg_card)
+            row.setPadding((10 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins((2 * d).toInt(), (4 * d).toInt(), (2 * d).toInt(), (4 * d).toInt())
+            row.layoutParams = lp
+
+            val cb = CheckBox(this)
+            cb.isChecked = name in selected
+            cb.setOnClickListener {
+                if (cb.isChecked) selected.add(name) else selected.remove(name)
+                selectAllCb.isChecked = selected.size == allNames.size
+            }
+            row.addView(cb)
+
+            val t = TextView(this)
+            t.text = name; t.textSize = 13f; t.typeface = Ui.regular(this)
+            t.setTextColor(getColor(R.color.text))
+            t.textDirection = android.view.View.TEXT_DIRECTION_LTR
+            t.setPadding((8 * d).toInt(), 0, 0, 0)
+            row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+            resultViews[name] = t
+            rows.addView(row)
+        }
+    }
+
+    private fun toggleSelectAll(checked: Boolean) {
+        selected.clear()
+        if (checked) selected.addAll(allNames)
+        renderCheckboxes()
     }
 
     private fun prepareAndStart() {
         if (running) return
+        if (selected.isEmpty()) { toast(getString(R.string.admin_select_configs)); return }
         val intent = VpnService.prepare(this)
         if (intent != null) startActivityForResult(intent, 991) else startCheck()
     }
@@ -60,19 +144,24 @@ class ServerCheckActivity : BaseActivity() {
 
     private fun startCheck() {
         running = true
-        dead.clear(); resultViews.clear(); rows.removeAllViews()
+        dead.clear()
         store.autoReconnect = false
         store.killSwitch = false
         store.engine = "openvpn"
 
+        // keep screen on during test
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        // re-render as result list (remove checkboxes)
+        rows.removeAllViews(); resultViews.clear()
+        val toTest = selected.toList()
+
         Thread {
             try {
-                val index = AdminGit(token).getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)?.text ?: ""
-                val names = index.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-                names.forEachIndexed { i, name ->
+                toTest.forEachIndexed { i, name ->
                     main.post {
-                        progress.text = "در حال تست ${i + 1} از ${names.size}"
-                        addRow(name)
+                        progress.text = "در حال تست ${i + 1} از ${toTest.size}"
+                        addResultRow(name)
                     }
                     val verdict = testOne(name)
                     if (verdict == DEAD) dead.add(name)
@@ -83,6 +172,7 @@ class ServerCheckActivity : BaseActivity() {
             } finally {
                 main.post {
                     running = false
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     progress.text = "تمام شد — ${dead.size} سرور خراب"
                     if (dead.isNotEmpty()) rows.addView(
                         AdminUi.buttonText(this, getString(R.string.admin_remove_dead, dead.size)) { removeDead() })
@@ -93,7 +183,7 @@ class ServerCheckActivity : BaseActivity() {
 
     private fun label(v: Int) = when (v) { ALIVE -> "✅ سالم"; DEAD -> "🔑 یوزر/پس"; else -> "⚠️ بی‌پاسخ" }
 
-    private fun addRow(name: String) {
+    private fun addResultRow(name: String) {
         val d = resources.displayMetrics.density
         val t = TextView(this)
         t.text = "$name — ⏳"; t.textSize = 13f; t.typeface = Ui.regular(this)

@@ -25,5 +25,6 @@
         <activity android:name="com.iranunlocked.admin.OvpnAdminActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name="com.iranunlocked.admin.NoticeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name="com.iranunlocked.admin.ServerCheckActivity" android:exported="false" />
+        <activity android:name="com.iranunlocked.admin.ProxySourceActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

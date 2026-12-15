@@ -278,6 +278,12 @@
     <string name="admin_backup_copied">تنظیمات در کلیپ‌بورد کپی شد — جایی امن ذخیره کن</string>
     <string name="admin_backup_restored">تنظیمات بازیابی شد</string>
     <string name="admin_backup_invalid">متن کلیپ‌بورد معتبر نیست</string>
+    <string name="admin_view_decoded">مشاهده (دیکد)</string>
+    <string name="admin_select_all">انتخاب همه</string>
+    <string name="admin_select_configs">لطفاً حداقل یک کانفیگ انتخاب کن</string>
+    <string name="admin_proxy_sources">مدیریت منابع پروکسی</string>
+    <string name="admin_proxy_url_hint">لینک منبع پروکسی</string>
+    <string name="close">بستن</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
     <string name="active_short">فعال تا %1$s</string>

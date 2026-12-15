@@ -51,7 +51,7 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_ovpn) { open(OvpnAdminActivity::class.java) })
         col.addView(item(R.string.admin_notice) { open(NoticeActivity::class.java) })
         col.addView(item(R.string.admin_server_check) { open(ServerCheckActivity::class.java) })
-        col.addView(item(R.string.admin_release) { triggerRelease() })
+        col.addView(item(R.string.admin_proxy_sources) { open(ProxySourceActivity::class.java) })
         col.addView(item(R.string.admin_force) { forceDialog() })
         col.addView(item(R.string.admin_check_update) { manualCheckUpdate() })
         col.addView(item(R.string.admin_settings) { open(AdminSettingsActivity::class.java) })
@@ -215,23 +215,4 @@ class AdminActivity : BaseActivity() {
         }.start()
     }
 
-    private fun triggerRelease() {
-        val token = AdminStore.token(this)
-        if (token.isEmpty()) { toast(getString(R.string.admin_need_token)); return }
-        AlertDialog.Builder(this)
-            .setMessage(R.string.admin_release_confirm)
-            .setPositiveButton(R.string.admin_release) { _, _ ->
-                toast(getString(R.string.admin_working))
-                Thread {
-                    try {
-                        AdminGit(token).dispatchWorkflow(AdminConfig.APP_REPO, AdminConfig.BUILD_WORKFLOW, AdminConfig.BRANCH)
-                        main.post { toast(getString(R.string.admin_release_sent)) }
-                    } catch (e: Exception) {
-                        main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
-                    }
-                }.start()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
 }

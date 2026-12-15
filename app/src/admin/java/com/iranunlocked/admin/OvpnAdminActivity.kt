@@ -53,6 +53,15 @@ class OvpnAdminActivity : BaseActivity() {
 
     private fun render() {
         container.removeAllViews()
+        // select all / deselect all
+        if (entries.isNotEmpty()) {
+            val allSelected = selected.size == entries.size
+            val label = if (allSelected) "☐ لغو انتخاب همه" else "☑ انتخاب همه"
+            container.addView(AdminUi.buttonText(this, label) {
+                if (allSelected) selected.clear() else selected.addAll(entries)
+                render()
+            })
+        }
         if (selected.isNotEmpty()) {
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_encrypt_selected, selected.size)) { confirmEncryptSelected() })
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
@@ -85,8 +94,12 @@ class OvpnAdminActivity : BaseActivity() {
         t.setPadding((8 * d).toInt(), 0, 0, 0)
         t.setOnClickListener {
             AlertDialog.Builder(this).setTitle(name)
-                .setItems(arrayOf(getString(R.string.admin_rename), getString(R.string.delete))) { _, w ->
-                    if (w == 0) renameDialog(name) else delete(listOf(name))
+                .setItems(arrayOf(getString(R.string.admin_rename), getString(R.string.admin_view_decoded), getString(R.string.delete))) { _, w ->
+                    when (w) {
+                        0 -> renameDialog(name)
+                        1 -> viewDecoded(name)
+                        2 -> delete(listOf(name))
+                    }
                 }.show()
         }
         row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
@@ -306,6 +319,29 @@ class OvpnAdminActivity : BaseActivity() {
             selected.remove(old)
             saveIndex(git)
         }
+    }
+
+    private fun viewDecoded(name: String) {
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val raw = git().getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + name)?.text ?: ""
+                val plain = com.iranunlocked.vpn.core.CfgCrypt.open(raw)
+                main.post {
+                    val d = resources.displayMetrics.density
+                    val tv = TextView(this)
+                    tv.text = plain; tv.textSize = 11f; tv.typeface = android.graphics.Typeface.MONOSPACE
+                    tv.setTextColor(getColor(R.color.text))
+                    tv.textDirection = android.view.View.TEXT_DIRECTION_LTR
+                    tv.setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
+                    tv.setTextIsSelectable(true)
+                    val scroll = android.widget.ScrollView(this)
+                    scroll.addView(tv)
+                    AlertDialog.Builder(this).setTitle(name).setView(scroll)
+                        .setPositiveButton(R.string.close, null).show()
+                }
+            } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
+        }.start()
     }
 
     private fun saveIndex(git: AdminGit) {
