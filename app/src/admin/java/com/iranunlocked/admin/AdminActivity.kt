@@ -20,6 +20,9 @@ class AdminActivity : BaseActivity() {
     private lateinit var totalTv: TextView
     private lateinit var activeTv: TextView
     private lateinit var downloadsTv: TextView
+    private lateinit var actRow: LinearLayout
+    private lateinit var actTotalTv: TextView
+    private lateinit var actActiveTv: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +47,23 @@ class AdminActivity : BaseActivity() {
         statsRow.addView(activeTv, LinearLayout.LayoutParams(cardLp))
         statsRow.addView(downloadsTv, LinearLayout.LayoutParams(cardLp))
         col.addView(statsRow)
+
+        // ---- activation stats row
+        actRow = LinearLayout(this)
+        actRow.orientation = LinearLayout.HORIZONTAL
+        actRow.gravity = Gravity.CENTER
+        val actLp = LinearLayout.LayoutParams(-1, -2)
+        actLp.setMargins((2 * d).toInt(), (4 * d).toInt(), (2 * d).toInt(), (8 * d).toInt())
+        actRow.layoutParams = actLp
+
+        actTotalTv = statCard(getString(R.string.admin_stat_act_total), "…", "#5BA6EE")
+        actActiveTv = statCard(getString(R.string.admin_stat_act_active), "…", "#43C49E")
+
+        val actCardLp = LinearLayout.LayoutParams(0, -2, 1f)
+        actCardLp.setMargins((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+        actRow.addView(actTotalTv, LinearLayout.LayoutParams(actCardLp))
+        actRow.addView(actActiveTv, LinearLayout.LayoutParams(actCardLp))
+        col.addView(actRow)
 
         // ---- menu items
         col.addView(item(R.string.admin_code_gen) { open(CodeGenActivity::class.java) })
@@ -123,10 +143,14 @@ class AdminActivity : BaseActivity() {
                         val obj = org.json.JSONObject(json)
                         val total = obj.optInt("total", 0)
                         val active = obj.optInt("active", 0)
+                        val actTotal = obj.optInt("actTotal", 0)
+                        val actActive = obj.optInt("actActive", 0)
                         main.post {
                             if (!isFinishing) {
                                 updateStatCard(totalTv, "$total", getString(R.string.admin_stat_total), "#5BA6EE")
                                 updateStatCard(activeTv, "$active", getString(R.string.admin_stat_active), "#43C49E")
+                                updateStatCard(actTotalTv, "$actTotal", getString(R.string.admin_stat_act_total), "#5BA6EE")
+                                updateStatCard(actActiveTv, "$actActive", getString(R.string.admin_stat_act_active), "#43C49E")
                             }
                         }
                     }

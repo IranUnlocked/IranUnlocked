@@ -273,6 +273,8 @@
     <string name="admin_stat_total">کل کاربران</string>
     <string name="admin_stat_active">فعال</string>
     <string name="admin_stat_downloads">دانلود</string>
+    <string name="admin_stat_act_total">کل فعال‌سازی</string>
+    <string name="admin_stat_act_active">فعال‌سازی فعال</string>
     <string name="admin_check_update">بررسی به‌روزرسانی ادمین</string>
     <string name="admin_no_update">شما آخرین نسخه را دارید</string>
     <string name="admin_worker_url">آدرس Worker</string>

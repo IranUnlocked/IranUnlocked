@@ -61,6 +61,11 @@ export default {
         statsCard("کل کاربران", s.total, "#5BA6EE") +
         statsCard("فعال", s.active, "#43C49E") +
         statsCard("منقضی‌شده", s.expired, "#EF9F27") +
+        `</div><h3 style="color:#aaa;margin-top:28px">فعال‌سازی Worker</h3>` +
+        `<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:12px">` +
+        statsCard("کل فعال‌سازی", s.actTotal, "#5BA6EE") +
+        statsCard("فعال", s.actActive, "#43C49E") +
+        statsCard("منقضی‌شده", s.actExpired, "#EF9F27") +
         `</div><p style="color:#888;margin-top:28px;font-size:13px">به‌روز: ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC</p></body>`;
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
@@ -677,6 +682,7 @@ async function registerWorkerActivation(env, device, fromUser, days) {
 async function computeStats(env) {
   const now = Math.floor(Date.now() / 1000);
   let cursor = undefined, total = 0, expired = 0, active = 0;
+  // Count old ECDSA activations (dev:)
   do {
     const list = await env.STATS.list({ prefix: "dev:", cursor, limit: 1000 });
     for (const k of list.keys) {
@@ -686,7 +692,19 @@ async function computeStats(env) {
     }
     cursor = list.list_complete ? null : list.cursor;
   } while (cursor);
-  return { total, expired, active };
+  // Count new Worker activations (act:)
+  let actTotal = 0, actActive = 0, actExpired = 0;
+  cursor = undefined;
+  do {
+    const list = await env.STATS.list({ prefix: "act:", cursor, limit: 1000 });
+    for (const k of list.keys) {
+      actTotal++;
+      const exp = k.metadata && k.metadata.exp;
+      if (exp && exp < now) actExpired++; else actActive++;
+    }
+    cursor = list.list_complete ? null : list.cursor;
+  } while (cursor);
+  return { total, expired, active, actTotal, actActive, actExpired };
 }
 
 function statsCard(label, value, color) {
