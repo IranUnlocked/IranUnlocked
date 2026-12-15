@@ -92,7 +92,7 @@ export default {
       for (const k of list.keys) {
         const device = k.name.slice(4); // remove "act:"
         const m = k.metadata || {};
-        items.push({ device, expiresAt: m.exp || 0, userId: m.userId || 0, createdAt: m.created || 0, active: (m.exp || 0) > now });
+        items.push({ device, expiresAt: m.exp || 0, userId: m.userId || 0, firstName: m.firstName || "", lastName: m.lastName || "", username: m.username || "", createdAt: m.created || 0, active: (m.exp || 0) > now });
       }
       return jsonResp({ items, cursor: list.list_complete ? null : list.cursor });
     }
@@ -503,7 +503,7 @@ async function handleUpdate(update, env) {
       await tg(env, "sendMessage", { chat_id: m.chat.id, text: t(lang, "badCode") });
       return;
     }
-    await issue(env, m.chat.id, m.from.id, device, lang);
+    await issue(env, m.chat.id, m.from, device, lang);
     return;
   }
 
@@ -598,7 +598,7 @@ async function handleUpdate(update, env) {
         return;
       }
       await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
-      await issue(env, q.message.chat.id, q.from.id, device, lang);
+      await issue(env, q.message.chat.id, q.from, device, lang);
     }
   }
 }
@@ -617,7 +617,8 @@ async function isMember(env, userId) {
 
 // ---------------------------------------------------------------- issue code
 
-async function issue(env, chatId, userId, device, lang) {
+async function issue(env, chatId, fromUser, device, lang) {
+  const userId = fromUser.id;
   const channel = env.CHANNEL || "@IranUnlocked";
   if (!(await isMember(env, userId))) {
     await tg(env, "sendMessage", {
@@ -636,7 +637,7 @@ async function issue(env, chatId, userId, device, lang) {
   const code = await makeCode(env, device, userId, days);
   await recordActivation(env, device, userId, days);
   // --- New Worker-based activation: also store in KV so app can check via /api/check ---
-  await registerWorkerActivation(env, device, userId, days);
+  await registerWorkerActivation(env, device, fromUser, days);
   await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "code", code, String(days)), parse_mode: "HTML" });
 }
 
@@ -657,15 +658,19 @@ async function recordActivation(env, device, userId, days) {
 }
 
 /** Worker-based activation: store act:<deviceCode> in KV (new system). */
-async function registerWorkerActivation(env, device, userId, days) {
+async function registerWorkerActivation(env, device, fromUser, days) {
   if (!env.STATS) return;
   const deviceCode = encodeDevice(device);
   const now = Math.floor(Date.now() / 1000);
   const key = "act:" + deviceCode;
+  const userId = fromUser.id;
+  const firstName = fromUser.first_name || "";
+  const lastName = fromUser.last_name || "";
+  const username = fromUser.username || "";
   try {
     const prev = await env.STATS.getWithMetadata(key);
     const created = (prev && prev.metadata && prev.metadata.created) ? prev.metadata.created : now;
-    await env.STATS.put(key, "", { metadata: { exp: now + days * 86400, userId, created, last: now } });
+    await env.STATS.put(key, "", { metadata: { exp: now + days * 86400, userId, firstName, lastName, username, created, last: now } });
   } catch (e) { console.log("worker activation put failed", e); }
 }
 

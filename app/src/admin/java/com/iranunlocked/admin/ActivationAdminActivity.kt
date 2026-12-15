@@ -21,7 +21,7 @@ import java.net.URL
  */
 class ActivationAdminActivity : BaseActivity() {
 
-    data class Item(val device: String, val expiresAt: Long, val userId: Long, val createdAt: Long, val active: Boolean)
+    data class Item(val device: String, val expiresAt: Long, val userId: Long, val firstName: String, val lastName: String, val username: String, val createdAt: Long, val active: Boolean)
 
     private lateinit var container: LinearLayout
     private lateinit var progress: ProgressBar
@@ -72,6 +72,9 @@ class ActivationAdminActivity : BaseActivity() {
                         device = o.getString("device"),
                         expiresAt = o.optLong("expiresAt", 0),
                         userId = o.optLong("userId", 0),
+                        firstName = o.optString("firstName", ""),
+                        lastName = o.optString("lastName", ""),
+                        username = o.optString("username", ""),
                         createdAt = o.optLong("createdAt", 0),
                         active = o.optBoolean("active", false)
                     ))
@@ -146,13 +149,30 @@ class ActivationAdminActivity : BaseActivity() {
         }
         row.addView(statusTv)
 
-        // Telegram user ID
-        if (item.userId > 0) {
+        // Telegram user info
+        val nameParts = listOfNotNull(
+            item.firstName.ifEmpty { null },
+            item.lastName.ifEmpty { null }
+        )
+        val displayName = nameParts.joinToString(" ")
+        val userInfo = buildString {
+            if (displayName.isNotEmpty()) append(displayName)
+            if (item.username.isNotEmpty()) {
+                if (isNotEmpty()) append("  •  ")
+                append("@${item.username}")
+            }
+            if (item.userId > 0) {
+                if (isNotEmpty()) append("  •  ")
+                append("ID: ${item.userId}")
+            }
+        }
+        if (userInfo.isNotEmpty()) {
             val userTv = TextView(this).apply {
-                text = "Telegram: ${item.userId}"
-                textSize = 11f
+                text = userInfo
+                textSize = 12f
                 textDirection = View.TEXT_DIRECTION_LTR
                 setTextColor(getColor(R.color.text_secondary))
+                setPadding(0, dp(2), 0, 0)
             }
             row.addView(userTv)
         }
