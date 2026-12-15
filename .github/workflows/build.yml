@@ -156,4 +156,23 @@ jobs:
           if-no-files-found: error
 
 
-      # Release is created manually after testing the artifact APKs.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION_NAME}"
+          # Remove old release with same tag if exists
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          git tag -d "$TAG" 2>/dev/null || true
+          git push origin ":refs/tags/$TAG" 2>/dev/null || true
+          gh release create "$TAG" \
+            out/*.apk \
+            --title "IranUnlocked $TAG" \
+            --notes "## دانلود
+
+          | فایل | توضیح |
+          |------|-------|
+          | arm64-v8a | اکثر گوشی‌های جدید (پیشنهادی) |
+          | armeabi-v7a | گوشی‌های قدیمی‌تر |
+          | universal | همه معماری‌ها (حجم بیشتر) |
+          | x86_64 | شبیه‌ساز / تبلت‌های خاص |"
