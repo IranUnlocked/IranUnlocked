@@ -22,10 +22,12 @@ object Updater {
         val tagName = json.optString("tag_name").removePrefix("v")
         if (tagName.isEmpty()) return null
         val currentVersion = BuildConfig.VERSION_NAME
-        // Same version → no update
         if (tagName == currentVersion) return null
-        // Compare lexicographically: "2026.12.16-b02" > "2026.12.15-b01"
-        if (tagName <= currentVersion) return null
+        // Compare numerically: parse "2026.12.16-b02" → (20261216, 2)
+        val remote = parseVersion(tagName)
+        val current = parseVersion(currentVersion)
+        if (remote.first < current.first) return null
+        if (remote.first == current.first && remote.second <= current.second) return null
         val assets = json.optJSONArray("assets") ?: return null
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
         var url = ""
@@ -40,6 +42,16 @@ object Updater {
         if (url.isEmpty()) fallback?.let { url = it.first; size = it.second }
         if (url.isEmpty()) return null
         return Release(BuildConfig.VERSION_CODE + 1, json.optString("name"), json.optString("body"), url, size)
+    }
+
+    /** Parse "2026.12.16-b02" → (20261216, 2) for numeric comparison */
+    private fun parseVersion(ver: String): Pair<Long, Int> {
+        return try {
+            val parts = ver.split("-b")
+            val date = parts[0].replace(".", "").toLong()
+            val build = parts.getOrNull(1)?.toInt() ?: 0
+            date to build
+        } catch (_: Exception) { 0L to 0 }
     }
 
 }
