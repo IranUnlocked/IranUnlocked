@@ -100,12 +100,9 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Version = zero-padded date (Tehran time) + build number of that day, e.g. "2026.08.04-b01"
-          DAY=$(TZ=Asia/Tehran date +%Y-%m-%d)
-          COUNT=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --created ">=${DAY}T00:00:00+03:30" --limit 500 --json databaseId --jq length || echo 1)
-          if ! [[ "$COUNT" =~ ^[0-9]+$ ]] || [ "$COUNT" -lt 1 ]; then COUNT=1; fi
-          COUNT=$(printf "%02d" "$COUNT")
-          export VERSION_NAME="$(TZ=Asia/Tehran date +%Y.%m.%d)-b${COUNT}"
+          # Version = date (Tehran time) + global build number, e.g. "2026.12.15-b25"
+          BN=$(printf "%02d" "$VERSION_CODE")
+          export VERSION_NAME="$(TZ=Asia/Tehran date +%Y.%m.%d)-b${BN}"
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           chmod +x gradlew
