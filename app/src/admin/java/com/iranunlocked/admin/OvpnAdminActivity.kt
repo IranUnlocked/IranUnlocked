@@ -95,11 +95,12 @@ class OvpnAdminActivity : BaseActivity() {
         t.setPadding((8 * d).toInt(), 0, 0, 0)
         t.setOnClickListener {
             AlertDialog.Builder(this).setTitle(name)
-                .setItems(arrayOf(getString(R.string.admin_rename), getString(R.string.admin_view_decoded), getString(R.string.delete))) { _, w ->
+                .setItems(arrayOf(getString(R.string.admin_rename), getString(R.string.admin_view_decoded), getString(R.string.admin_download), getString(R.string.delete))) { _, w ->
                     when (w) {
                         0 -> renameDialog(name)
                         1 -> viewDecoded(name)
-                        2 -> delete(listOf(name))
+                        2 -> downloadConfig(name)
+                        3 -> delete(listOf(name))
                     }
                 }.show()
         }
@@ -326,6 +327,20 @@ class OvpnAdminActivity : BaseActivity() {
             }
             val d = done; val f = failed
             main.post { toast(getString(R.string.admin_encrypt_done, d) + if (f > 0) " ($f ❌)" else ""); load() }
+        }.start()
+    }
+
+    private fun downloadConfig(name: String) {
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val raw = git().getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + name)?.text ?: ""
+                val plain = com.iranunlocked.vpn.core.CfgCrypt.open(raw)
+                val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                val file = java.io.File(dir, name)
+                file.writeText(plain)
+                main.post { toast("${getString(R.string.admin_downloaded)}: ${file.absolutePath}") }
+            } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
         }.start()
     }
 
