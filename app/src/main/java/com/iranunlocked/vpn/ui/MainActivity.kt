@@ -169,11 +169,9 @@ class MainActivity : BaseActivity() {
                     }
                 }
             } catch (_: Exception) { }
-            // 2. Always check worker activation on app open
+            // 2. Always check worker activation on app open (also clears ECDSA if revoked)
             try {
-                val store = com.iranunlocked.vpn.data.Store.get(this)
-                val dc = com.iranunlocked.vpn.core.License.deviceCode(this)
-                com.iranunlocked.vpn.core.WorkerActivation.forceRecheck(store, dc)
+                com.iranunlocked.vpn.core.License.forceRecheckWorkerActivation(this)
                 main.post { renderActivation() }
             } catch (_: Exception) { }
         }.start()

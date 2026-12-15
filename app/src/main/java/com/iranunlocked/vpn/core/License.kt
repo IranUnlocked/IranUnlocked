@@ -63,7 +63,25 @@ object License {
     fun recheckWorkerActivation(ctx: Context) {
         val store = Store.get(ctx)
         if (!WorkerActivation.shouldRecheck(store)) return
-        WorkerActivation.check(store, deviceCode(ctx))
+        val result = WorkerActivation.check(store, deviceCode(ctx))
+        // If worker explicitly says NOT_ACTIVATED or EXPIRED, clear ECDSA code too
+        // so admin revocation fully deactivates the app
+        if (result.reason == WorkerActivation.Reason.NOT_ACTIVATED ||
+            result.reason == WorkerActivation.Reason.EXPIRED) {
+            store.activationCode = ""
+        }
+    }
+
+    /**
+     * Force re-check and apply revocation. Called on app open.
+     */
+    fun forceRecheckWorkerActivation(ctx: Context) {
+        val store = Store.get(ctx)
+        val result = WorkerActivation.forceRecheck(store, deviceCode(ctx))
+        if (result.reason == WorkerActivation.Reason.NOT_ACTIVATED ||
+            result.reason == WorkerActivation.Reason.EXPIRED) {
+            store.activationCode = ""
+        }
     }
 
     /** Expiry as a date string; Persian (Solar Hijri) calendar when the UI is Persian. */
