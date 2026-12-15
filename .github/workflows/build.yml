@@ -108,6 +108,7 @@ jobs:
           export VERSION_NAME="${TODAY}-b${BN}"
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleRelease)
           mkdir -p out
