@@ -1,0 +1,266 @@
+package com.iranunlocked.admin
+
+import android.app.AlertDialog
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import com.iranunlocked.vpn.R
+import com.iranunlocked.vpn.ui.BaseActivity
+import com.iranunlocked.vpn.ui.Ui
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Admin: manage Worker-based activations (list, revoke, extend).
+ */
+class ActivationAdminActivity : BaseActivity() {
+
+    data class Item(val device: String, val expiresAt: Long, val userId: Long, val createdAt: Long, val active: Boolean)
+
+    private lateinit var container: LinearLayout
+    private lateinit var progress: ProgressBar
+    private val items = mutableListOf<Item>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(16))
+        }
+        progress = ProgressBar(this)
+        root.addView(progress, LinearLayout.LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val scroll = ScrollView(this)
+        scroll.addView(root)
+        setContentView(screen(R.string.admin_activations, scroll))
+
+        load()
+    }
+
+    private fun dp(v: Int) = Ui.dp(this, v.toFloat())
+
+    private fun load() {
+        val workerUrl = AdminStore.workerUrl(this)
+        val whSecret = AdminStore.webhookSecret(this)
+        if (workerUrl.isEmpty() || whSecret.isEmpty()) {
+            progress.visibility = View.GONE
+            toast("ابتدا Worker URL و Webhook Secret را در تنظیمات وارد کنید")
+            return
+        }
+        Thread {
+            try {
+                val url = "${workerUrl.trimEnd('/')}/api/activations?key=$whSecret"
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.connectTimeout = 15000; conn.readTimeout = 15000
+                val body = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(body)
+                val arr = json.getJSONArray("items")
+                items.clear()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    items.add(Item(
+                        device = o.getString("device"),
+                        expiresAt = o.optLong("expiresAt", 0),
+                        userId = o.optLong("userId", 0),
+                        createdAt = o.optLong("createdAt", 0),
+                        active = o.optBoolean("active", false)
+                    ))
+                }
+                main.post {
+                    progress.visibility = View.GONE
+                    render()
+                }
+            } catch (e: Exception) {
+                main.post {
+                    progress.visibility = View.GONE
+                    toast("خطا: ${e.message}")
+                }
+            }
+        }.start()
+    }
+
+    private fun render() {
+        container.removeAllViews()
+
+        // Summary
+        val active = items.count { it.active }
+        val expired = items.size - active
+        val summary = TextView(this).apply {
+            text = "کل: ${items.size}  |  فعال: $active  |  منقضی: $expired"
+            textSize = 14f
+            typeface = Ui.bold(this@ActivationAdminActivity)
+            setTextColor(getColor(R.color.text))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(16))
+        }
+        container.addView(summary)
+
+        // Sort: active first, then by expiry descending
+        val sorted = items.sortedWith(compareByDescending<Item> { it.active }.thenByDescending { it.expiresAt })
+        for (item in sorted) {
+            container.addView(createRow(item))
+        }
+    }
+
+    private fun createRow(item: Item): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_card)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(8)
+
+        // Device code with format XXXXX-XXXXX
+        val code = if (item.device.length == 10) item.device.substring(0, 5) + "-" + item.device.substring(5) else item.device
+        val deviceTv = TextView(this).apply {
+            text = code
+            textSize = 15f
+            typeface = android.graphics.Typeface.MONOSPACE
+            textDirection = View.TEXT_DIRECTION_LTR
+            setTextColor(getColor(R.color.text))
+        }
+        row.addView(deviceTv)
+
+        // Status + expiry
+        val now = System.currentTimeMillis() / 1000
+        val expStr = if (item.expiresAt > 0) com.iranunlocked.vpn.core.License.formatDate(this, item.expiresAt) else "—"
+        val daysLeft = if (item.expiresAt > now) ((item.expiresAt - now) / 86400).toInt() else 0
+        val statusStr = if (item.active) "✅ فعال — تا $expStr ($daysLeft روز)" else "❌ منقضی — $expStr"
+        val statusTv = TextView(this).apply {
+            text = statusStr
+            textSize = 12f
+            typeface = Ui.regular(this@ActivationAdminActivity)
+            setTextColor(getColor(if (item.active) R.color.good else R.color.bad))
+            setPadding(0, dp(4), 0, 0)
+        }
+        row.addView(statusTv)
+
+        // Telegram user ID
+        if (item.userId > 0) {
+            val userTv = TextView(this).apply {
+                text = "Telegram: ${item.userId}"
+                textSize = 11f
+                textDirection = View.TEXT_DIRECTION_LTR
+                setTextColor(getColor(R.color.text_secondary))
+            }
+            row.addView(userTv)
+        }
+
+        // Click -> menu
+        row.setOnClickListener { showMenu(item) }
+        row.layoutParams = lp
+        return row
+    }
+
+    private fun showMenu(item: Item) {
+        val code = if (item.device.length == 10) item.device.substring(0, 5) + "-" + item.device.substring(5) else item.device
+        val options = arrayOf(
+            getString(R.string.admin_extend_30),
+            getString(R.string.admin_extend_custom),
+            getString(R.string.admin_revoke)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(code)
+            .setItems(options) { _, w ->
+                when (w) {
+                    0 -> extend(item, 30)
+                    1 -> showExtendDialog(item)
+                    2 -> confirmRevoke(item)
+                }
+            }
+            .show()
+    }
+
+    private fun showExtendDialog(item: Item) {
+        val input = android.widget.EditText(this)
+        input.hint = "تعداد روز"
+        input.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        input.setText("30")
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.admin_extend_custom))
+            .setView(input)
+            .setPositiveButton(getString(R.string.ok)) { _, _ ->
+                val days = input.text.toString().toIntOrNull() ?: 30
+                extend(item, days)
+            }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+    }
+
+    private fun extend(item: Item, days: Int) {
+        val workerUrl = AdminStore.workerUrl(this)
+        val whSecret = AdminStore.webhookSecret(this)
+        Thread {
+            try {
+                val url = "${workerUrl.trimEnd('/')}/api/extend?key=$whSecret"
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.doOutput = true
+                conn.connectTimeout = 15000; conn.readTimeout = 15000
+                conn.outputStream.use { it.write("""{"device":"${item.device}","days":$days}""".toByteArray()) }
+                val body = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(body)
+                main.post {
+                    if (json.optBoolean("ok", false)) {
+                        toast("تمدید شد ($days روز)")
+                        load() // reload
+                    } else {
+                        toast("خطا: ${json.optString("error", "unknown")}")
+                    }
+                }
+            } catch (e: Exception) {
+                main.post { toast("خطا: ${e.message}") }
+            }
+        }.start()
+    }
+
+    private fun confirmRevoke(item: Item) {
+        val code = if (item.device.length == 10) item.device.substring(0, 5) + "-" + item.device.substring(5) else item.device
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.admin_revoke))
+            .setMessage("فعال‌سازی $code لغو شود؟")
+            .setPositiveButton(getString(R.string.ok)) { _, _ -> revoke(item) }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+    }
+
+    private fun revoke(item: Item) {
+        val workerUrl = AdminStore.workerUrl(this)
+        val whSecret = AdminStore.webhookSecret(this)
+        Thread {
+            try {
+                val url = "${workerUrl.trimEnd('/')}/api/revoke?key=$whSecret"
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.doOutput = true
+                conn.connectTimeout = 15000; conn.readTimeout = 15000
+                conn.outputStream.use { it.write("""{"device":"${item.device}"}""".toByteArray()) }
+                val body = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(body)
+                main.post {
+                    if (json.optBoolean("ok", false)) {
+                        toast("لغو شد")
+                        load() // reload
+                    } else {
+                        toast("خطا")
+                    }
+                }
+            } catch (e: Exception) {
+                main.post { toast("خطا: ${e.message}") }
+            }
+        }.start()
+    }
+}

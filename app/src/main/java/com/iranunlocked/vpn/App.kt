@@ -79,6 +79,9 @@ class App : Application() {
         // Minimum required versionCode; the app forces an update when older. Empty/0 = no force.
         const val MIN_VERSION_URL = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/min-version.txt"
 
+        /** Worker URL for the new activation system (fetched from Sub repo). */
+        const val WORKER_URL_FILE = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/worker-url.txt"
+
         /** Built-in fallback used until the remote list is fetched. */
         val FREE_SUBS: List<Pair<String, String>> = listOf(
             "VPN-cat" to "https://raw.githubusercontent.com/ShadowException/VPN/refs/heads/main/configs/VPN-cat",

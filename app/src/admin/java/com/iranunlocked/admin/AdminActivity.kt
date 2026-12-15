@@ -52,6 +52,7 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_notice) { open(NoticeActivity::class.java) })
         col.addView(item(R.string.admin_server_check) { open(ServerCheckActivity::class.java) })
         col.addView(item(R.string.admin_proxy_sources) { open(ProxySourceActivity::class.java) })
+        col.addView(item(R.string.admin_activations) { open(ActivationAdminActivity::class.java) })
         col.addView(item(R.string.admin_force) { forceDialog() })
         col.addView(item(R.string.admin_check_update) { manualCheckUpdate() })
         col.addView(item(R.string.admin_settings) { open(AdminSettingsActivity::class.java) })

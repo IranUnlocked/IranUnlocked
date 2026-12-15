@@ -65,6 +65,63 @@ export default {
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
 
+    // ---- Worker-based activation API (new system) ----
+
+    // App checks activation: POST /api/check  { device: "ABCDE12345" }
+    if (url.pathname === "/api/check" && request.method === "POST") {
+      try {
+        const { device } = await request.json();
+        if (!device || !env.STATS) return jsonResp({ active: false });
+        const rec = await env.STATS.getWithMetadata("act:" + device.toUpperCase().replace(/[\s-]/g, ""));
+        if (!rec || !rec.metadata) return jsonResp({ active: false });
+        const now = Math.floor(Date.now() / 1000);
+        const exp = rec.metadata.exp || 0;
+        if (exp <= now) return jsonResp({ active: false, expired: true, expiresAt: exp });
+        return jsonResp({ active: true, expiresAt: exp, telegramUser: rec.metadata.userId || 0 });
+      } catch (e) { return jsonResp({ active: false, error: "bad_request" }, 400); }
+    }
+
+    // Admin: list activations — GET /api/activations?key=<WEBHOOK_SECRET>&cursor=<opt>
+    if (url.pathname === "/api/activations") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return jsonResp({ items: [] });
+      const cursor = url.searchParams.get("cursor") || undefined;
+      const list = await env.STATS.list({ prefix: "act:", cursor, limit: 200 });
+      const now = Math.floor(Date.now() / 1000);
+      const items = [];
+      for (const k of list.keys) {
+        const device = k.name.slice(4); // remove "act:"
+        const m = k.metadata || {};
+        items.push({ device, expiresAt: m.exp || 0, userId: m.userId || 0, createdAt: m.created || 0, active: (m.exp || 0) > now });
+      }
+      return jsonResp({ items, cursor: list.list_complete ? null : list.cursor });
+    }
+
+    // Admin: revoke activation — POST /api/revoke?key=<WEBHOOK_SECRET>  { device: "..." }
+    if (url.pathname === "/api/revoke" && request.method === "POST") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return jsonResp({ ok: false });
+      const { device } = await request.json();
+      const key = "act:" + (device || "").toUpperCase().replace(/[\s-]/g, "");
+      await env.STATS.delete(key);
+      return jsonResp({ ok: true });
+    }
+
+    // Admin: extend activation — POST /api/extend?key=<WEBHOOK_SECRET>  { device: "...", days: 30 }
+    if (url.pathname === "/api/extend" && request.method === "POST") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return jsonResp({ ok: false });
+      const { device, days } = await request.json();
+      const key = "act:" + (device || "").toUpperCase().replace(/[\s-]/g, "");
+      const rec = await env.STATS.getWithMetadata(key);
+      if (!rec || !rec.metadata) return jsonResp({ ok: false, error: "not_found" });
+      const now = Math.floor(Date.now() / 1000);
+      const base = Math.max(rec.metadata.exp || 0, now); // extend from expiry or now
+      const newExp = base + (days || 30) * 86400;
+      await env.STATS.put(key, "", { metadata: { ...rec.metadata, exp: newExp } });
+      return jsonResp({ ok: true, expiresAt: newExp });
+    }
+
     if (url.pathname === "/telegram" && request.method === "POST") {
       if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
         return new Response("forbidden", { status: 403 });
@@ -81,6 +138,13 @@ export default {
     return new Response("IranUnlocked activation bot is running.");
   },
 };
+
+function jsonResp(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+  });
+}
 
 // ---------------------------------------------------------------- telegram
 
@@ -571,6 +635,8 @@ async function issue(env, chatId, userId, device, lang) {
   const days = parseInt(env.VALID_DAYS || "30", 10);
   const code = await makeCode(env, device, userId, days);
   await recordActivation(env, device, userId, days);
+  // --- New Worker-based activation: also store in KV so app can check via /api/check ---
+  await registerWorkerActivation(env, device, userId, days);
   await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "code", code, String(days)), parse_mode: "HTML" });
 }
 
@@ -588,6 +654,19 @@ async function recordActivation(env, device, userId, days) {
   try {
     await env.STATS.put(id, "", { metadata: { exp: now + days * 86400, first, last: now } });
   } catch (e) { console.log("stats put failed", e); }
+}
+
+/** Worker-based activation: store act:<deviceCode> in KV (new system). */
+async function registerWorkerActivation(env, device, userId, days) {
+  if (!env.STATS) return;
+  const deviceCode = encodeDevice(device);
+  const now = Math.floor(Date.now() / 1000);
+  const key = "act:" + deviceCode;
+  try {
+    const prev = await env.STATS.getWithMetadata(key);
+    const created = (prev && prev.metadata && prev.metadata.created) ? prev.metadata.created : now;
+    await env.STATS.put(key, "", { metadata: { exp: now + days * 86400, userId, created, last: now } });
+  } catch (e) { console.log("worker activation put failed", e); }
 }
 
 async function computeStats(env) {

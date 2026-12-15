@@ -230,6 +230,16 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getString("activation_code", "") ?: ""
         set(v) = prefs.edit().putString("activation_code", v).apply()
 
+    /** Worker-based activation: cached expiry (unix seconds). 0 = not checked / not active. */
+    var workerActivationExpiry: Long
+        get() = prefs.getLong("worker_activation_exp", 0)
+        set(v) = prefs.edit().putLong("worker_activation_exp", v).apply()
+
+    /** Last time we checked worker activation (unix seconds). */
+    var workerActivationCheckedAt: Long
+        get() = prefs.getLong("worker_activation_checked", 0)
+        set(v) = prefs.edit().putLong("worker_activation_checked", v).apply()
+
     /** "first" = first responder, "best" = best ping */
     var autoMode: String
         get() = prefs.getString("auto_mode", "first") ?: "first"

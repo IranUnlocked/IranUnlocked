@@ -19,6 +19,8 @@ class SubUpdateJob : JobService() {
                     SubscriptionUpdater.updateAll(this)
                 }
             } catch (_: Exception) { }
+            // Also recheck worker activation in background
+            try { com.iranunlocked.vpn.core.License.recheckWorkerActivation(this) } catch (_: Exception) { }
             jobFinished(params, false)
         }.start()
         return true // work continues on the thread

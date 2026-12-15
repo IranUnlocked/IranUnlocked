@@ -5,7 +5,10 @@ import android.content.Context
 import android.provider.Settings
 import com.iranunlocked.vpn.data.Store
 
-/** App-side wrapper around [Activation]: device identity + the stored code. */
+/**
+ * App-side wrapper: checks BOTH old ECDSA activation AND new Worker-based activation.
+ * Either one being valid = app is activated.
+ */
 object License {
 
     @SuppressLint("HardwareIds")
@@ -16,15 +19,35 @@ object License {
 
     fun deviceCode(ctx: Context): String = Activation.deviceCode(device(ctx))
 
-    fun status(ctx: Context): Activation.Result {
+    /** ECDSA offline status (old system). */
+    fun ecdsaStatus(ctx: Context): Activation.Result {
         val code = Store.get(ctx).activationCode
         if (code.isEmpty()) return Activation.Result(false, 0, 0, Activation.Reason.MALFORMED)
         return Activation.verify(code, device(ctx))
     }
 
-    fun isActive(ctx: Context) = status(ctx).valid
+    /** Combined check: active if EITHER old ECDSA or new Worker activation is valid. */
+    fun isActive(ctx: Context): Boolean {
+        // 1) Old ECDSA system
+        if (ecdsaStatus(ctx).valid) return true
+        // 2) New Worker system (cached local check, no network)
+        if (WorkerActivation.isActiveCached(Store.get(ctx))) return true
+        return false
+    }
 
-    /** Saves the code if it is valid for this device; returns the verification result either way. */
+    /** Full status for display — prefers worker expiry if both active. */
+    fun status(ctx: Context): Activation.Result {
+        val ecdsa = ecdsaStatus(ctx)
+        if (ecdsa.valid) return ecdsa
+        // Check worker cached
+        val store = Store.get(ctx)
+        if (WorkerActivation.isActiveCached(store)) {
+            return Activation.Result(true, store.workerActivationExpiry, 0, Activation.Reason.OK)
+        }
+        return ecdsa // return ECDSA result (might be expired/malformed)
+    }
+
+    /** Saves the ECDSA code if it is valid for this device; returns the verification result either way. */
     fun activate(ctx: Context, text: String): Activation.Result {
         val r = Activation.verify(text, device(ctx))
         if (r.valid) Store.get(ctx).activationCode = Activation.extract(text) ?: text.trim()
@@ -32,6 +55,16 @@ object License {
     }
 
     fun botUrl(ctx: Context) = "https://t.me/${Activation.BOT_USERNAME}?start=${deviceCode(ctx)}"
+
+    /**
+     * Background check: re-verify worker activation if enough time has passed.
+     * Call this from a background thread (SubUpdateJob, or at app start).
+     */
+    fun recheckWorkerActivation(ctx: Context) {
+        val store = Store.get(ctx)
+        if (!WorkerActivation.shouldRecheck(store)) return
+        WorkerActivation.check(store, deviceCode(ctx))
+    }
 
     /** Expiry as a date string; Persian (Solar Hijri) calendar when the UI is Persian. */
     fun formatDate(ctx: Context, seconds: Long): String {

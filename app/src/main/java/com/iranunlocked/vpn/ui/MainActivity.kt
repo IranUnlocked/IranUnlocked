@@ -105,6 +105,7 @@ class MainActivity : BaseActivity() {
         }
 
         loadNotice()
+        loadWorkerAndCheckActivation()
         forceUpdateCheck()
 
         Guide.showOnce(this, "main", listOf(
@@ -150,6 +151,29 @@ class MainActivity : BaseActivity() {
     private fun loadNotice() {
         Thread {
             try { com.iranunlocked.vpn.service.NoticeCheckJob.checkAndNotify(this) } catch (_: Exception) { }
+        }.start()
+    }
+
+    /** Fetch worker URL from Sub repo and re-check worker activation if needed. */
+    private fun loadWorkerAndCheckActivation() {
+        Thread {
+            try {
+                // 1. Fetch worker URL from Sub repo
+                val url = java.net.URL(com.iranunlocked.vpn.App.WORKER_URL_FILE)
+                val conn = url.openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 8000; conn.readTimeout = 8000
+                if (conn.responseCode == 200) {
+                    val workerUrl = conn.inputStream.bufferedReader().readText().trim()
+                    if (workerUrl.startsWith("http")) {
+                        com.iranunlocked.vpn.core.WorkerActivation.setWorkerUrl(workerUrl)
+                    }
+                }
+            } catch (_: Exception) { }
+            // 2. Re-check worker activation
+            try {
+                com.iranunlocked.vpn.core.License.recheckWorkerActivation(this)
+                main.post { renderActivation() }
+            } catch (_: Exception) { }
         }.start()
     }
 

@@ -288,6 +288,10 @@
     <string name="admin_select_configs">لطفاً حداقل یک کانفیگ انتخاب کن</string>
     <string name="admin_proxy_sources">مدیریت منابع پروکسی</string>
     <string name="admin_proxy_url_hint">لینک منبع پروکسی</string>
+    <string name="admin_activations">مدیریت فعال‌سازی‌ها</string>
+    <string name="admin_extend_30">تمدید ۳۰ روز</string>
+    <string name="admin_extend_custom">تمدید سفارشی…</string>
+    <string name="admin_revoke">لغو فعال‌سازی</string>
     <string name="close">بستن</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
