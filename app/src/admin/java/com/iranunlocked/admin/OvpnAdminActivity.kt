@@ -64,6 +64,7 @@ class OvpnAdminActivity : BaseActivity() {
         }
         if (selected.isNotEmpty()) {
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_encrypt_selected, selected.size)) { confirmEncryptSelected() })
+            container.addView(AdminUi.buttonText(this, getString(R.string.admin_decrypt_selected, selected.size)) { confirmDecryptSelected() })
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
         }
         for (name in entries.toList()) container.addView(row(name))
@@ -242,6 +243,44 @@ class OvpnAdminActivity : BaseActivity() {
         var s = n.trim()
         if (s.isNotEmpty() && !s.endsWith(".ovpn", true) && !s.endsWith(".conf", true)) s += ".ovpn"
         return s
+    }
+
+    private fun confirmDecryptSelected() {
+        val list = selected.toList()
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.admin_decrypt_selected, list.size))
+            .setMessage(getString(R.string.admin_decrypt_selected, list.size) + "؟")
+            .setPositiveButton(R.string.admin_save) { _, _ -> decryptList(list) }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
+    /** Decrypts the given list of configs on GitHub (replaces encrypted with plaintext). */
+    private fun decryptList(list: List<String>) {
+        toast(getString(R.string.admin_working))
+        Thread {
+            val git = git()
+            var done = 0
+            var failed = 0
+            for ((i, fn) in list.withIndex()) {
+                try {
+                    val f = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn) ?: continue
+                    if (com.iranunlocked.vpn.core.CfgCrypt.isEncrypted(f.text)) {
+                        val plain = com.iranunlocked.vpn.core.CfgCrypt.decrypt(f.text)
+                        if (plain != null) {
+                            git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn,
+                                plain, f.sha, "admin: decrypt $fn")
+                            done++
+                        } else failed++
+                    }
+                    main.post { toast("${i + 1} / ${list.size}") }
+                } catch (e: Exception) {
+                    failed++
+                    main.post { toast("⚠️ $fn: ${e.message?.take(80) ?: "error"}") }
+                }
+            }
+            val d = done; val f = failed
+            main.post { toast(getString(R.string.admin_decrypt_done, d) + if (f > 0) " ($f ❌)" else ""); load() }
+        }.start()
     }
 
     private fun confirmEncryptSelected() {

@@ -255,6 +255,8 @@
     <string name="admin_add_file">افزودن با فایل</string>
     <string name="admin_encrypt_all">رمزنگاری همه‌ی کانفیگ‌ها</string>
     <string name="admin_encrypt_done">رمزنگاری انجام شد (%1$d کانفیگ)</string>
+    <string name="admin_decrypt_selected">رمزگشایی انتخاب‌شده‌ها (%1$d)</string>
+    <string name="admin_decrypt_done">رمزگشایی انجام شد (%1$d کانفیگ)</string>
     <string name="force_update_title">به‌روزرسانی لازم است</string>
     <string name="force_update_msg">این نسخه دیگر پشتیبانی نمی‌شود. برای ادامه، برنامه را به‌روزرسانی کنید.</string>
     <string name="admin_force">اجبار به‌روزرسانی</string>
