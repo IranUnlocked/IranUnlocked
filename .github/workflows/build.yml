@@ -100,9 +100,12 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Version = date (Tehran time) + global build number, e.g. "2026.12.15-b25"
-          BN=$(printf "%02d" "$VERSION_CODE")
-          export VERSION_NAME="$(TZ=Asia/Tehran date +%Y.%m.%d)-b${BN}"
+          # Version = date (Tehran time) + daily build number, e.g. "2026.12.16-b01"
+          TODAY=$(TZ=Asia/Tehran date +%Y.%m.%d)
+          # Count existing releases for today to determine build number
+          EXISTING=$(gh api repos/${{ github.repository }}/releases --jq "[.[] | select(.tag_name | startswith(\"v${TODAY}\"))] | length" 2>/dev/null || echo "0")
+          BN=$(printf "%02d" $((EXISTING + 1)))
+          export VERSION_NAME="${TODAY}-b${BN}"
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           chmod +x gradlew

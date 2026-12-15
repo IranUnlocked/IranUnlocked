@@ -7,7 +7,7 @@ import org.json.JSONObject
 /**
  * Checks GitHub Releases for a newer build and finds the APK link for this phone's CPU.
  * The download itself happens in the browser: the app never installs packages.
- * Releases are tagged "build-<versionCode>" by the CI workflow.
+ * Releases are tagged "v2026.12.16-b01" by the CI workflow.
  */
 object Updater {
 
@@ -18,8 +18,14 @@ object Updater {
     /** Newer release or null. Network call — run off the main thread. */
     fun check(): Release? {
         val json = JSONObject(SubscriptionUpdater.fetch(API))
-        val code = json.optString("tag_name").substringAfter("build-", "").toIntOrNull() ?: return null
-        if (code <= BuildConfig.VERSION_CODE) return null
+        // tag format: "v2026.12.16-b01"
+        val tagName = json.optString("tag_name").removePrefix("v")
+        if (tagName.isEmpty()) return null
+        val currentVersion = BuildConfig.VERSION_NAME
+        // Same version → no update
+        if (tagName == currentVersion) return null
+        // Compare lexicographically: "2026.12.16-b02" > "2026.12.15-b01"
+        if (tagName <= currentVersion) return null
         val assets = json.optJSONArray("assets") ?: return null
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
         var url = ""
@@ -33,7 +39,7 @@ object Updater {
         }
         if (url.isEmpty()) fallback?.let { url = it.first; size = it.second }
         if (url.isEmpty()) return null
-        return Release(code, json.optString("name"), json.optString("body"), url, size)
+        return Release(BuildConfig.VERSION_CODE + 1, json.optString("name"), json.optString("body"), url, size)
     }
 
 }
