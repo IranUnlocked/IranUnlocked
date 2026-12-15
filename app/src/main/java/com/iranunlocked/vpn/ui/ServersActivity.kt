@@ -287,8 +287,35 @@ class ServersActivity : BaseActivity() {
             empty.textSize = 13f
             empty.typeface = Ui.regular(this)
             empty.setTextColor(getColor(R.color.text_secondary))
-            empty.setPadding(dp(24f), dp(48f), dp(24f), dp(24f))
+            empty.setPadding(dp(24f), dp(48f), dp(24f), dp(12f))
             content.addView(empty)
+
+            // "Fetch servers" button
+            val fetchBtn = android.widget.Button(this).apply {
+                text = getString(R.string.fetch_servers)
+                typeface = Ui.bold(this@ServersActivity)
+                textSize = 14f
+                setTextColor(0xFFFFFFFF.toInt())
+                setBackgroundColor(getColor(R.color.primary))
+                setPadding(dp(24f), dp(12f), dp(24f), dp(12f))
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                lp.gravity = Gravity.CENTER_HORIZONTAL
+                lp.topMargin = dp(8f)
+                layoutParams = lp
+            }
+            fetchBtn.setOnClickListener {
+                fetchBtn.isEnabled = false
+                fetchBtn.text = getString(R.string.fetching_servers)
+                updateSubscriptions(silent = false) {
+                    fetchBtn.isEnabled = true
+                    fetchBtn.text = getString(R.string.fetch_servers)
+                    reload()
+                }
+            }
+            content.addView(fetchBtn)
             return
         }
 

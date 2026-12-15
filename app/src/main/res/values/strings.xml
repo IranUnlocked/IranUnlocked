@@ -21,7 +21,9 @@
     <string name="per_app">برنامه‌ها (Per-App)</string>
     <string name="delete_all">حذف همه کانفیگ‌ها</string>
     <string name="delete_failed">حذف کانفیگ‌های خراب</string>
-    <string name="empty_list">هنوز کانفیگی اضافه نشده.\nلینک کانفیگ یا ساب‌اسکریپشن را کپی کنید و دکمه + را بزنید.</string>
+    <string name="empty_list">هنوز سروری لود نشده.\nدکمه زیر را بزنید تا سرورهای برنامه دریافت شود.</string>
+    <string name="fetch_servers">دریافت سرورهای برنامه</string>
+    <string name="fetching_servers">در حال دریافت…</string>
     <string name="added_n">%1$d کانفیگ اضافه شد</string>
     <string name="nothing_found">کانفیگ معتبری پیدا نشد</string>
     <string name="ping_failed">خطا</string>
