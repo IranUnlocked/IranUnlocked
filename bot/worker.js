@@ -197,6 +197,7 @@ function t(lang, key, ...args) {
       "این کد فقط روی همین دستگاه کار می‌کند و تا {1} روز معتبر است.\n" +
       "کد را کپی کنید و در برنامه، صفحه فعال‌سازی، دکمه «فعال‌سازی» را بزنید.\n\n" +
       "⚠️ توجه: در صورت ترک کانال، حساب شما در فهرست سیاه قرار می‌گیرد و دیگر امکان عضویت مجدد در کانال و فعال‌سازی دوباره‌ی برنامه را نخواهید داشت.",
+    alreadyActive: "⚠️ این دستگاه قبلاً فعال شده است.\n\nفعال‌سازی شما هنوز {0} روز اعتبار دارد.\nبرای دریافت کد جدید ابتدا نشست فعلی را حذف کنید.",
     activatePrompt: "کد دستگاه ۱۰ حرفی را که در برنامه نمایش داده شده بفرستید.\n(مثال: ABCDE-12345)",
     deleteBtn: "🗑 حذف نشست فعال‌سازی",
     deletePrompt: "کد دستگاه ۱۰ حرفی را بفرستید تا فعال‌سازی آن حذف شود.\n(مثال: ABCDE-12345)",
@@ -248,6 +249,7 @@ function t(lang, key, ...args) {
       "It only works on this device and is valid for {1} days.\n" +
       "Copy it, then tap \"Activate\" on the app's activation screen.\n\n" +
       "⚠️ Note: if you leave the channel, your account will be blacklisted — you will not be able to rejoin the channel or activate the app again.",
+    alreadyActive: "⚠️ This device is already activated.\n\nYour activation is still valid for {0} days.\nTo get a new code, delete your current session first.",
     activatePrompt: "Send the 10-character device code shown in the app.\n(Example: ABCDE-12345)",
     deleteBtn: "🗑 Delete Activation Session",
     deletePrompt: "Send the 10-character device code to delete its activation.\n(Example: ABCDE-12345)",
@@ -682,6 +684,23 @@ async function issue(env, chatId, fromUser, device, lang) {
     });
     return;
   }
+
+  // Check if this device already has an active activation
+  if (env.STATS) {
+    const deviceCode = encodeDevice(device);
+    const existing = await env.STATS.getWithMetadata("act:" + deviceCode);
+    if (existing && existing.metadata) {
+      const now = Math.floor(Date.now() / 1000);
+      const exp = existing.metadata.exp || 0;
+      if (exp > now) {
+        // Still active — tell user their remaining days
+        const remainDays = Math.ceil((exp - now) / 86400);
+        await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "alreadyActive", String(remainDays)), parse_mode: "HTML" });
+        return;
+      }
+    }
+  }
+
   const days = parseInt(env.VALID_DAYS || "30", 10);
   const code = await makeCode(env, device, userId, days);
   await recordActivation(env, device, userId, days);
