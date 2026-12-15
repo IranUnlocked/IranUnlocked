@@ -1,0 +1,83 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Build APK run ID (leave empty for latest successful build)'
+        required: false
+      tag:
+        description: 'Release tag (leave empty for auto: vYYYY.MM.DD-bNN)'
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find build run
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$INPUT_RUN_ID" ]; then
+            RUN_ID="$INPUT_RUN_ID"
+          else
+            RUN_ID=$(gh run list -w "Build APK" --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Using build run: $RUN_ID"
+
+      - name: Download APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release
+          for name in IranUnlocked-arm64-v8a IranUnlocked-armeabi-v7a IranUnlocked-universal IranUnlocked-x86_64; do
+            gh run download ${{ steps.find.outputs.run_id }} -n "$name" -D release/ || true
+          done
+          ls -la release/
+
+      - name: Determine tag and version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="v$(TZ=Asia/Tehran date +%Y.%m.%d)-b${{ steps.find.outputs.run_id }}"
+            # Use the APK's own version name if possible
+            APK=$(ls release/*.apk 2>/dev/null | head -1)
+            if [ -n "$APK" ]; then
+              VER=$(aapt2 dump badging "$APK" 2>/dev/null | grep versionName | sed "s/.*versionName='//" | sed "s/'.*//") || true
+              if [ -n "$VER" ]; then TAG="v$VER"; fi
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            release/*.apk \
+            --title "IranUnlocked ${{ steps.version.outputs.tag }}" \
+            --notes "$(cat <<'NOTES'
+## دانلود
+
+| فایل | توضیح |
+|------|-------|
+| `arm64-v8a` | اکثر گوشی‌های جدید (پیشنهادی) |
+| `armeabi-v7a` | گوشی‌های قدیمی‌تر |
+| `universal` | همه معماری‌ها (حجم بیشتر) |
+| `x86_64` | شبیه‌ساز / تبلت‌های خاص |
+NOTES
+          )"
