@@ -26,21 +26,29 @@ object License {
         return Activation.verify(code, device(ctx))
     }
 
-    /** Combined check: active if EITHER old ECDSA or new Worker activation is valid. */
+    /** Combined check: active if EITHER old ECDSA or new Worker activation is valid.
+     *  Returns false immediately if device has been revoked by admin. */
     fun isActive(ctx: Context): Boolean {
+        val store = Store.get(ctx)
+        // If device was revoked by admin, nothing is valid
+        if (store.deviceRevoked) return false
         // 1) Old ECDSA system
         if (ecdsaStatus(ctx).valid) return true
         // 2) New Worker system (cached local check, no network)
-        if (WorkerActivation.isActiveCached(Store.get(ctx))) return true
+        if (WorkerActivation.isActiveCached(store)) return true
         return false
     }
 
     /** Full status for display — prefers worker expiry if both active. */
     fun status(ctx: Context): Activation.Result {
+        val store = Store.get(ctx)
+        // If device was revoked, return revoked status
+        if (store.deviceRevoked) {
+            return Activation.Result(false, 0, 0, Activation.Reason.REVOKED)
+        }
         val ecdsa = ecdsaStatus(ctx)
         if (ecdsa.valid) return ecdsa
         // Check worker cached
-        val store = Store.get(ctx)
         if (WorkerActivation.isActiveCached(store)) {
             return Activation.Result(true, store.workerActivationExpiry, 0, Activation.Reason.OK)
         }
@@ -48,27 +56,19 @@ object License {
     }
 
     /** Saves the ECDSA code if it is valid for this device; returns the verification result either way.
-     *  Also checks with worker — if device is revoked, the code is rejected. */
+     *  Checks local revocation flag FIRST (no network, safe on Main Thread).
+     *  Background worker checks update this flag periodically. */
     fun activate(ctx: Context, text: String): Activation.Result {
         val r = Activation.verify(text, device(ctx))
         if (!r.valid) return r
 
-        // Before accepting, check with Worker if device is revoked
-        val workerUrl = WorkerActivation.getWorkerUrl()
-        if (workerUrl.isNotEmpty()) {
-            try {
-                val store = Store.get(ctx)
-                val result = WorkerActivation.forceRecheck(store, deviceCode(ctx))
-                if (result.reason == WorkerActivation.Reason.REVOKED) {
-                    // Device is blacklisted — reject the activation code
-                    return Activation.Result(false, 0, 0, Activation.Reason.REVOKED)
-                }
-            } catch (_: Exception) {
-                // Network error — allow activation (offline use case)
-            }
+        // Check local revocation flag — synchronous, no network needed
+        val store = Store.get(ctx)
+        if (store.deviceRevoked) {
+            return Activation.Result(false, 0, 0, Activation.Reason.REVOKED)
         }
 
-        Store.get(ctx).activationCode = Activation.extract(text) ?: text.trim()
+        store.activationCode = Activation.extract(text) ?: text.trim()
         return r
     }
 
@@ -89,6 +89,7 @@ object License {
             result.reason == WorkerActivation.Reason.REVOKED) {
             store.activationCode = ""
         }
+        // deviceRevoked flag is already set/cleared inside WorkerActivation.check()
     }
 
     /**
@@ -102,6 +103,7 @@ object License {
             result.reason == WorkerActivation.Reason.REVOKED) {
             store.activationCode = ""
         }
+        // deviceRevoked flag is already set/cleared inside WorkerActivation.check()
     }
 
     /** Expiry as a date string; Persian (Solar Hijri) calendar when the UI is Persian. */

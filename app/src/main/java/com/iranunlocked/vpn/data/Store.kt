@@ -240,6 +240,11 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getLong("worker_activation_checked", 0)
         set(v) = prefs.edit().putLong("worker_activation_checked", v).apply()
 
+    /** True if the device has been revoked by admin — persists locally. */
+    var deviceRevoked: Boolean
+        get() = prefs.getBoolean("device_revoked", false)
+        set(v) = prefs.edit().putBoolean("device_revoked", v).apply()
+
     /** "first" = first responder, "best" = best ping */
     var autoMode: String
         get() = prefs.getString("auto_mode", "first") ?: "first"

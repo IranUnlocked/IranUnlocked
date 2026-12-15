@@ -121,6 +121,23 @@ abstract class BaseActivity : Activity() {
             startActivity(Intent(this, ActivationActivity::class.java))
             return
         }
+        // Quick background check with worker before connecting
+        val ctx = applicationContext
+        Thread {
+            try { com.iranunlocked.vpn.core.License.forceRecheckWorkerActivation(ctx) } catch (_: Exception) {}
+            main.post {
+                if (isFinishing) return@post
+                if (!com.iranunlocked.vpn.core.License.isActive(ctx)) {
+                    toast(getString(R.string.need_activation))
+                    startActivity(Intent(this, ActivationActivity::class.java))
+                    return@post
+                }
+                doConnect()
+            }
+        }.start()
+    }
+
+    private fun doConnect() {
         if (store.profile(store.selectedId) == null) {
             store.engineProfiles().firstOrNull()?.let { store.selectedId = it.id } ?: run {
                 toast(getString(R.string.no_server_selected)); return

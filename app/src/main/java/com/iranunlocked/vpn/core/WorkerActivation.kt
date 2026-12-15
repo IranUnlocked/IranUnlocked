@@ -68,12 +68,14 @@ object WorkerActivation {
             if (json.optBoolean("active", false)) {
                 val exp = json.optLong("expiresAt", 0)
                 store.workerActivationExpiry = exp
+                store.deviceRevoked = false // clear revocation on successful activation
                 return Result(true, exp, Reason.OK)
             }
 
             // Check if device has been revoked by admin
             if (json.optBoolean("revoked", false)) {
                 store.workerActivationExpiry = 0
+                store.deviceRevoked = true // persist revocation locally
                 return Result(false, 0, Reason.REVOKED)
             }
 
