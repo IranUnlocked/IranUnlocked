@@ -93,7 +93,8 @@ class OvpnToolsActivity : BaseActivity() {
             textSize = 14f; typeface = Ui.regular(this@OvpnToolsActivity)
             setTextColor(getColor(R.color.text))
             gravity = Gravity.CENTER
-            setPadding(dp(16f), dp(32f), dp(16f), dp(16f))
+            val dd = resources.displayMetrics.density
+            setPadding((16 * dd).toInt(), (32 * dd).toInt(), (16 * dd).toInt(), (16 * dd).toInt())
         }
         container.addView(info)
         container.addView(AdminUi.buttonText(this, "📂  انتخاب فولدر") {

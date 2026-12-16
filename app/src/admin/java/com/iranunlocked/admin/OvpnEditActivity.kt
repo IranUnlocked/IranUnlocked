@@ -102,7 +102,8 @@ class OvpnEditActivity : BaseActivity() {
             this.text = fileName; textSize = 14f; typeface = Ui.regular(this@OvpnEditActivity)
             setTextColor(getColor(R.color.text))
             textDirection = View.TEXT_DIRECTION_LTR
-            setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+            val dd = resources.displayMetrics.density
+            setPadding((14 * dd).toInt(), (10 * dd).toInt(), (14 * dd).toInt(), (10 * dd).toInt())
             setBackgroundResource(R.drawable.bg_card)
         }
         container.addView(tvFile, lp())
@@ -328,13 +329,15 @@ class OvpnEditActivity : BaseActivity() {
         cb.textSize = 13f
         cb.typeface = Ui.regular(this)
         cb.setTextColor(getColor(R.color.text))
-        cb.setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
+        val dd = resources.displayMetrics.density
+        cb.setPadding((8 * dd).toInt(), (4 * dd).toInt(), (8 * dd).toInt(), (4 * dd).toInt())
         return cb
     }
 
     private fun lp(): LayoutParams {
+        val dd = resources.displayMetrics.density
         val p = LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-        p.setMargins(0, dp(2f), 0, dp(4f))
+        p.setMargins(0, (2 * dd).toInt(), 0, (4 * dd).toInt())
         return p
     }
 
