@@ -747,22 +747,23 @@ class OvpnToolsActivity : BaseActivity() {
                     // resolve hostname to IP
                     val ip = java.net.InetAddress.getByName(server).hostAddress ?: server
 
-                    // query ip-api.com (free, no key needed, JSON)
-                    val url = java.net.URL("http://ip-api.com/json/$ip?fields=status,country,countryCode,isp,org,as,query")
-                    val conn = url.openConnection() as java.net.HttpURLConnection
+                    // query ipwho.is (free, HTTPS, no key needed)
+                    val url = java.net.URL("https://ipwho.is/$ip")
+                    val conn = url.openConnection() as javax.net.ssl.HttpsURLConnection
                     conn.connectTimeout = 5000
                     conn.readTimeout = 5000
                     val json = conn.inputStream.bufferedReader().use { it.readText() }
                     conn.disconnect()
 
                     val obj = org.json.JSONObject(json)
-                    if (obj.optString("status") == "success") {
+                    if (obj.optBoolean("success", false)) {
                         val country = obj.optString("country", "?")
-                        val countryCode = obj.optString("countryCode", "?")
-                        val isp = obj.optString("isp", "?")
-                        val org = obj.optString("org", "?")
-                        val asn = obj.optString("as", "?")
-                        val realIp = obj.optString("query", ip)
+                        val countryCode = obj.optString("country_code", "?")
+                        val connObj = obj.optJSONObject("connection")
+                        val isp = connObj?.optString("isp", "?") ?: "?"
+                        val org = connObj?.optString("org", "?") ?: "?"
+                        val asn = "AS${connObj?.optInt("asn", 0) ?: 0}"
+                        val realIp = obj.optString("ip", ip)
 
                         val sb = StringBuilder()
                         sb.append("📍 $server")
