@@ -503,7 +503,52 @@ class OvpnAdminActivity : BaseActivity() {
             .setTitle("$totalDup کانفیگ تکراری پیدا شد")
             .setView(scroll)
             .setPositiveButton(R.string.close, null)
+            .setNeutralButton("🗑 حذف تکراری‌ها") { _, _ -> deleteDuplicates(duplicates) }
             .show()
+    }
+
+    private fun deleteDuplicates(duplicates: Map<Triple<String, String, String>, List<ConfigFingerprint>>) {
+        toast("در حال حذف تکراری‌ها...")
+        Thread {
+            try {
+                val git = git()
+                var deleted = 0
+                val toRemove = mutableListOf<String>()
+
+                for ((_, cfgs) in duplicates) {
+                    // keep first, delete the rest
+                    for (i in 1 until cfgs.size) {
+                        val fn = cfgs[i].fileName
+                        try {
+                            // get current sha then delete from GitHub
+                            val fileData = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn)
+                            if (fileData != null) {
+                                git.deleteFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn, fileData.sha, "admin: remove duplicate $fn")
+                                toRemove.add(fn)
+                                deleted++
+                            }
+                        } catch (_: Exception) {}
+                    }
+                }
+
+                // update index: remove deleted files
+                if (toRemove.isNotEmpty()) {
+                    entries.removeAll(toRemove.toSet())
+                    val newIndex = entries.joinToString("\n") + "\n"
+                    val indexSha = try {
+                        git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)?.sha
+                    } catch (_: Exception) { null }
+                    git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX, newIndex, indexSha, "admin: update index after duplicate removal")
+                }
+
+                main.post {
+                    toast("✅ $deleted فایل تکراری از GitHub حذف شد")
+                    render()
+                }
+            } catch (e: Exception) {
+                main.post { toast("❌ خطا: ${e.message ?: ""}") }
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------ test connection
