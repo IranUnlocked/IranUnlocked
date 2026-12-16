@@ -563,7 +563,33 @@ class OvpnToolsActivity : BaseActivity() {
             .setTitle("$totalDup کانفیگ تکراری پیدا شد")
             .setView(scroll)
             .setPositiveButton(R.string.close, null)
+            .setNeutralButton("🗑 حذف تکراری‌ها") { _, _ -> deleteDuplicates(duplicates) }
             .show()
+    }
+
+    private fun deleteDuplicates(duplicates: Map<Pair<String, String>, List<OvpnFile>>) {
+        var deleted = 0
+        val toRemove = mutableSetOf<Int>()
+        for ((_, cfgs) in duplicates) {
+            // keep first, delete the rest
+            for (i in 1 until cfgs.size) {
+                val idx = configs.indexOf(cfgs[i])
+                if (idx >= 0) {
+                    try {
+                        android.provider.DocumentsContract.deleteDocument(contentResolver, cfgs[i].uri)
+                        toRemove.add(idx)
+                        deleted++
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+        // remove from list in reverse order to keep indices valid
+        for (idx in toRemove.sortedDescending()) {
+            configs.removeAt(idx)
+        }
+        selected.clear()
+        toast("✅ $deleted فایل تکراری حذف شد")
+        render()
     }
 
     // ---- test connection to all servers
