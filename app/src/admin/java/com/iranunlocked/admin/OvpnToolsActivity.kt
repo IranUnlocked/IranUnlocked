@@ -260,6 +260,9 @@ class OvpnToolsActivity : BaseActivity() {
             container.addView(AdminUi.buttonText(this, "🔑  حذف یوزر/پس از ${selected.size} فایل") {
                 removeAuthFromSelected()
             })
+            container.addView(AdminUi.buttonText(this, "🔐  ذخیره یوزر/پس در ${selected.size} فایل") {
+                embedAuthDialog()
+            })
         }
 
         // add more files
@@ -674,6 +677,74 @@ class OvpnToolsActivity : BaseActivity() {
             }
         }
         toast("✅ یوزر/پس از $count فایل حذف شد")
+        render()
+    }
+
+    private fun embedAuthDialog() {
+        val d = resources.displayMetrics.density
+        val pad = (16 * d).toInt()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+        val userInput = EditText(this).apply {
+            hint = "Username"; textSize = 14f; typeface = Ui.regular(this@OvpnToolsActivity)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+        }
+        val passInput = EditText(this).apply {
+            hint = "Password"; textSize = 14f; typeface = Ui.regular(this@OvpnToolsActivity)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        col.addView(userInput)
+        col.addView(passInput)
+
+        AlertDialog.Builder(this)
+            .setTitle("ذخیره یوزر/پس در ${selected.size} فایل")
+            .setMessage("یوزرنیم و پسورد تو فایل‌های انتخابی ذخیره می‌شود و دیگه درخواست نمی‌شود.")
+            .setView(col)
+            .setPositiveButton("🔐 ذخیره") { _, _ ->
+                val user = userInput.text.toString().trim()
+                val pass = passInput.text.toString().trim()
+                if (user.isEmpty() || pass.isEmpty()) { toast("یوزر یا پس خالیه"); return@setPositiveButton }
+                embedAuthInSelected(user, pass)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun embedAuthInSelected(user: String, pass: String) {
+        var count = 0
+        for (i in selected) {
+            val cfg = configs[i]
+            val lines = cfg.content.lines().toMutableList()
+
+            // 1) remove existing <auth-user-pass> block if any
+            val out = mutableListOf<String>()
+            var inBlock = false
+            for (line in lines) {
+                val t = line.trim()
+                if (t == "<auth-user-pass>") { inBlock = true; continue }
+                if (inBlock) { if (t == "</auth-user-pass>") inBlock = false; continue }
+                out.add(line)
+            }
+
+            // 2) remove standalone "auth-user-pass" directive (without inline block)
+            val cleaned = out.filter { it.trim() != "auth-user-pass" }.toMutableList()
+
+            // 3) add inline auth-user-pass block
+            cleaned.add("<auth-user-pass>")
+            cleaned.add(user)
+            cleaned.add(pass)
+            cleaned.add("</auth-user-pass>")
+
+            val newContent = cleaned.joinToString("\n")
+            try {
+                contentResolver.openOutputStream(cfg.uri, "wt")?.use { it.write(newContent.toByteArray()) }
+                configs[i] = cfg.copy(content = newContent)
+                count++
+            } catch (_: Exception) {}
+        }
+        toast("✅ یوزر/پس در $count فایل ذخیره شد")
         render()
     }
 
