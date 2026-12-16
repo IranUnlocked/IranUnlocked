@@ -567,7 +567,7 @@ class OvpnToolsActivity : BaseActivity() {
             .show()
     }
 
-    private fun deleteDuplicates(duplicates: Map<Pair<String, String>, List<OvpnFile>>) {
+    private fun deleteDuplicates(duplicates: Map<Triple<String, String, String>, List<OvpnFile>>) {
         var deleted = 0
         val toRemove = mutableSetOf<Int>()
         for ((_, cfgs) in duplicates) {
