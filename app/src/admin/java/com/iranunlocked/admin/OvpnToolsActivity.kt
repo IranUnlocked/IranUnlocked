@@ -248,6 +248,9 @@ class OvpnToolsActivity : BaseActivity() {
         container.addView(AdminUi.buttonText(this, "🔌  تست اتصال همه") { testAllConnections() })
 
         if (selected.isNotEmpty()) {
+            container.addView(AdminUi.buttonText(this, "☁️  ارسال ${selected.size} فایل به ساب GitHub") {
+                confirmUploadToSub()
+            })
             container.addView(AdminUi.buttonText(this, "🔒  حذف persist-key/tun از ${selected.size} فایل") {
                 removePersistFromSelected()
             })
@@ -644,5 +647,64 @@ class OvpnToolsActivity : BaseActivity() {
         }
         toast("✅ یوزر/پس از $count فایل حذف شد")
         render()
+    }
+
+    // ---- upload selected configs to GitHub Sub repo (encrypted)
+
+    private fun confirmUploadToSub() {
+        val list = selected.map { configs[it] }
+        val names = list.joinToString("\n") { "• ${it.displayName}" }
+        AlertDialog.Builder(this)
+            .setTitle("ارسال ${list.size} فایل به ساب GitHub")
+            .setMessage("فایل‌ها رمزنگاری و آپلود می‌شوند:\n\n$names")
+            .setPositiveButton("☁️ ارسال") { _, _ -> uploadToSub(list) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun uploadToSub(list: List<OvpnFile>) {
+        toast("در حال ارسال...")
+        Thread {
+            try {
+                val git = AdminGit(this)
+                // load current index
+                val indexData = try {
+                    git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)
+                } catch (_: Exception) { null }
+                val entries = (indexData?.text ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+
+                for ((i, cfg) in list.withIndex()) {
+                    val fileName = normalizeFileName(cfg.displayName)
+                    val enc = com.iranunlocked.vpn.core.CfgCrypt.encrypt(cfg.content)
+                    git.putFile(
+                        AdminConfig.SUB_REPO,
+                        AdminConfig.OVPN_DIR + fileName,
+                        enc, null,
+                        "admin: add $fileName"
+                    )
+                    if (fileName !in entries) entries.add(fileName)
+                    main.post { toast("${i + 1} / ${list.size}: $fileName ✅") }
+                }
+
+                // update index
+                val newIndex = entries.joinToString("\n") + "\n"
+                val indexSha = try {
+                    git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)?.sha
+                } catch (_: Exception) { null }
+                git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX, newIndex, indexSha, "admin: update ovpn index")
+
+                main.post { toast("✅ ${list.size} فایل به ساب ارسال شد") }
+            } catch (e: Exception) {
+                main.post { toast("❌ خطا: ${e.message ?: ""}") }
+            }
+        }.start()
+    }
+
+    private fun normalizeFileName(name: String): String {
+        var n = name.trim()
+        if (!n.endsWith(".ovpn", true) && !n.endsWith(".conf", true)) {
+            n = n.substringBeforeLast('.') + ".ovpn"
+        }
+        return n.replace(Regex("[^a-zA-Z0-9._\\-]"), "_")
     }
 }
