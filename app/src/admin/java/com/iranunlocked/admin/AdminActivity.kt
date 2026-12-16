@@ -69,6 +69,7 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_code_gen) { open(CodeGenActivity::class.java) })
         col.addView(item(R.string.admin_subs) { open(SubsAdminActivity::class.java) })
         col.addView(item(R.string.admin_ovpn) { open(OvpnAdminActivity::class.java) })
+        col.addView(item(R.string.admin_ovpn_tools) { open(OvpnToolsActivity::class.java) })
         col.addView(item(R.string.admin_notice) { open(NoticeActivity::class.java) })
         col.addView(item(R.string.admin_server_check) { open(ServerCheckActivity::class.java) })
         col.addView(item(R.string.admin_proxy_sources) { open(ProxySourceActivity::class.java) })

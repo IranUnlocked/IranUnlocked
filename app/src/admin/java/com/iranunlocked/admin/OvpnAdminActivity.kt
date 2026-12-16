@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.ui.BaseActivity
@@ -67,6 +68,10 @@ class OvpnAdminActivity : BaseActivity() {
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_decrypt_selected, selected.size)) { confirmDecryptSelected() })
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
         }
+        // duplicate check button
+        if (entries.size >= 2) {
+            container.addView(AdminUi.buttonText(this, "🔍 بررسی تکراری‌ها") { checkDuplicates() })
+        }
         for (name in entries.toList()) container.addView(row(name))
     }
 
@@ -95,12 +100,13 @@ class OvpnAdminActivity : BaseActivity() {
         t.setPadding((8 * d).toInt(), 0, 0, 0)
         t.setOnClickListener {
             AlertDialog.Builder(this).setTitle(name)
-                .setItems(arrayOf(getString(R.string.admin_rename), getString(R.string.admin_view_decoded), getString(R.string.admin_download), getString(R.string.delete))) { _, w ->
+                .setItems(arrayOf(getString(R.string.admin_ovpn_edit), getString(R.string.admin_rename), getString(R.string.admin_view_decoded), getString(R.string.admin_download), getString(R.string.delete))) { _, w ->
                     when (w) {
-                        0 -> renameDialog(name)
-                        1 -> viewDecoded(name)
-                        2 -> downloadConfig(name)
-                        3 -> delete(listOf(name))
+                        0 -> editConfig(name)
+                        1 -> renameDialog(name)
+                        2 -> viewDecoded(name)
+                        3 -> downloadConfig(name)
+                        4 -> delete(listOf(name))
                     }
                 }.show()
         }
@@ -412,5 +418,106 @@ class OvpnAdminActivity : BaseActivity() {
                 main.post { toast(getString(R.string.admin_saved)); selected.clear(); load() }
             } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
         }.start()
+    }
+
+    // ------------------------------------------------------------ edit config
+
+    private val REQ_EDIT = 994
+
+    private fun editConfig(name: String) {
+        startActivityForResult(
+            Intent(this, OvpnEditActivity::class.java).putExtra(OvpnEditActivity.EXTRA_FILENAME, name),
+            REQ_EDIT
+        )
+    }
+
+    // ------------------------------------------------------------ duplicate check
+
+    /** Data class holding key fields of a parsed ovpn config */
+    private data class ConfigFingerprint(
+        val server: String,
+        val port: String,
+        val username: String,
+        val password: String,
+        val fileName: String
+    )
+
+    private fun checkDuplicates() {
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val git = git()
+                val fingerprints = mutableListOf<ConfigFingerprint>()
+                for ((i, fn) in entries.withIndex()) {
+                    main.post { toast("بررسی ${i + 1} / ${entries.size}") }
+                    try {
+                        val raw = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn)?.text ?: continue
+                        val plain = com.iranunlocked.vpn.core.CfgCrypt.open(raw)
+                        val remote = extractRemote(plain)
+                        val auth = extractAuth(plain)
+                        fingerprints.add(ConfigFingerprint(remote.first, remote.second, auth.first, auth.second, fn))
+                    } catch (_: Exception) {}
+                }
+
+                // group by server+user+pass
+                val groups = fingerprints.groupBy { Triple(it.server.lowercase(), it.username, it.password) }
+                val duplicates = groups.filter { it.value.size > 1 }
+
+                main.post {
+                    if (duplicates.isEmpty()) {
+                        toast("✅ کانفیگ تکراری پیدا نشد")
+                    } else {
+                        showDuplicatesDialog(duplicates)
+                    }
+                }
+            } catch (e: Exception) {
+                main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
+            }
+        }.start()
+    }
+
+    private fun showDuplicatesDialog(duplicates: Map<Triple<String, String, String>, List<ConfigFingerprint>>) {
+        val sb = StringBuilder()
+        var totalDup = 0
+        for ((key, configs) in duplicates) {
+            sb.append("🔴 سرور: ${key.first}")
+            if (key.second.isNotEmpty()) sb.append(" | یوزر: ${key.second}")
+            sb.append("\nفایل‌ها:\n")
+            for (c in configs) sb.append("  • ${c.fileName}\n")
+            sb.append("\n")
+            totalDup += configs.size - 1 // extra copies
+        }
+
+        val d = resources.displayMetrics.density
+        val tv = TextView(this)
+        tv.text = sb.toString().trim()
+        tv.textSize = 13f
+        tv.typeface = Ui.regular(this)
+        tv.setTextColor(getColor(R.color.text))
+        tv.textDirection = android.view.View.TEXT_DIRECTION_LTR
+        tv.setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
+        val scroll = ScrollView(this)
+        scroll.addView(tv)
+
+        AlertDialog.Builder(this)
+            .setTitle("$totalDup کانفیگ تکراری پیدا شد")
+            .setView(scroll)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    // ------------------------------------------------------------ test connection
+
+    private fun extractRemote(text: String): Pair<String, String> {
+        val line = text.lineSequence().map { it.trim() }
+            .firstOrNull { it.startsWith("remote ") } ?: return "" to ""
+        val parts = line.split(Regex("\\s+"))
+        return (parts.getOrNull(1) ?: "") to (parts.getOrNull(2) ?: "1194")
+    }
+
+    private fun extractAuth(text: String): Pair<String, String> {
+        val match = Regex("(?s)<auth-user-pass>(.*?)</auth-user-pass>").find(text) ?: return "" to ""
+        val lines = match.groupValues[1].lines().map { it.trim() }.filter { it.isNotEmpty() }
+        return (lines.getOrNull(0) ?: "") to (lines.getOrNull(1) ?: "")
     }
 }

@@ -297,6 +297,8 @@
     <string name="admin_extend_30">تمدید ۳۰ روز</string>
     <string name="admin_extend_custom">تمدید سفارشی…</string>
     <string name="admin_revoke">لغو فعال‌سازی</string>
+    <string name="admin_ovpn_tools">ابزار کانفیگ OpenVPN</string>
+    <string name="admin_ovpn_edit">ویرایش کانفیگ</string>
     <string name="close">بستن</string>
     <string name="ping">پینگ</string>
     <string name="change">تغییر</string>
