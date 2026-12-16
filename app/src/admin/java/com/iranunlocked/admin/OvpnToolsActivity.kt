@@ -32,6 +32,7 @@ class OvpnToolsActivity : BaseActivity() {
     private var treeUri: Uri? = null
     private var configs = mutableListOf<OvpnFile>()
     private val selected = linkedSetOf<Int>() // indices
+    private val token by lazy { AdminStore.token(this) }
 
     data class OvpnFile(
         val docId: String,
@@ -247,6 +248,7 @@ class OvpnToolsActivity : BaseActivity() {
         // action buttons
         container.addView(AdminUi.buttonText(this, "🔍  بررسی تکراری‌ها") { checkDuplicates() })
         container.addView(AdminUi.buttonText(this, "🔌  تست اتصال همه") { testAllConnections() })
+        container.addView(AdminUi.buttonText(this, "🌐  شناسایی سرورها (IP/شرکت/کشور)") { identifyServers() })
 
         if (selected.isNotEmpty()) {
             container.addView(AdminUi.buttonText(this, "☁️  ارسال ${selected.size} فایل به ساب GitHub") {
@@ -667,7 +669,7 @@ class OvpnToolsActivity : BaseActivity() {
         toast("در حال ارسال...")
         Thread {
             try {
-                val git = AdminGit(this)
+                val git = AdminGit(token)
                 // load current index
                 val indexData = try {
                     git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)
@@ -699,6 +701,130 @@ class OvpnToolsActivity : BaseActivity() {
                 main.post { toast("❌ خطا: ${e.message ?: ""}") }
             }
         }.start()
+    }
+
+    // ---- identify servers: resolve IP, lookup ISP/org/country via ip-api.com
+
+    private fun identifyServers() {
+        toast("شناسایی سرورها شروع شد...")
+        Thread {
+            val results = mutableListOf<String>()
+            val seen = mutableSetOf<String>() // avoid duplicate lookups for same server
+            for (cfg in configs) {
+                val server = cfg.server
+                if (server.isEmpty()) continue
+                if (server in seen) continue
+                seen.add(server)
+
+                main.post { toast("بررسی $server ...") }
+
+                try {
+                    // resolve hostname to IP
+                    val ip = java.net.InetAddress.getByName(server).hostAddress ?: server
+
+                    // query ip-api.com (free, no key needed, JSON)
+                    val url = java.net.URL("http://ip-api.com/json/$ip?fields=status,country,countryCode,isp,org,as,query")
+                    val conn = url.openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 5000
+                    conn.readTimeout = 5000
+                    val json = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+
+                    val obj = org.json.JSONObject(json)
+                    if (obj.optString("status") == "success") {
+                        val country = obj.optString("country", "?")
+                        val countryCode = obj.optString("countryCode", "?")
+                        val isp = obj.optString("isp", "?")
+                        val org = obj.optString("org", "?")
+                        val asn = obj.optString("as", "?")
+                        val realIp = obj.optString("query", ip)
+
+                        val sb = StringBuilder()
+                        sb.append("📍 $server")
+                        if (server != realIp) sb.append(" → $realIp")
+                        sb.append("\n   🏳 کشور: $country ($countryCode)")
+                        sb.append("\n   🏢 ISP: $isp")
+                        if (org != isp) sb.append("\n   🏭 سازمان: $org")
+                        sb.append("\n   🔗 AS: $asn")
+
+                        // try to detect known VPN providers
+                        val lower = "$isp $org $asn".lowercase()
+                        val provider = detectProvider(lower)
+                        if (provider != null) sb.append("\n   🛡️ سرویس: $provider")
+
+                        results.add(sb.toString())
+                    } else {
+                        results.add("⚠️ $server → اطلاعاتی یافت نشد")
+                    }
+
+                    // ip-api rate limit: max 45/min for free
+                    Thread.sleep(1500)
+                } catch (e: Exception) {
+                    results.add("❌ $server → ${e.message ?: "خطا"}")
+                }
+            }
+            main.post { showIdentifyResults(results) }
+        }.start()
+    }
+
+    private fun detectProvider(text: String): String? {
+        val providers = mapOf(
+            "windscribe" to "Windscribe",
+            "ghost" to "GhostPath / GhostVPN",
+            "vpngate" to "VPN Gate",
+            "mullvad" to "Mullvad",
+            "nordvpn" to "NordVPN",
+            "expressvpn" to "ExpressVPN",
+            "surfshark" to "Surfshark",
+            "protonvpn" to "ProtonVPN",
+            "proton" to "ProtonVPN",
+            "cyberghost" to "CyberGhost",
+            "private internet" to "PIA",
+            "pia" to "PIA",
+            "ipvanish" to "IPVanish",
+            "tunnelbear" to "TunnelBear",
+            "hotspot shield" to "Hotspot Shield",
+            "hola" to "Hola VPN",
+            "hide.me" to "Hide.me",
+            "vypr" to "VyprVPN",
+            "strongvpn" to "StrongVPN",
+            "astrill" to "Astrill",
+            "torguard" to "TorGuard",
+            "perfect privacy" to "Perfect Privacy",
+            "ovpn.com" to "OVPN",
+            "azirevpn" to "AzireVPN",
+            "airvpn" to "AirVPN",
+            "m247" to "M247 (زیرساخت VPN)",
+            "datacamp" to "DataCamp (زیرساخت VPN)",
+            "choopa" to "Choopa/Vultr (VPS)",
+            "digitalocean" to "DigitalOcean (VPS)",
+            "amazon" to "AWS (VPS)",
+            "hetzner" to "Hetzner (VPS)",
+            "ovh" to "OVH (VPS)",
+            "linode" to "Linode (VPS)",
+            "contabo" to "Contabo (VPS)",
+        )
+        for ((key, name) in providers) {
+            if (key in text) return name
+        }
+        return null
+    }
+
+    private fun showIdentifyResults(results: List<String>) {
+        val d = resources.displayMetrics.density
+        val tv = TextView(this).apply {
+            text = results.joinToString("\n\n"); textSize = 12f
+            typeface = Ui.regular(this@OvpnToolsActivity)
+            setTextColor(getColor(R.color.text))
+            textDirection = View.TEXT_DIRECTION_LTR
+            setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
+        }
+        val scroll = ScrollView(this); scroll.addView(tv)
+        AlertDialog.Builder(this)
+            .setTitle("🌐 شناسایی ${results.size} سرور")
+            .setView(scroll)
+            .setPositiveButton(R.string.close, null)
+            .show()
     }
 
     private fun normalizeFileName(name: String): String {
