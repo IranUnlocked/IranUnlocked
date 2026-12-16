@@ -342,6 +342,10 @@ class OvpnToolsActivity : BaseActivity() {
         val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL
         box.setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0)
 
+        box.addView(AdminUi.label(this, "نام فایل"))
+        val etFileName = AdminUi.edit(this, "server.ovpn", cfg.displayName, ltr = true)
+        box.addView(etFileName)
+
         box.addView(AdminUi.label(this, "اسم نمایشی"))
         val etName = AdminUi.edit(this, "اسم سرور", cfg.friendlyName, ltr = true)
         box.addView(etName)
@@ -376,15 +380,17 @@ class OvpnToolsActivity : BaseActivity() {
         box.addView(cbInline)
 
         val cbPersistKey = CheckBox(this).apply {
-            text = "persist-key"; isChecked = cfg.hasPersistKey
-            textSize = 13f; typeface = Ui.regular(this@OvpnToolsActivity)
+            text = "نگه‌داشتن کلید (persist-key) — کلید رمزنگاری بعد قطع حفظ بشه"
+            isChecked = cfg.hasPersistKey
+            textSize = 12f; typeface = Ui.regular(this@OvpnToolsActivity)
             setTextColor(getColor(R.color.text))
         }
         box.addView(cbPersistKey)
 
         val cbPersistTun = CheckBox(this).apply {
-            text = "persist-tun"; isChecked = cfg.hasPersistTun
-            textSize = 13f; typeface = Ui.regular(this@OvpnToolsActivity)
+            text = "نگه‌داشتن تونل (persist-tun) — تونل بعد قطع باز بمونه"
+            isChecked = cfg.hasPersistTun
+            textSize = 12f; typeface = Ui.regular(this@OvpnToolsActivity)
             setTextColor(getColor(R.color.text))
         }
         box.addView(cbPersistTun)
@@ -399,6 +405,7 @@ class OvpnToolsActivity : BaseActivity() {
 
         AlertDialog.Builder(this).setTitle(cfg.displayName).setView(scroll)
             .setPositiveButton("💾 ذخیره") { _, _ ->
+                val newFileName = etFileName.text.toString().trim()
                 val newContent = applyEdits(
                     cfg.content,
                     etName.text.toString().trim(),
@@ -411,10 +418,28 @@ class OvpnToolsActivity : BaseActivity() {
                     cbPersistKey.isChecked,
                     cbPersistTun.isChecked
                 )
+                // rename file if name changed
+                if (newFileName.isNotEmpty() && newFileName != cfg.displayName) {
+                    renameFile(index, newFileName)
+                }
                 saveFile(index, newContent)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    // ---- rename file on device
+    private fun renameFile(index: Int, newName: String) {
+        try {
+            val cfg = configs[index]
+            val result = DocumentsContract.renameDocument(contentResolver, cfg.uri, newName)
+            if (result != null) {
+                configs[index] = cfg.copy(displayName = newName, uri = result)
+                toast("📝 نام فایل تغییر کرد: $newName")
+            }
+        } catch (e: Exception) {
+            toast("⚠️ تغییر نام فایل نشد: ${e.message}")
+        }
     }
 
     // ---- apply edits to config text
