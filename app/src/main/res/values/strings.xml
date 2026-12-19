@@ -146,7 +146,7 @@
     <string name="ovpn_tap_unsupported">کانفیگ‌های TAP در اندروید پشتیبانی نمی‌شوند</string>
     <string name="ovpn_auth_failed">نام کاربری یا رمز عبور OpenVPN اشتباه است</string>
     <string name="ovpn_auth_needed">این کانفیگ نام کاربری و رمز لازم دارد</string>
-    <string name="ovpn_all_servers_removed">همه سرورها خراب بودند و حذف شدند</string>
+    <string name="ovpn_server_not_working">این سرور روی اینترنت شما کار نمی‌کند، سرور دیگری انتخاب کنید</string>
     <string name="ovpn_failed">اتصال OpenVPN برقرار نشد</string>
     <string name="import_ovpn">ورود فایل ‎.ovpn</string>
     <string name="import_ovpn_folder">ورود پوشه (همه فایل‌ها)</string>

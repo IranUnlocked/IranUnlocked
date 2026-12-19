@@ -405,36 +405,20 @@ class OpenVpnService : VpnService() {
     }
 
     /**
-     * Auth failure: remove the dead server profile and automatically try the next available one.
-     * If no servers remain, report the error and stop.
+     * Auth failure: silently remove the dead server and stop with a user-friendly message.
+     * No error shown — just tells the user to pick another server.
      */
     private fun removeAndTryNext(err: String) {
         if (stopping) return
         val store = Store.get(this)
         val dead = profile ?: run { fail(err); return }
-        val deadName = dead.name
-        // remove the dead profile and its config file
+        // silently remove the dead profile and its config file
         OvpnConfig.delete(this, dead.id)
         store.saveProfiles(store.profiles().filter { it.id != dead.id })
-        Log.i(TAG, "auto-removed auth-failed server: $deadName")
-        // pick the next OpenVPN server
-        val next = store.profiles().filter { it.isOpenVpn }.firstOrNull()
-        if (next == null) {
-            fail(getString(R.string.ovpn_all_servers_removed))
-            return
-        }
-        // connect to the next server
-        store.selectedId = next.id
-        profile = next
-        reconnectAttempts = 0
-        VpnState.set(VpnState.Status.CONNECTING, next.name, "⚠ $deadName — ${getString(R.string.ovpn_auth_failed)}")
-        main.post { goForeground(next.name, connected = false) }
-        val gen = ++generation
-        worker.execute {
-            try { Thread.sleep(1000) } catch (_: Exception) { }
-            if (gen != generation || stopping) return@execute
-            try { killProcess(); run(next, gen) } catch (e: Throwable) { if (gen == generation && !stopping) onProcessDied() }
-        }
+        store.selectedId = null
+        Log.i(TAG, "auto-removed auth-failed server: ${dead.name}")
+        // stop with a friendly message — no error
+        stopVpn(getString(R.string.ovpn_server_not_working))
     }
 
     private fun fail(msg: String) {
