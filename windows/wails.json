@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "IranUnlocked",
+  "outputfilename": "IranUnlocked",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "author": {
+    "name": "IranUnlocked"
+  },
+  "info": {
+    "companyName": "IranUnlocked",
+    "productName": "IranUnlocked",
+    "productVersion": "1.0.0",
+    "copyright": "2026 IranUnlocked",
+    "comments": "VPN Client for Windows"
+  }
+}

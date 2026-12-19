@@ -1,0 +1,52 @@
+name: Windows Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Install frontend dependencies
+        working-directory: windows
+        run: echo "No frontend build needed (plain HTML/CSS/JS)"
+
+      - name: Build Windows App
+        working-directory: windows
+        run: |
+          go mod tidy
+          wails build -platform windows/amd64 -clean
+
+      - name: Get version
+        id: version
+        run: |
+          $date = Get-Date -Format "yyyy.MM.dd"
+          echo "VERSION=$date" >> $env:GITHUB_OUTPUT
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IranUnlocked-Windows-${{ steps.version.outputs.VERSION }}
+          path: windows/build/bin/IranUnlocked.exe
+
+      - name: Create Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-${{ steps.version.outputs.VERSION }}-${{ github.run_number }}
+          name: IranUnlocked Windows v${{ steps.version.outputs.VERSION }}
+          files: windows/build/bin/IranUnlocked.exe
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
