@@ -426,6 +426,65 @@ body.state-connecting .status-text { color: var(--mid); }
   padding: 6px 12px; cursor: pointer;
 }
 
+/* ========== SETTINGS SECTION ========== */
+.settings-section-title {
+  font-size: 12px; font-weight: 700; color: var(--accent);
+  text-transform: uppercase; letter-spacing: 1px;
+  padding: 8px 0 4px; margin-top: 8px;
+}
+.settings-section-title:first-child { margin-top: 0; }
+
+/* Language toggle */
+.lang-toggle, .theme-toggle {
+  display: flex; background: var(--card2); border-radius: 20px;
+  overflow: hidden; cursor: pointer;
+}
+.lang-opt, .theme-opt {
+  padding: 6px 14px; font-size: 13px; font-weight: 600;
+  transition: all 0.3s;
+  color: var(--text2);
+}
+.lang-opt.active, .theme-opt.active {
+  background: var(--primary); color: #fff;
+  border-radius: 20px;
+}
+
+/* ========== HELP PAGE ========== */
+.help-body { }
+.help-item {
+  background: var(--card); border-radius: 12px;
+  padding: 14px 16px; margin-bottom: 10px;
+}
+.help-q { font-size: 14px; font-weight: 700; margin-bottom: 6px; color: var(--accent); }
+.help-a { font-size: 13px; color: var(--text2); line-height: 1.7; }
+
+/* ========== LIGHT THEME ========== */
+body.theme-light {
+  --bg: #F5F5F5;
+  --card: #FFFFFF;
+  --card2: #EBEBEB;
+  --text: #1A1A1A;
+  --text2: #666;
+}
+body.theme-light .page-header { border-bottom-color: #ddd; }
+body.theme-light .setting-row { border-bottom-color: #eee; }
+body.theme-light .bottom-bar { border-top-color: #ddd; }
+body.theme-light .server-card {
+  background: linear-gradient(135deg, #fff, #f0f0f0);
+  border-color: #ddd;
+}
+body.theme-light .server-card:hover { background: linear-gradient(135deg, #f8f8f8, #eee); }
+body.theme-light .connect-btn {
+  background: radial-gradient(circle at 40% 40%, #fff, #e8e8e8);
+  border-color: #ccc;
+}
+body.theme-light .stat-bars span { background: #ccc; }
+body.theme-light .sheet-handle { background: #ccc; }
+body.theme-light .text-input { border-color: #ddd; }
+body.theme-light .text-input::placeholder { color: #aaa; }
+body.theme-light .slider { background: #ccc; }
+body.theme-light .proto-btn { background: rgba(200,100,100,0.1); }
+
 /* ========== TOAST ========== */
 .toast {
   position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);

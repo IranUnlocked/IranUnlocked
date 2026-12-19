@@ -16,16 +16,16 @@ func main() {
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:     "IranUnlocked",
-		Width:     420,
-		Height:    740,
-		MinWidth:  380,
-		MinHeight: 600,
+		Title:            "IranUnlocked",
+		Width:            420,
+		Height:           740,
+		DisableResize:    true,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		OnStartup:  app.startup,
-		OnShutdown: app.shutdown,
+		OnStartup:     app.startup,
+		OnShutdown:    app.shutdown,
+		OnBeforeClose: app.beforeClose,
 		Bind: []interface{}{
 			app,
 		},

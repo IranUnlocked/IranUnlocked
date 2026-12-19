@@ -131,7 +131,15 @@
   </div>
   <div class="sheet-item" onclick="closeMenu(); openPage('feedbackPage')">
     <div class="sheet-chip" style="background:rgba(224,162,58,0.18)"><svg viewBox="0 0 24 24" fill="none" stroke="#E0A23A" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
-    <span>ارسال بازخورد</span>
+    <span data-i18n="feedback">ارسال بازخورد</span>
+  </div>
+  <div class="sheet-item" onclick="closeMenu(); openTelegramChannel()">
+    <div class="sheet-chip" style="background:rgba(0,136,204,0.18)"><svg viewBox="0 0 24 24" fill="#0088CC"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg></div>
+    <span data-i18n="telegram_channel">کانال تلگرام</span>
+  </div>
+  <div class="sheet-item" onclick="closeMenu(); openPage('helpPage')">
+    <div class="sheet-chip" style="background:rgba(156,120,243,0.18)"><svg viewBox="0 0 24 24" fill="none" stroke="#9C78F3" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+    <span data-i18n="help">راهنما</span>
   </div>
 </div>
 
@@ -215,22 +223,66 @@
     <button class="back-btn" onclick="closePage('settingsPage')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
-    <span class="page-title">تنظیمات</span>
+    <span class="page-title" data-i18n="settings">تنظیمات</span>
   </div>
   <div class="page-body">
+    <div class="settings-section-title" data-i18n="appearance">ظاهر</div>
+    <div class="setting-row">
+      <span data-i18n="language">زبان</span>
+      <div class="lang-toggle" id="langToggle" onclick="toggleLanguage()">
+        <span class="lang-opt" id="langFa">فا</span>
+        <span class="lang-opt" id="langEn">En</span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span data-i18n="theme">تم</span>
+      <div class="theme-toggle" id="themeToggle" onclick="toggleTheme()">
+        <span class="theme-opt" id="themeDark">🌙</span>
+        <span class="theme-opt" id="themeLight">☀️</span>
+      </div>
+    </div>
+    <div class="settings-section-title" data-i18n="connection">اتصال</div>
     <div class="setting-row">
       <span>Kill Switch</span>
       <label class="toggle"><input type="checkbox" id="setKillSwitch"><span class="slider"></span></label>
     </div>
     <div class="setting-row">
-      <span>اتصال مجدد خودکار</span>
+      <span data-i18n="auto_reconnect">اتصال مجدد خودکار</span>
       <label class="toggle"><input type="checkbox" id="setAutoReconnect"><span class="slider"></span></label>
     </div>
     <div class="setting-row">
-      <span>اجرا در استارت‌آپ</span>
+      <span data-i18n="auto_start">اجرا در استارت‌آپ</span>
       <label class="toggle"><input type="checkbox" id="setAutoStart"><span class="slider"></span></label>
     </div>
-    <button class="primary-btn full-btn" onclick="saveSettings()" style="margin-top:20px">ذخیره</button>
+    <button class="primary-btn full-btn" onclick="saveSettings()" style="margin-top:20px" data-i18n="save">ذخیره</button>
+  </div>
+</div>
+
+<!-- ========== HELP PAGE ========== -->
+<div class="sub-page" id="helpPage">
+  <div class="page-header">
+    <button class="back-btn" onclick="closePage('helpPage')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <span class="page-title" data-i18n="help">راهنما</span>
+  </div>
+  <div class="page-body help-body">
+    <div class="help-item">
+      <div class="help-q" data-i18n="help_q1">چگونه فعال‌سازی کنم؟</div>
+      <div class="help-a" data-i18n="help_a1">کد دستگاه خود را از بخش فعال‌سازی کپی کنید و در ربات تلگرام وارد کنید. ربات یک کد فعال‌سازی برای شما ارسال می‌کند.</div>
+    </div>
+    <div class="help-item">
+      <div class="help-q" data-i18n="help_q2">چگونه ساب اضافه کنم؟</div>
+      <div class="help-a" data-i18n="help_a2">از بخش ساب‌اسکریپشن‌ها، نام و لینک ساب خود را وارد کرده و دکمه افزودن را بزنید.</div>
+    </div>
+    <div class="help-item">
+      <div class="help-q" data-i18n="help_q3">تفاوت V2Ray و OpenVPN چیست؟</div>
+      <div class="help-a" data-i18n="help_a3">V2Ray سریع‌تر و برای عبور از فیلترینگ بهینه‌تر است. OpenVPN پایدارتر اما کندتر است.</div>
+    </div>
+    <div class="help-item">
+      <div class="help-q" data-i18n="help_q4">Kill Switch چیست؟</div>
+      <div class="help-a" data-i18n="help_a4">با فعال کردن Kill Switch در صورت قطع شدن VPN، اینترنت شما به طور خودکار قطع می‌شود تا IP واقعی شما لو نرود.</div>
+    </div>
   </div>
 </div>
 

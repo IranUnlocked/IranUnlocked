@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"strings"
+	"os/exec"
 	"time"
 
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/activation"
@@ -288,17 +288,7 @@ func (a *App) CheckServerHealth(ids []string) {
 // ---------- Worker URL ----------
 
 func (a *App) GetDeviceCode() string {
-	code := activation.GetDeviceID()
-	// format like Android: insert dashes every 4 chars
-	var formatted []string
-	for i := 0; i < len(code); i += 4 {
-		end := i + 4
-		if end > len(code) {
-			end = len(code)
-		}
-		formatted = append(formatted, code[i:end])
-	}
-	return strings.Join(formatted, "-")
+	return activation.FormatDeviceCode()
 }
 
 func (a *App) FetchWorkerURL() string {
@@ -309,4 +299,55 @@ func (a *App) FetchWorkerURL() string {
 	}
 	a.store.SetWorkerURL(url)
 	return url
+}
+
+// ---------- Tray / Window ----------
+
+// beforeClose intercepts the window close button — hides to tray instead of quitting.
+func (a *App) beforeClose(ctx context.Context) (prevent bool) {
+	runtime.WindowHide(a.ctx)
+	return true // prevent actual close
+}
+
+// ShowWindow is called from systray "Show" action or from JS
+func (a *App) ShowWindow() {
+	runtime.WindowShow(a.ctx)
+}
+
+// QuitApp actually quits
+func (a *App) QuitApp() {
+	a.Disconnect()
+	runtime.Quit(a.ctx)
+}
+
+// ---------- Telegram Desktop ----------
+
+// OpenTelegramBot tries Telegram Desktop first (tg:// URI), falls back to browser
+func (a *App) OpenTelegramBot() {
+	deviceCode := activation.DeviceCode()
+	tgURI := fmt.Sprintf("tg://resolve?domain=%s&start=%s", "IranUnlocked_bot", deviceCode)
+	webURL := fmt.Sprintf("https://t.me/%s?start=%s", "IranUnlocked_bot", deviceCode)
+
+	// Try tg:// URI first (opens Telegram Desktop if installed)
+	err := exec.Command("cmd", "/c", "start", "", tgURI).Start()
+	if err != nil {
+		// Fallback to browser
+		runtime.BrowserOpenURL(a.ctx, webURL)
+	}
+}
+
+// OpenTelegramChannel opens the channel in Telegram Desktop or browser
+func (a *App) OpenTelegramChannel() {
+	tgURI := "tg://resolve?domain=IranUnlocked_channel"
+	webURL := "https://t.me/IranUnlocked_channel"
+
+	err := exec.Command("cmd", "/c", "start", "", tgURI).Start()
+	if err != nil {
+		runtime.BrowserOpenURL(a.ctx, webURL)
+	}
+}
+
+// OpenURL opens a URL in the default browser
+func (a *App) OpenURL(url string) {
+	runtime.BrowserOpenURL(a.ctx, url)
 }

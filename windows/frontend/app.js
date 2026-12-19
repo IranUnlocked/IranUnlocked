@@ -9,6 +9,269 @@ let currentProtocol = 'v2ray'; // 'v2ray' | 'openvpn'
 let selectedServerID = '';
 let profiles = [];
 let subscriptions = [];
+let currentLang = 'fa'; // 'fa' | 'en'
+let currentTheme = 'dark'; // 'dark' | 'light'
+
+// ========== i18n ==========
+const i18n = {
+  fa: {
+    disconnected: 'قطع شده',
+    connected: 'متصل شد',
+    connecting: 'در حال اتصال...',
+    no_server: 'سرور انتخاب نشده',
+    change: 'تغییر',
+    refresh_sub: 'بروزرسانی ساب',
+    auto_connect: 'اتصال خودکار',
+    not_activated: 'فعال نشده',
+    menu: 'منو',
+    servers: 'سرورها',
+    subscriptions: 'ساب‌اسکریپشن‌ها',
+    activation: 'فعال‌سازی',
+    settings: 'تنظیمات',
+    downloads: 'دانلودها',
+    feedback: 'ارسال بازخورد',
+    telegram_channel: 'کانال تلگرام',
+    help: 'راهنما',
+    protocol: 'پروتکل',
+    appearance: 'ظاهر',
+    language: 'زبان',
+    theme: 'تم',
+    connection: 'اتصال',
+    auto_reconnect: 'اتصال مجدد خودکار',
+    auto_start: 'اجرا در استارت‌آپ',
+    save: 'ذخیره',
+    download: 'دانلود',
+    upload: 'آپلود',
+    ping: 'پینگ',
+    device_code: 'کد دستگاه',
+    copy: 'کپی',
+    get_code: 'دریافت کد از ربات',
+    paste: 'پیست',
+    activate: 'فعال‌سازی',
+    act_help: 'کد دستگاه خود را کپی کنید و در ربات تلگرام وارد کنید تا کد فعال‌سازی دریافت کنید.',
+    act_placeholder: 'کد فعال‌سازی را اینجا وارد کنید',
+    sub_name: 'نام ساب',
+    sub_url: 'لینک ساب',
+    add: 'افزودن',
+    update: 'بروزرسانی',
+    delete: 'حذف',
+    no_server_added: 'سروری اضافه نشده',
+    add_sub_first: 'ابتدا ساب اضافه کنید',
+    no_sub: 'ساب‌اسکریپشنی اضافه نشده',
+    no_file: 'فایلی موجود نیست',
+    loading: 'در حال بارگذاری...',
+    fb_placeholder: 'پیام خود را بنویسید...',
+    send: 'ارسال',
+    // Toasts
+    copied: 'کپی شد',
+    saved: 'تنظیمات ذخیره شد',
+    sub_added: 'ساب اضافه شد',
+    sub_deleted: 'ساب حذف شد',
+    server_selected: 'سرور انتخاب شد',
+    already_connected: 'قبلاً متصل هستید',
+    no_server_to_connect: 'سروری اضافه نشده',
+    connect_error: 'خطا در اتصال',
+    auto_connect_error: 'خطا در اتصال خودکار',
+    updating: 'در حال بروزرسانی...',
+    downloading: 'در حال دانلود...',
+    downloaded: 'دانلود شد',
+    fb_sent: 'بازخورد ارسال شد',
+    fb_empty: 'پیام خالی است',
+    enter_name_url: 'نام و لینک را وارد کنید',
+    enter_code: 'کد را وارد کنید',
+    act_error: 'خطا در فعال‌سازی',
+    clipboard_error: 'دسترسی به کلیپبورد ممکن نشد',
+    no_v2ray: 'سرور V2Ray موجود نیست',
+    no_openvpn: 'سرور OpenVPN موجود نیست',
+    error: 'خطا',
+    servers_updated: ' سرور بروزرسانی شد',
+    no_sub_added: 'سابی اضافه نشده',
+    update_error: 'خطا در بروزرسانی',
+    activated_days: 'فعال شد · {0} روز',
+    active_until: 'فعال تا {0} · {1} روز',
+    active_days: 'فعال · {0} روز',
+    // Help
+    help_q1: 'چگونه فعال‌سازی کنم؟',
+    help_a1: 'کد دستگاه خود را از بخش فعال‌سازی کپی کنید و در ربات تلگرام وارد کنید. ربات یک کد فعال‌سازی برای شما ارسال می‌کند.',
+    help_q2: 'چگونه ساب اضافه کنم؟',
+    help_a2: 'از بخش ساب‌اسکریپشن‌ها، نام و لینک ساب خود را وارد کرده و دکمه افزودن را بزنید.',
+    help_q3: 'تفاوت V2Ray و OpenVPN چیست؟',
+    help_a3: 'V2Ray سریع‌تر و برای عبور از فیلترینگ بهینه‌تر است. OpenVPN پایدارتر اما کندتر است.',
+    help_q4: 'Kill Switch چیست؟',
+    help_a4: 'با فعال کردن Kill Switch در صورت قطع شدن VPN، اینترنت شما به طور خودکار قطع می‌شود تا IP واقعی شما لو نرود.',
+  },
+  en: {
+    disconnected: 'Disconnected',
+    connected: 'Connected',
+    connecting: 'Connecting...',
+    no_server: 'No server selected',
+    change: 'Change',
+    refresh_sub: 'Refresh Subs',
+    auto_connect: 'Auto Connect',
+    not_activated: 'Not activated',
+    menu: 'Menu',
+    servers: 'Servers',
+    subscriptions: 'Subscriptions',
+    activation: 'Activation',
+    settings: 'Settings',
+    downloads: 'Downloads',
+    feedback: 'Send Feedback',
+    telegram_channel: 'Telegram Channel',
+    help: 'Help',
+    protocol: 'Protocol',
+    appearance: 'Appearance',
+    language: 'Language',
+    theme: 'Theme',
+    connection: 'Connection',
+    auto_reconnect: 'Auto Reconnect',
+    auto_start: 'Run at Startup',
+    save: 'Save',
+    download: 'Download',
+    upload: 'Upload',
+    ping: 'Ping',
+    device_code: 'Device Code',
+    copy: 'Copy',
+    get_code: 'Get code from bot',
+    paste: 'Paste',
+    activate: 'Activate',
+    act_help: 'Copy your device code and enter it in the Telegram bot to receive an activation code.',
+    act_placeholder: 'Enter activation code here',
+    sub_name: 'Sub name',
+    sub_url: 'Sub link',
+    add: 'Add',
+    update: 'Update',
+    delete: 'Delete',
+    no_server_added: 'No servers added',
+    add_sub_first: 'Add a subscription first',
+    no_sub: 'No subscriptions added',
+    no_file: 'No files available',
+    loading: 'Loading...',
+    fb_placeholder: 'Write your message...',
+    send: 'Send',
+    copied: 'Copied',
+    saved: 'Settings saved',
+    sub_added: 'Subscription added',
+    sub_deleted: 'Subscription deleted',
+    server_selected: 'Server selected',
+    already_connected: 'Already connected',
+    no_server_to_connect: 'No servers added',
+    connect_error: 'Connection error',
+    auto_connect_error: 'Auto connect error',
+    updating: 'Updating...',
+    downloading: 'Downloading...',
+    downloaded: 'Downloaded',
+    fb_sent: 'Feedback sent',
+    fb_empty: 'Message is empty',
+    enter_name_url: 'Enter name and URL',
+    enter_code: 'Enter the code',
+    act_error: 'Activation error',
+    clipboard_error: 'Clipboard access denied',
+    no_v2ray: 'No V2Ray servers',
+    no_openvpn: 'No OpenVPN servers',
+    error: 'Error',
+    servers_updated: ' servers updated',
+    no_sub_added: 'No subscriptions added',
+    update_error: 'Update error',
+    activated_days: 'Activated · {0} days',
+    active_until: 'Active until {0} · {1} days',
+    active_days: 'Active · {0} days',
+    help_q1: 'How to activate?',
+    help_a1: 'Copy your device code from the Activation section and enter it in the Telegram bot. The bot will send you an activation code.',
+    help_q2: 'How to add a subscription?',
+    help_a2: 'Go to the Subscriptions section, enter the subscription name and link, then tap Add.',
+    help_q3: 'What is the difference between V2Ray and OpenVPN?',
+    help_a3: 'V2Ray is faster and better optimized for bypassing censorship. OpenVPN is more stable but slower.',
+    help_q4: 'What is Kill Switch?',
+    help_a4: 'When Kill Switch is enabled, if the VPN disconnects, your internet will be automatically cut off to prevent your real IP from being exposed.',
+  }
+};
+
+function t(key) {
+  return (i18n[currentLang] && i18n[currentLang][key]) || (i18n.fa[key]) || key;
+}
+
+function applyLanguage() {
+  const isRTL = currentLang === 'fa';
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
+  document.body.style.direction = isRTL ? 'rtl' : 'ltr';
+
+  // Update all data-i18n elements
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    el.textContent = t(key);
+  });
+
+  // Update specific static elements
+  document.getElementById('changeBtn').textContent = t('change');
+  document.querySelector('.fab-row .fab-item:first-child .fab-label').textContent = t('refresh_sub');
+  document.querySelector('.fab-row .fab-item:last-child .fab-label').textContent = t('auto_connect');
+
+  // Stats labels
+  const statLabels = document.querySelectorAll('.stat-label');
+  if (statLabels.length >= 3) {
+    statLabels[0].textContent = t('download');
+    statLabels[1].textContent = t('upload');
+    statLabels[2].textContent = t('ping');
+  }
+
+  // Activation page
+  const actHelp = document.querySelector('.act-help');
+  if (actHelp) actHelp.textContent = t('act_help');
+  const actInput = document.getElementById('actInput');
+  if (actInput) actInput.placeholder = t('act_placeholder');
+
+  // Sub inputs
+  const subName = document.getElementById('subName');
+  const subUrl = document.getElementById('subUrl');
+  if (subName) subName.placeholder = t('sub_name');
+  if (subUrl) subUrl.placeholder = t('sub_url');
+
+  // Feedback
+  const fbMsg = document.getElementById('fbMessage');
+  if (fbMsg) fbMsg.placeholder = t('fb_placeholder');
+
+  // Update toggle highlights
+  const langFa = document.getElementById('langFa');
+  const langEn = document.getElementById('langEn');
+  if (langFa && langEn) {
+    langFa.classList.toggle('active', currentLang === 'fa');
+    langEn.classList.toggle('active', currentLang === 'en');
+  }
+
+  // Update status text based on current vpn state
+  const statusEl = document.getElementById('statusText');
+  if (vpnState === 'on') statusEl.textContent = t('connected');
+  else if (vpnState === 'connecting') statusEl.textContent = t('connecting');
+  else statusEl.textContent = t('disconnected');
+
+  // Update server card
+  updateServerCard();
+}
+
+function toggleLanguage() {
+  currentLang = currentLang === 'fa' ? 'en' : 'fa';
+  applyLanguage();
+}
+
+function toggleTheme() {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  applyTheme();
+}
+
+function applyTheme() {
+  if (currentTheme === 'light') {
+    document.body.classList.add('theme-light');
+  } else {
+    document.body.classList.remove('theme-light');
+  }
+  const themeDark = document.getElementById('themeDark');
+  const themeLight = document.getElementById('themeLight');
+  if (themeDark && themeLight) {
+    themeDark.classList.toggle('active', currentTheme === 'dark');
+    themeLight.classList.toggle('active', currentTheme === 'light');
+  }
+}
 
 // ========== Init ==========
 document.addEventListener('DOMContentLoaded', async () => {
@@ -17,6 +280,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadProfiles();
   await loadSubs();
   await checkStatus();
+  applyLanguage();
+  applyTheme();
 
   // Listen for VPN status events from Go backend
   if (window.runtime) {
@@ -33,7 +298,7 @@ async function toggleConnect() {
     try {
       await window.go.main.App.Disconnect();
     } catch (e) {
-      showToast('خطا: ' + e);
+      showToast(t('error') + ': ' + e);
     }
     return;
   }
@@ -43,7 +308,7 @@ async function toggleConnect() {
     if (profs && profs.length > 0) {
       selectedServerID = profs[0].id;
     } else {
-      showToast('سروری انتخاب نشده');
+      showToast(t('no_server_to_connect'));
       return;
     }
   }
@@ -57,7 +322,7 @@ async function toggleConnect() {
     }
   } catch (e) {
     setVpnState('off');
-    showToast('خطا در اتصال');
+    showToast(t('connect_error'));
   }
 }
 
@@ -79,20 +344,21 @@ function handleStatusUpdate(status) {
 
 function setVpnState(state) {
   vpnState = state;
-  document.body.className = 'state-' + state;
+  // Preserve theme class
+  document.body.className = 'state-' + state + (currentTheme === 'light' ? ' theme-light' : '');
 
   const statusEl = document.getElementById('statusText');
   const timerEl = document.getElementById('timer');
 
   if (state === 'on') {
-    statusEl.textContent = 'متصل شد';
+    statusEl.textContent = t('connected');
     startTimer();
   } else if (state === 'connecting') {
-    statusEl.textContent = 'در حال اتصال...';
+    statusEl.textContent = t('connecting');
     timerEl.textContent = '';
     stopTimer();
   } else {
-    statusEl.textContent = 'قطع شده';
+    statusEl.textContent = t('disconnected');
     timerEl.textContent = '· 00:00:00';
     stopTimer();
     connectTime = 0;
@@ -142,13 +408,11 @@ function updateStats(dl, ul, ping) {
   document.getElementById('ulValue').textContent = formatBytes(ul);
   document.getElementById('pingValue').textContent = ping > 0 ? ping + ' ms' : '— ms';
 
-  // wave bars
   const dlWave = document.querySelector('.wave-dl .wave-inner');
   const ulWave = document.querySelector('.wave-ul .wave-inner');
   if (dlWave) dlWave.style.width = Math.min(dl / 10000000 * 100, 100) + '%';
   if (ulWave) ulWave.style.width = Math.min(ul / 5000000 * 100, 100) + '%';
 
-  // ping bars
   const bars = document.querySelectorAll('#pingBars span');
   const level = ping <= 0 ? 0 : ping < 50 ? 5 : ping < 100 ? 4 : ping < 200 ? 3 : ping < 400 ? 2 : 1;
   bars.forEach((bar, i) => {
@@ -156,34 +420,28 @@ function updateStats(dl, ul, ping) {
   });
 }
 
-function resetStats() {
-  updateStats(0, 0, 0);
-}
+function resetStats() { updateStats(0, 0, 0); }
 
 function formatBytes(bytes) {
   if (bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
   let i = 0;
   let val = bytes;
-  while (val >= 1024 && i < units.length - 1) {
-    val /= 1024;
-    i++;
-  }
+  while (val >= 1024 && i < units.length - 1) { val /= 1024; i++; }
   return val.toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
 }
 
 // ========== Auto Connect ==========
 async function autoConnect() {
   if (vpnState === 'on') {
-    showToast('قبلاً متصل هستید');
+    showToast(t('already_connected'));
     return;
   }
   const profs = await window.go.main.App.GetProfiles();
   if (!profs || profs.length === 0) {
-    showToast('سروری اضافه نشده');
+    showToast(t('no_server_to_connect'));
     return;
   }
-  // pick first profile matching current protocol engine
   const engine = currentProtocol === 'openvpn' ? 'openvpn' : 'xray';
   const match = profs.find(p => p.engine === engine) || profs[0];
   selectedServerID = match.id;
@@ -196,7 +454,7 @@ async function autoConnect() {
     }
   } catch (e) {
     setVpnState('off');
-    showToast('خطا در اتصال خودکار');
+    showToast(t('auto_connect_error'));
   }
 }
 
@@ -204,7 +462,6 @@ async function autoConnect() {
 async function refreshSubs() {
   const fab = document.getElementById('refreshSubFab');
   fab.style.animation = 'spin-ring 1s linear infinite';
-
   try {
     const subs = await window.go.main.App.GetSubscriptions();
     let total = 0;
@@ -212,14 +469,13 @@ async function refreshSubs() {
       try {
         const r = await window.go.main.App.UpdateSubscription(sub.id);
         if (r.ok) total += r.count;
-      } catch (e) { /* skip failed */ }
+      } catch (e) { }
     }
-    showToast(total > 0 ? `${total} سرور بروزرسانی شد` : 'سابی اضافه نشده');
+    showToast(total > 0 ? total + t('servers_updated') : t('no_sub_added'));
     await loadProfiles();
   } catch (e) {
-    showToast('خطا در بروزرسانی');
+    showToast(t('update_error'));
   }
-
   fab.style.animation = '';
 }
 
@@ -248,10 +504,26 @@ function closeMenu() {
   document.getElementById('menuSheet').classList.remove('open');
 }
 
+// ========== Telegram ==========
+function openTelegramChannel() {
+  try {
+    window.go.main.App.OpenTelegramChannel();
+  } catch (e) {
+    if (window.runtime) window.runtime.BrowserOpenURL('https://t.me/IranUnlocked_channel');
+  }
+}
+
+function openBot() {
+  try {
+    window.go.main.App.OpenTelegramBot();
+  } catch (e) {
+    if (window.runtime) window.runtime.BrowserOpenURL('https://t.me/IranUnlocked_bot');
+  }
+}
+
 // ========== Sub Pages ==========
 function openPage(pageId) {
   document.getElementById(pageId).classList.add('open');
-  // load page content
   if (pageId === 'serversPage') loadServersList();
   if (pageId === 'subsPage') renderSubs();
   if (pageId === 'activationPage') loadActivationPage();
@@ -280,25 +552,22 @@ function updateServerCard() {
     document.getElementById('serverDetail').textContent = p.name;
   } else {
     document.getElementById('serverFlag').textContent = '🌐';
-    document.getElementById('serverDetail').textContent = 'سرور انتخاب نشده';
+    document.getElementById('serverDetail').textContent = t('no_server');
   }
 }
 
 function loadServersList() {
   const container = document.getElementById('serversList');
   if (profiles.length === 0) {
-    container.innerHTML = '<div class="empty-msg">سروری اضافه نشده<br>ابتدا ساب اضافه کنید</div>';
+    container.innerHTML = `<div class="empty-msg">${t('no_server_added')}<br>${t('add_sub_first')}</div>`;
     return;
   }
-
   const engine = currentProtocol === 'openvpn' ? 'openvpn' : 'xray';
   const filtered = profiles.filter(p => p.engine === engine);
-
   if (filtered.length === 0) {
-    container.innerHTML = `<div class="empty-msg">سرور ${engine === 'openvpn' ? 'OpenVPN' : 'V2Ray'} موجود نیست</div>`;
+    container.innerHTML = `<div class="empty-msg">${engine === 'openvpn' ? t('no_openvpn') : t('no_v2ray')}</div>`;
     return;
   }
-
   container.innerHTML = filtered.map(p => `
     <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
       <span class="si-flag">${getFlag(p.name)}</span>
@@ -314,7 +583,7 @@ function selectServer(id) {
   selectedServerID = id;
   updateServerCard();
   closePage('serversPage');
-  showToast('سرور انتخاب شد');
+  showToast(t('server_selected'));
 }
 
 // ========== Subscriptions Page ==========
@@ -329,14 +598,14 @@ async function loadSubs() {
 function renderSubs() {
   const container = document.getElementById('subsList');
   if (subscriptions.length === 0) {
-    container.innerHTML = '<div class="empty-msg">ساب‌اسکریپشنی اضافه نشده</div>';
+    container.innerHTML = `<div class="empty-msg">${t('no_sub')}</div>`;
     return;
   }
   container.innerHTML = subscriptions.map(s => `
     <div class="sub-item">
       <span class="sub-name">${escHTML(s.name)}</span>
-      <button class="sub-update-btn" onclick="updateSub('${s.id}')">بروزرسانی</button>
-      <button class="sub-delete-btn" onclick="deleteSub('${s.id}')">حذف</button>
+      <button class="sub-update-btn" onclick="updateSub('${s.id}')">${t('update')}</button>
+      <button class="sub-delete-btn" onclick="deleteSub('${s.id}')">${t('delete')}</button>
     </div>
   `).join('');
 }
@@ -344,51 +613,38 @@ function renderSubs() {
 async function addSub() {
   const name = document.getElementById('subName').value.trim();
   const url = document.getElementById('subUrl').value.trim();
-  if (!name || !url) {
-    showToast('نام و لینک را وارد کنید');
-    return;
-  }
+  if (!name || !url) { showToast(t('enter_name_url')); return; }
   try {
     const r = await window.go.main.App.AddSubscription(name, url);
     if (r.ok) {
-      showToast('ساب اضافه شد');
+      showToast(t('sub_added'));
       document.getElementById('subName').value = '';
       document.getElementById('subUrl').value = '';
       await loadSubs();
       renderSubs();
-    } else {
-      showToast(r.message);
-    }
-  } catch (e) {
-    showToast('خطا');
-  }
+    } else { showToast(r.message); }
+  } catch (e) { showToast(t('error')); }
 }
 
 async function updateSub(id) {
-  showToast('در حال بروزرسانی...');
+  showToast(t('updating'));
   try {
     const r = await window.go.main.App.UpdateSubscription(id);
     if (r.ok) {
-      showToast(`${r.count} سرور بروزرسانی شد`);
+      showToast(r.count + t('servers_updated'));
       await loadProfiles();
-    } else {
-      showToast(r.message);
-    }
-  } catch (e) {
-    showToast('خطا');
-  }
+    } else { showToast(r.message); }
+  } catch (e) { showToast(t('error')); }
 }
 
 async function deleteSub(id) {
   try {
     await window.go.main.App.DeleteSubscription(id);
-    showToast('ساب حذف شد');
+    showToast(t('sub_deleted'));
     await loadSubs();
     renderSubs();
     await loadProfiles();
-  } catch (e) {
-    showToast('خطا');
-  }
+  } catch (e) { showToast(t('error')); }
 }
 
 // ========== Activation Page ==========
@@ -399,12 +655,12 @@ async function loadActivation() {
     const actText = document.getElementById('actText');
     if (info.activated) {
       row.classList.add('active');
-      actText.textContent = `فعال · ${info.remaining} روز`;
+      actText.textContent = t('active_days').replace('{0}', info.remaining);
     } else {
       row.classList.remove('active');
-      actText.textContent = 'فعال نشده';
+      actText.textContent = t('not_activated');
     }
-  } catch (e) { /* first run */ }
+  } catch (e) { }
 }
 
 async function loadActivationPage() {
@@ -414,18 +670,17 @@ async function loadActivationPage() {
   } catch (e) {
     document.getElementById('deviceCode').textContent = '---';
   }
-
   try {
     const info = await window.go.main.App.GetActivationInfo();
     const statusEl = document.getElementById('actStatus');
     if (info.activated) {
-      statusEl.textContent = `فعال تا ${info.expiry} · ${info.remaining} روز`;
+      statusEl.textContent = t('active_until').replace('{0}', info.expiry).replace('{1}', info.remaining);
       statusEl.style.color = 'var(--good)';
     } else {
-      statusEl.textContent = 'فعال نشده';
+      statusEl.textContent = t('not_activated');
       statusEl.style.color = 'var(--bad)';
     }
-  } catch (e) { /* ignore */ }
+  } catch (e) { }
 }
 
 function copyDeviceCode() {
@@ -436,15 +691,7 @@ function copyDeviceCode() {
     } else {
       navigator.clipboard.writeText(code);
     }
-    showToast('کپی شد');
-  }
-}
-
-function openBot() {
-  if (window.runtime) {
-    window.runtime.BrowserOpenURL('https://t.me/IranUnlockedBot');
-  } else {
-    window.open('https://t.me/IranUnlockedBot');
+    showToast(t('copied'));
   }
 }
 
@@ -456,32 +703,23 @@ async function pasteCode() {
     } else {
       text = await navigator.clipboard.readText();
     }
-    if (text) {
-      document.getElementById('actInput').value = text.trim();
-    }
+    if (text) document.getElementById('actInput').value = text.trim();
   } catch (e) {
-    showToast('دسترسی به کلیپبورد ممکن نشد');
+    showToast(t('clipboard_error'));
   }
 }
 
 async function activateCode() {
   const code = document.getElementById('actInput').value.trim();
-  if (!code) {
-    showToast('کد را وارد کنید');
-    return;
-  }
+  if (!code) { showToast(t('enter_code')); return; }
   try {
     const r = await window.go.main.App.Activate(code);
     if (r.ok) {
-      showToast(`فعال شد · ${r.days} روز`);
+      showToast(t('activated_days').replace('{0}', r.days));
       await loadActivation();
       await loadActivationPage();
-    } else {
-      showToast(r.message);
-    }
-  } catch (e) {
-    showToast('خطا در فعال‌سازی');
-  }
+    } else { showToast(r.message); }
+  } catch (e) { showToast(t('act_error')); }
 }
 
 // ========== Settings Page ==========
@@ -490,7 +728,8 @@ async function loadSettings() {
     const s = await window.go.main.App.GetSettings();
     currentProtocol = s.engine === 'openvpn' ? 'openvpn' : 'v2ray';
     document.getElementById('protoLabel').textContent = currentProtocol === 'openvpn' ? 'OpenVPN' : 'V2Ray';
-  } catch (e) { /* ignore */ }
+    if (s.language === 'en') currentLang = 'en';
+  } catch (e) { }
 }
 
 function loadSettingsPage() {
@@ -499,6 +738,12 @@ function loadSettingsPage() {
     document.getElementById('setAutoReconnect').checked = s.autoReconnect;
     document.getElementById('setAutoStart').checked = s.autoStart;
   }).catch(() => {});
+
+  // Highlight current lang/theme
+  document.getElementById('langFa').classList.toggle('active', currentLang === 'fa');
+  document.getElementById('langEn').classList.toggle('active', currentLang === 'en');
+  document.getElementById('themeDark').classList.toggle('active', currentTheme === 'dark');
+  document.getElementById('themeLight').classList.toggle('active', currentTheme === 'light');
 }
 
 async function saveSettings() {
@@ -507,69 +752,57 @@ async function saveSettings() {
     autoReconnect: document.getElementById('setAutoReconnect').checked,
     autoStart: document.getElementById('setAutoStart').checked,
     engine: currentProtocol === 'openvpn' ? 'openvpn' : 'xray',
-    language: 'fa',
+    language: currentLang,
   };
   try {
     await window.go.main.App.SaveSettings(s);
-    showToast('تنظیمات ذخیره شد');
+    showToast(t('saved'));
     closePage('settingsPage');
-  } catch (e) {
-    showToast('خطا');
-  }
+  } catch (e) { showToast(t('error')); }
 }
 
 // ========== Downloads Page ==========
 async function loadDownloads() {
   const container = document.getElementById('downloadsList');
-  container.innerHTML = '<div class="empty-msg">در حال بارگذاری...</div>';
-
+  container.innerHTML = `<div class="empty-msg">${t('loading')}</div>`;
   try {
     const downloads = await window.go.main.App.GetDownloads();
     if (!downloads || downloads.length === 0) {
-      container.innerHTML = '<div class="empty-msg">فایلی موجود نیست</div>';
+      container.innerHTML = `<div class="empty-msg">${t('no_file')}</div>`;
       return;
     }
     container.innerHTML = downloads.map(d => `
       <div class="dl-item">
         <span class="dl-name">${escHTML(d.name || d.filename)}</span>
         <span class="dl-size">${formatBytes(d.size || 0)}</span>
-        <button onclick="downloadFile('${escAttr(d.url)}', '${escAttr(d.filename)}')">دانلود</button>
+        <button onclick="downloadFile('${escAttr(d.url)}', '${escAttr(d.filename)}')">${t('download')}</button>
       </div>
     `).join('');
   } catch (e) {
-    container.innerHTML = '<div class="empty-msg">خطا در بارگذاری</div>';
+    container.innerHTML = `<div class="empty-msg">${t('error')}</div>`;
   }
 }
 
 async function downloadFile(url, filename) {
-  showToast('در حال دانلود...');
+  showToast(t('downloading'));
   try {
     await window.go.main.App.DownloadFile(url, filename);
-    showToast('دانلود شد');
-  } catch (e) {
-    showToast('خطا در دانلود');
-  }
+    showToast(t('downloaded'));
+  } catch (e) { showToast(t('error')); }
 }
 
 // ========== Feedback ==========
 async function sendFeedback() {
   const msg = document.getElementById('fbMessage').value.trim();
-  if (!msg) {
-    showToast('پیام خالی است');
-    return;
-  }
+  if (!msg) { showToast(t('fb_empty')); return; }
   try {
     const r = await window.go.main.App.SendFeedback(msg);
     if (r.ok) {
-      showToast('بازخورد ارسال شد');
+      showToast(t('fb_sent'));
       document.getElementById('fbMessage').value = '';
       closePage('feedbackPage');
-    } else {
-      showToast(r.message);
-    }
-  } catch (e) {
-    showToast('خطا');
-  }
+    } else { showToast(r.message); }
+  } catch (e) { showToast(t('error')); }
 }
 
 // ========== Helpers ==========
@@ -590,7 +823,6 @@ function escAttr(str) {
   return (str || '').replace(/'/g, "\\'").replace(/"/g, '\\"');
 }
 
-// Map country names/keywords to flag emoji
 function getFlag(name) {
   if (!name) return '🌐';
   const n = name.toLowerCase();
@@ -621,7 +853,6 @@ function getFlag(name) {
     'ie': '🇮🇪', 'ireland': '🇮🇪',
     'ae': '🇦🇪', 'uae': '🇦🇪', 'emirates': '🇦🇪',
   };
-
   for (const [key, flag] of Object.entries(flags)) {
     if (n.includes(key)) return flag;
   }
