@@ -1,8 +1,10 @@
 package com.iranunlocked.admin
 
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.CheckBox
@@ -35,6 +37,9 @@ class ServerCheckActivity : BaseActivity() {
     private val selected = linkedSetOf<String>()
     private var allNames = listOf<String>()
     @Volatile private var running = false
+    @Volatile private var cancelled = false
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var cancelBtn: TextView? = null
 
     private val ALIVE = 0; private val DEAD = 1; private val OTHER = 2
 
@@ -144,6 +149,7 @@ class ServerCheckActivity : BaseActivity() {
 
     private fun startCheck() {
         running = true
+        cancelled = false
         dead.clear()
         store.autoReconnect = false
         store.killSwitch = false
@@ -152,28 +158,48 @@ class ServerCheckActivity : BaseActivity() {
         // keep screen on during test
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        // acquire wake lock so CPU stays on even when activity is in background
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IranUnlocked:ServerCheck").apply { acquire(30 * 60 * 1000L) }
+
         // re-render as result list (remove checkboxes)
         rows.removeAllViews(); resultViews.clear()
         val toTest = selected.toList()
 
+        // cancel button
+        val btn = AdminUi.buttonText(this, "⛔ لغو بررسی") {
+            cancelled = true
+            it.isEnabled = false
+            (it as? TextView)?.text = "در حال لغو…"
+        }
+        rows.addView(btn)
+        cancelBtn = btn as? TextView
+
         Thread {
+            var tested = 0
             try {
                 toTest.forEachIndexed { i, name ->
+                    if (cancelled) return@forEachIndexed
                     main.post {
                         progress.text = "در حال تست ${i + 1} از ${toTest.size}"
                         addResultRow(name)
                     }
                     val verdict = testOne(name)
+                    tested = i + 1
                     if (verdict == DEAD) dead.add(name)
                     main.post { resultViews[name]?.text = "$name — ${label(verdict)}" }
                 }
             } catch (e: Exception) {
                 main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
             } finally {
+                wakeLock?.let { if (it.isHeld) it.release() }; wakeLock = null
                 main.post {
                     running = false
+                    cancelBtn?.let { (it.parent as? LinearLayout)?.removeView(it) }; cancelBtn = null
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    progress.text = "تمام شد — ${dead.size} سرور خراب"
+                    val msg = if (cancelled) "لغو شد — $tested از ${toTest.size} تست شد — ${dead.size} خراب"
+                        else "تمام شد — ${dead.size} سرور خراب"
+                    progress.text = msg
                     if (dead.isNotEmpty()) rows.addView(
                         AdminUi.buttonText(this, getString(R.string.admin_remove_dead, dead.size)) { removeDead() })
                 }
@@ -259,6 +285,12 @@ class ServerCheckActivity : BaseActivity() {
                 main.post { toast(getString(R.string.admin_saved)); finish() }
             } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
         }.start()
+    }
+
+    override fun onDestroy() {
+        cancelled = true
+        wakeLock?.let { if (it.isHeld) it.release() }; wakeLock = null
+        super.onDestroy()
     }
 
     private fun ovpnUrl(name: String): String {

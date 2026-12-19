@@ -1,6 +1,7 @@
 package com.iranunlocked.admin
 
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -19,6 +20,7 @@ import com.iranunlocked.vpn.ui.Ui
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Calendar
 
 /**
  * Admin: manage Worker-based activations (list, revoke, extend).
@@ -170,6 +172,19 @@ class ActivationAdminActivity : BaseActivity() {
                 append("ID: ${item.userId}")
             }
         }
+        // activation date (createdAt)
+        if (item.createdAt > 0) {
+            val createdStr = com.iranunlocked.vpn.core.License.formatDate(this, item.createdAt)
+            val createdTv = TextView(this).apply {
+                text = "📅 فعال‌سازی: $createdStr"
+                textSize = 11f
+                typeface = Ui.regular(this@ActivationAdminActivity)
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(0, dp(2), 0, 0)
+            }
+            row.addView(createdTv)
+        }
+
         if (userInfo.isNotEmpty()) {
             val userTv = TextView(this).apply {
                 text = userInfo
@@ -203,6 +218,7 @@ class ActivationAdminActivity : BaseActivity() {
         val optionsList = mutableListOf(
             getString(R.string.admin_extend_30),
             getString(R.string.admin_extend_custom),
+            "📅 تنظیم تاریخ انقضا",
             getString(R.string.admin_revoke)
         )
         if (item.userId > 0) optionsList.add("کپی آیدی تلگرام")
@@ -212,8 +228,9 @@ class ActivationAdminActivity : BaseActivity() {
                 when (w) {
                     0 -> extend(item, 30)
                     1 -> showExtendDialog(item)
-                    2 -> confirmRevoke(item)
-                    3 -> {
+                    2 -> showDatePicker(item)
+                    3 -> confirmRevoke(item)
+                    4 -> {
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("Telegram ID", item.userId.toString()))
                         toast("آیدی تلگرام کپی شد: ${item.userId}")
@@ -237,6 +254,57 @@ class ActivationAdminActivity : BaseActivity() {
             }
             .setNegativeButton(getString(R.string.cancel), null)
             .show()
+    }
+
+    private fun showDatePicker(item: Item) {
+        val cal = Calendar.getInstance()
+        // default to current expiry if set
+        if (item.expiresAt > 0) cal.timeInMillis = item.expiresAt * 1000
+        DatePickerDialog(this, { _, y, m, d ->
+            val chosen = Calendar.getInstance()
+            chosen.set(y, m, d, 23, 59, 59)
+            val expiresAt = chosen.timeInMillis / 1000
+            val now = System.currentTimeMillis() / 1000
+            if (expiresAt < now) {
+                // confirm reducing / setting to past
+                AlertDialog.Builder(this)
+                    .setTitle("تاریخ گذشته")
+                    .setMessage("تاریخ انتخاب‌شده قبل از امروز است. اعتبار کاربر غیرفعال خواهد شد. ادامه می‌دهید؟")
+                    .setPositiveButton(getString(R.string.ok)) { _, _ -> setExpiry(item, expiresAt) }
+                    .setNegativeButton(getString(R.string.cancel), null)
+                    .show()
+            } else {
+                setExpiry(item, expiresAt)
+            }
+        }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+    }
+
+    private fun setExpiry(item: Item, expiresAt: Long) {
+        val workerUrl = AdminStore.workerUrl(this)
+        val whSecret = AdminStore.webhookSecret(this)
+        Thread {
+            try {
+                val url = "${workerUrl.trimEnd('/')}/api/extend?key=$whSecret"
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.doOutput = true
+                conn.connectTimeout = 15000; conn.readTimeout = 15000
+                conn.outputStream.use { it.write("""{"device":"${item.device}","expiresAt":$expiresAt}""".toByteArray()) }
+                val body = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(body)
+                main.post {
+                    if (json.optBoolean("ok", false)) {
+                        toast("تاریخ انقضا تنظیم شد")
+                        load()
+                    } else {
+                        toast("خطا: ${json.optString("error", "unknown")}")
+                    }
+                }
+            } catch (e: Exception) {
+                main.post { toast("خطا: ${e.message}") }
+            }
+        }.start()
     }
 
     private fun extend(item: Item, days: Int) {

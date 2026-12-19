@@ -86,7 +86,48 @@ export default {
         const now = Math.floor(Date.now() / 1000);
         const exp = rec.metadata.exp || 0;
         if (exp <= now) return jsonResp({ active: false, expired: true, expiresAt: exp });
-        return jsonResp({ active: true, expiresAt: exp, telegramUser: rec.metadata.userId || 0 });
+        // ---- Referral reward on first real device activation ----
+        const userId = rec.metadata.userId;
+        if (userId) {
+          try {
+            const referrerId = await env.STATS.get("ref:" + userId);
+            if (referrerId) {
+              const rewardKey = "refreward:" + referrerId + ":" + userId;
+              const alreadyRewarded = await env.STATS.get(rewardKey);
+              if (!alreadyRewarded) {
+                await env.STATS.put(rewardKey, String(Math.floor(Date.now() / 1000)));
+                const countStr = await env.STATS.get("refcount:" + referrerId);
+                const count = (countStr ? parseInt(countStr, 10) : 0) + 1;
+                await env.STATS.put("refcount:" + referrerId, String(count));
+                const refDays = parseInt(env.REFERRAL_DAYS || "2", 10);
+                let refActKey = null;
+                let refCursor = undefined;
+                outer: do {
+                  const list = await env.STATS.list({ prefix: "act:", cursor: refCursor, limit: 500 });
+                  for (const k of list.keys) {
+                    if (k.metadata && String(k.metadata.userId) === String(referrerId)) { refActKey = k.name; break outer; }
+                  }
+                  refCursor = list.list_complete ? null : list.cursor;
+                } while (refCursor);
+                if (refActKey) {
+                  const rr = await env.STATS.getWithMetadata(refActKey);
+                  if (rr && rr.metadata) {
+                    const rnow = Math.floor(Date.now() / 1000);
+                    const base = Math.max(rr.metadata.exp || 0, rnow);
+                    await env.STATS.put(refActKey, "", { metadata: { ...rr.metadata, exp: base + refDays * 86400 } });
+                  }
+                }
+                // Notify referrer
+                const refLang = await getLang(env, referrerId);
+                const refChatId = await env.STATS.get("user:" + referrerId);
+                if (refChatId) {
+                  try { await tg(env, "sendMessage", { chat_id: refChatId, text: t(refLang, "referralReward", String(refDays)) }); } catch (_) {}
+                }
+              }
+            }
+          } catch (e) { console.log("referral reward error", e); }
+        }
+        return jsonResp({ active: true, expiresAt: exp, telegramUser: userId || 0 });
       } catch (e) { return jsonResp({ active: false, error: "bad_request" }, 400); }
     }
 
@@ -120,19 +161,97 @@ export default {
       return jsonResp({ ok: true });
     }
 
-    // Admin: extend activation — POST /api/extend?key=<WEBHOOK_SECRET>  { device: "...", days: 30 }
+    // Admin: extend activation — POST /api/extend?key=<WEBHOOK_SECRET>
+    //   { device, days } — extend by N days from current expiry or now
+    //   { device, expiresAt } — set exact expiry (unix epoch seconds)
     if (url.pathname === "/api/extend" && request.method === "POST") {
       if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp({ ok: false });
-      const { device, days } = await request.json();
+      const body = await request.json();
+      const device = body.device;
       const key = "act:" + (device || "").toUpperCase().replace(/[\s-]/g, "");
       const rec = await env.STATS.getWithMetadata(key);
       if (!rec || !rec.metadata) return jsonResp({ ok: false, error: "not_found" });
-      const now = Math.floor(Date.now() / 1000);
-      const base = Math.max(rec.metadata.exp || 0, now); // extend from expiry or now
-      const newExp = base + (days || 30) * 86400;
+      let newExp;
+      if (body.expiresAt) {
+        newExp = body.expiresAt; // direct date set
+      } else {
+        const now = Math.floor(Date.now() / 1000);
+        const base = Math.max(rec.metadata.exp || 0, now);
+        newExp = base + (body.days || 30) * 86400;
+      }
       await env.STATS.put(key, "", { metadata: { ...rec.metadata, exp: newExp } });
       return jsonResp({ ok: true, expiresAt: newExp });
+    }
+
+    // ---- Referral stats (admin) ----
+    if (url.pathname === "/referrals" && request.method === "GET") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return jsonResp({ total: 0, referrers: [] });
+      const referrers = [];
+      let cursor = undefined;
+      do {
+        const list = await env.STATS.list({ prefix: "refcount:", cursor, limit: 500 });
+        for (const k of list.keys) {
+          const userId = k.name.replace("refcount:", "");
+          const count = parseInt(await env.STATS.get(k.name) || "0", 10);
+          if (count > 0) referrers.push({ userId, count });
+        }
+        cursor = list.list_complete ? null : list.cursor;
+      } while (cursor);
+      referrers.sort((a, b) => b.count - a.count);
+      return jsonResp({ total: referrers.reduce((s, r) => s + r.count, 0), referrers });
+    }
+
+    // ---- Feedback endpoints ----
+
+    // POST /feedback — user sends a message (no auth required)
+    if (url.pathname === "/feedback" && request.method === "POST") {
+      if (!env.STATS) return jsonResp({ ok: false, error: "KV not bound" });
+      try {
+        const body = await request.json();
+        const msg = (body.message || "").trim();
+        if (!msg) return jsonResp({ ok: false, error: "empty message" });
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const data = {
+          id,
+          message: msg.slice(0, 2000),
+          app_version: body.app_version || "?",
+          device: body.device || "?",
+          android: body.android || 0,
+          date: new Date().toISOString().split("T")[0],
+        };
+        await env.STATS.put("fb:" + id, JSON.stringify(data));
+        return jsonResp({ ok: true, id });
+      } catch (e) {
+        return jsonResp({ ok: false, error: e.message });
+      }
+    }
+
+    // GET /feedback?key=<WEBHOOK_SECRET> — admin lists all feedback
+    if (url.pathname === "/feedback" && request.method === "GET") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return jsonResp([]);
+      const list = await env.STATS.list({ prefix: "fb:" });
+      const msgs = [];
+      for (const k of list.keys) {
+        const val = await env.STATS.get(k.name);
+        if (val) {
+          try { msgs.push(JSON.parse(val)); } catch (_) {}
+        }
+      }
+      // newest first
+      msgs.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      return jsonResp(msgs);
+    }
+
+    // DELETE /feedback/:id?key=<WEBHOOK_SECRET> — admin deletes one feedback
+    if (url.pathname.startsWith("/feedback/") && request.method === "DELETE") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return jsonResp({ ok: false });
+      const id = url.pathname.split("/feedback/")[1];
+      if (id) await env.STATS.delete("fb:" + id);
+      return jsonResp({ ok: true });
     }
 
     if (url.pathname === "/telegram" && request.method === "POST") {
@@ -187,6 +306,15 @@ function t(lang, key, ...args) {
     guideBtn: "📖 راهنمای فعال‌سازی",
     supportBtn: "💬 پشتیبانی",
     aboutBtn: "ℹ️ درباره برنامه",
+    referralBtn: "🎁 دعوت دوستان",
+    referralText:
+      "🎁 دعوت دوستان و دریافت اعتبار\n\n" +
+      "لینک دعوت شما:\n<code>{0}</code>\n\n" +
+      "این لینک را برای دوستانتان بفرستید.\nبه ازای هر نفر که با لینک شما عضو شده و فعال‌سازی کند، {1} روز به اعتبار فعال‌سازی شما اضافه می‌شود.\n\n" +
+      "👥 تعداد دعوت‌های موفق شما: {2}\n" +
+      "🎁 روزهای اضافه‌شده: {3}",
+    referralReward: "🎁 تبریک! کاربر جدیدی با لینک دعوت شما فعال‌سازی کرد.\n+{0} روز به اعتبار شما اضافه شد.",
+    referralWelcome: "شما توسط یک دوست دعوت شده‌اید! 🎉\nبرای شروع، کد فعال‌سازی دریافت کنید.",
     badCode: "کد دستگاه معتبر نیست. کد ۱۰ حرفی داخل برنامه را دقیقاً بفرستید (مثل ABCDE-12345).",
     join: "برای دریافت کد فعال‌سازی باید عضو کانال {0} باشید.\nبعد از عضویت، دکمه «عضو شدم» را بزنید.",
     joinBtn: "📢 عضویت در کانال",
@@ -240,6 +368,15 @@ function t(lang, key, ...args) {
     guideBtn: "📖 Activation Guide",
     supportBtn: "💬 Support",
     aboutBtn: "ℹ️ About",
+    referralBtn: "🎁 Invite Friends",
+    referralText:
+      "🎁 Invite Friends & Earn Credit\n\n" +
+      "Your referral link:\n<code>{0}</code>\n\n" +
+      "Share this link with your friends.\nFor each person who joins and activates using your link, you'll get {1} extra days added to your activation.\n\n" +
+      "👥 Successful referrals: {2}\n" +
+      "🎁 Days earned: {3}",
+    referralReward: "🎁 Congrats! A new user activated using your referral link.\n+{0} days added to your activation.",
+    referralWelcome: "You were invited by a friend! 🎉\nGet started by requesting your activation code.",
     badCode: "That device code is not valid. Send the exact 10-character code shown in the app (like ABCDE-12345).",
     join: "You need to join {0} to get an activation code.\nAfter joining, tap \"I joined\".",
     joinBtn: "📢 Join the channel",
@@ -293,6 +430,7 @@ function mainMenu(lang) {
       [{ text: t(lang, "downloadBtn"), callback_data: "app" }],
       [{ text: t(lang, "activateBtn"), callback_data: "activate" }],
       [{ text: t(lang, "deleteBtn"), callback_data: "delete_session" }],
+      [{ text: t(lang, "referralBtn"), callback_data: "referral" }],
       [{ text: t(lang, "guideBtn"), callback_data: "guide" }, { text: t(lang, "aboutBtn"), callback_data: "about" }],
       [{ text: t(lang, "supportBtn"), callback_data: "support" }],
       [{ text: "🇮🇷 فارسی", callback_data: "lang:fa" }, { text: "🇬🇧 English", callback_data: "lang:en" }],
@@ -507,6 +645,26 @@ async function handleUpdate(update, env) {
     let candidate = text;
     if (text.startsWith("/start")) {
       candidate = text.slice(6).trim();
+
+      // Handle referral link: /start ref_<referrerId>
+      if (candidate.startsWith("ref_")) {
+        const referrerId = candidate.slice(4);
+        if (referrerId && env.STATS && String(m.from.id) !== referrerId) {
+          // Store referrer only if this user hasn't been referred before
+          const existing = await env.STATS.get("ref:" + m.from.id);
+          if (!existing) {
+            await env.STATS.put("ref:" + m.from.id, referrerId);
+          }
+        }
+        // Show welcome with referral note
+        await tg(env, "sendMessage", {
+          chat_id: m.chat.id,
+          text: t(lang, "referralWelcome") + "\n\n" + welcomeText(lang),
+          reply_markup: mainMenu(lang),
+        });
+        return;
+      }
+
       if (!candidate) {
         // Show redesigned welcome
         await tg(env, "sendMessage", {
@@ -630,6 +788,29 @@ async function handleUpdate(update, env) {
       return;
     }
 
+    // Referral link
+    if (data === "referral") {
+      await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+      const botInfo = await tg(env, "getMe", {});
+      const botUsername = (botInfo.result && botInfo.result.username) || "IranUnlockedBot";
+      const refLink = `https://t.me/${botUsername}?start=ref_${q.from.id}`;
+      const refDays = parseInt(env.REFERRAL_DAYS || "2", 10);
+      // Get referral count
+      let refCount = 0;
+      if (env.STATS) {
+        const countStr = await env.STATS.get("refcount:" + q.from.id);
+        refCount = countStr ? parseInt(countStr, 10) : 0;
+      }
+      const earnedDays = refCount * refDays;
+      await tg(env, "sendMessage", {
+        chat_id: q.message.chat.id,
+        text: t(lang, "referralText", refLink, String(refDays), String(refCount), String(earnedDays)),
+        parse_mode: "HTML",
+        reply_markup: backButton(lang),
+      });
+      return;
+    }
+
     // Delete session — prompt for device code
     if (data === "delete_session") {
       await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
@@ -737,6 +918,8 @@ async function issue(env, chatId, fromUser, device, lang) {
   // --- New Worker-based activation: also store in KV so app can check via /api/check ---
   await registerWorkerActivation(env, device, fromUser, days);
   await tg(env, "sendMessage", { chat_id: chatId, text: t(lang, "code", code, String(days)), parse_mode: "HTML" });
+
+  // Referral reward is now given in /api/check (on first real device activation), not here
 }
 
 // ---------------------------------------------------------------- stats (anonymous)

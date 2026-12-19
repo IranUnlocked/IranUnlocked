@@ -35,4 +35,6 @@ object AdminConfig {
     const val BUILD_WORKFLOW = "build.yml"
     const val ADMIN_WORKFLOW = "admin.yml"
     const val TG_PROXIES = "telegram-proxies.txt"
+    const val DOWNLOADS_INDEX = "downloads/index.json"
+    const val DOWNLOADS_DIR = "downloads/"
 }

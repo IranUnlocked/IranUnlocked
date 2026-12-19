@@ -54,6 +54,16 @@ class OvpnAdminActivity : BaseActivity() {
 
     private fun render() {
         container.removeAllViews()
+        // server count
+        if (entries.isNotEmpty()) {
+            val d = resources.displayMetrics.density
+            val countTv = TextView(this)
+            countTv.text = "📊 تعداد سرورها: ${entries.size}"
+            countTv.textSize = 14f; countTv.typeface = Ui.bold(this)
+            countTv.setTextColor(getColor(R.color.text))
+            countTv.setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
+            container.addView(countTv)
+        }
         // select all / deselect all
         if (entries.isNotEmpty()) {
             val allSelected = selected.size == entries.size

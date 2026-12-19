@@ -306,4 +306,19 @@
     <string name="active_short">فعال تا %1$s</string>
     <string name="not_active_short">فعال نیست · فعال‌سازی رایگان</string>
     <string name="expired_short">منقضی شده · تمدید</string>
+
+    <!-- Downloads -->
+    <string name="downloads_title">دانلودها</string>
+    <string name="downloads_empty">فایلی برای دانلود وجود ندارد</string>
+    <string name="downloads_download">دانلود</string>
+    <string name="admin_downloads">مدیریت دانلودها</string>
+
+    <!-- Feedback -->
+    <string name="feedback_title">ارسال بازخورد</string>
+    <string name="feedback_hint">پیام یا بازخورد خود را بنویسید. پیام شما مستقیماً برای تیم پشتیبانی ارسال می‌شود.</string>
+    <string name="feedback_placeholder">پیام خود را اینجا بنویسید…</string>
+    <string name="feedback_send">ارسال</string>
+    <string name="feedback_sent">پیام شما ارسال شد. ممنون از بازخوردتان!</string>
+    <string name="feedback_empty">لطفاً پیام خود را وارد کنید</string>
+    <string name="admin_feedback">بازخوردهای کاربران</string>
 </resources>
