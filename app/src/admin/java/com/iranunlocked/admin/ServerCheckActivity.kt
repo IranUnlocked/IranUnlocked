@@ -167,13 +167,21 @@ class ServerCheckActivity : BaseActivity() {
         val toTest = selected.toList()
 
         // cancel button
-        val btn = AdminUi.buttonText(this, "⛔ لغو بررسی") {
-            cancelled = true
-            it.isEnabled = false
-            (it as? TextView)?.text = "در حال لغو…"
+        val btn = TextView(this).apply {
+            text = "⛔ لغو بررسی"
+            textSize = 14f; typeface = Ui.bold(this@ServerCheckActivity)
+            setTextColor(getColor(R.color.text))
+            val d = resources.displayMetrics.density
+            setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
+            setBackgroundResource(R.drawable.bg_card)
+            setOnClickListener {
+                cancelled = true
+                this.isEnabled = false
+                this.text = "در حال لغو…"
+            }
         }
         rows.addView(btn)
-        cancelBtn = btn as? TextView
+        cancelBtn = btn
 
         Thread {
             var tested = 0
