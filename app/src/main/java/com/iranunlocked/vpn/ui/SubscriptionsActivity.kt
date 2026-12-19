@@ -239,8 +239,12 @@ class SubscriptionsActivity : BaseActivity() {
             main.post {
                 rebuildAll()
                 val msg = results.joinToString("\n") {
-                    if (it.error == null) getString(R.string.sub_result, it.sub.name, it.count)
-                    else getString(R.string.sub_error, it.sub.name, it.error)
+                    if (it.error != null && it.count > 0)
+                        getString(R.string.sub_result_partial, it.sub.name, it.count, it.error)
+                    else if (it.error == null)
+                        getString(R.string.sub_result, it.sub.name, it.count)
+                    else
+                        getString(R.string.sub_error, it.sub.name, it.error)
                 }
                 toast(msg)
             }

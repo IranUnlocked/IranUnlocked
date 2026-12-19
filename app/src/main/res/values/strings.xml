@@ -43,6 +43,7 @@
     <string name="updating">در حال به‌روزرسانی…</string>
     <string name="update">به‌روزرسانی</string>
     <string name="sub_result">%1$s: %2$d کانفیگ</string>
+    <string name="sub_result_partial">%1$s: %2$d کانفیگ (%3$s)</string>
     <string name="sub_error">%1$s: خطا (%2$s)</string>
     <string name="no_subs">ابتدا یک اشتراک اضافه کنید</string>
     <string name="all">همه</string>

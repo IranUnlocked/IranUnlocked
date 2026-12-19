@@ -44,8 +44,8 @@ object SubscriptionUpdater {
         for (proxy in attempts) {
             try {
                 val conn = URL(url).openConnection(proxy) as HttpURLConnection
-                conn.connectTimeout = 15000
-                conn.readTimeout = 20000
+                conn.connectTimeout = 20000
+                conn.readTimeout = 30000
                 conn.instanceFollowRedirects = true
                 conn.setRequestProperty("User-Agent", "v2rayNG/1.10.0")
                 conn.setRequestProperty("Accept", "*/*")
@@ -95,16 +95,31 @@ object SubscriptionUpdater {
         return base.substringBeforeLast('/') + "/" + enc
     }
 
+    /** Fetch a single entry with up to 3 retries. */
+    private fun fetchWithRetry(url: String, maxRetries: Int = 3): String {
+        var last: Exception? = null
+        for (attempt in 1..maxRetries) {
+            try {
+                return fetch(url)
+            } catch (e: Exception) {
+                last = e
+                if (attempt < maxRetries) Thread.sleep(500L * attempt)
+            }
+        }
+        throw last ?: RuntimeException("fetch failed")
+    }
+
     /** Downloads every .ovpn in the list and replaces this subscription's OpenVPN servers. */
     private fun updateOvpn(ctx: Context, sub: Subscription, entries: List<String>, single: String?): Result {
         val store = Store.get(ctx)
         val files = ArrayList<Pair<String, String>>() // text, file name
         if (single != null) files.add(com.iranunlocked.vpn.core.CfgCrypt.open(single) to sub.name)
+        var failed = 0
         for (e in entries) {
             try {
-                val text = com.iranunlocked.vpn.core.CfgCrypt.open(fetch(resolve(sub.url, e)))
+                val text = com.iranunlocked.vpn.core.CfgCrypt.open(fetchWithRetry(resolve(sub.url, e)))
                 if (com.iranunlocked.vpn.core.OvpnConfig.looksLikeOvpn(text)) files.add(text to e.substringAfterLast('/'))
-            } catch (_: Exception) { }
+            } catch (_: Exception) { failed++ }
         }
         if (files.isEmpty() && entries.isNotEmpty()) return Result(sub, 0, ctx.getString(com.iranunlocked.vpn.R.string.nothing_found))
         synchronized(store) {
@@ -127,7 +142,8 @@ object SubscriptionUpdater {
             val subs = store.subscriptions()
             subs.firstOrNull { it.id == sub.id }?.lastUpdate = System.currentTimeMillis()
             store.saveSubscriptions(subs)
-            return Result(sub, fresh.size, null)
+            val err = if (failed > 0) "$failed config(s) failed to download" else null
+            return Result(sub, fresh.size, err)
         }
     }
 
