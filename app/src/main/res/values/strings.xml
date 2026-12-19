@@ -225,13 +225,13 @@
     <!-- Admin app -->
     <string name="admin_app_name">IranUnlocked Admin</string>
     <string name="admin_home">پنل مدیریت</string>
-    <string name="admin_code_gen">ساخت کد فعال‌سازی</string>
-    <string name="admin_subs">مدیریت ساب‌های V2Ray</string>
-    <string name="admin_ovpn">مدیریت کانفیگ‌های OpenVPN</string>
-    <string name="admin_notice">پیام شناور برنامه</string>
-    <string name="admin_server_check">بررسی سلامت سرورها</string>
+    <string name="admin_code_gen">🔑  ساخت کد فعال‌سازی</string>
+    <string name="admin_subs">📡  مدیریت ساب‌های V2Ray</string>
+    <string name="admin_ovpn">🔐  مدیریت کانفیگ‌های OpenVPN</string>
+    <string name="admin_notice">📢  پیام شناور برنامه</string>
+    <string name="admin_server_check">🩺  بررسی سلامت سرورها</string>
     <string name="admin_release">ساخت نسخه‌ی جدید (Release)</string>
-    <string name="admin_settings">تنظیمات ادمین</string>
+    <string name="admin_settings">⚙️  تنظیمات ادمین</string>
     <string name="admin_pk">کلید خصوصی (JWK)</string>
     <string name="admin_token">توکن GitHub</string>
     <string name="admin_save">ذخیره</string>
@@ -266,7 +266,7 @@
     <string name="admin_downloaded">ذخیره شد</string>
     <string name="force_update_title">به‌روزرسانی لازم است</string>
     <string name="force_update_msg">این نسخه دیگر پشتیبانی نمی‌شود. برای ادامه، برنامه را به‌روزرسانی کنید.</string>
-    <string name="admin_force">اجبار به‌روزرسانی</string>
+    <string name="admin_force">🔄  اجبار به‌روزرسانی</string>
     <string name="admin_force_latest">اجبار همه به آخرین نسخه</string>
     <string name="admin_force_clear">لغو اجبار به‌روزرسانی</string>
     <string name="admin_force_done">اعمال شد</string>
@@ -279,7 +279,7 @@
     <string name="admin_stat_downloads">دانلود</string>
     <string name="admin_stat_act_total">کل فعال‌سازی</string>
     <string name="admin_stat_act_active">فعال‌سازی فعال</string>
-    <string name="admin_check_update">بررسی به‌روزرسانی ادمین</string>
+    <string name="admin_check_update">📥  بررسی به‌روزرسانی ادمین</string>
     <string name="admin_no_update">شما آخرین نسخه را دارید</string>
     <string name="admin_worker_url">آدرس Worker</string>
     <string name="admin_webhook_secret">رمز Webhook</string>
@@ -292,13 +292,13 @@
     <string name="admin_view_decoded">مشاهده (دیکد)</string>
     <string name="admin_select_all">انتخاب همه</string>
     <string name="admin_select_configs">لطفاً حداقل یک کانفیگ انتخاب کن</string>
-    <string name="admin_proxy_sources">مدیریت منابع پروکسی</string>
+    <string name="admin_proxy_sources">🌐  مدیریت منابع پروکسی</string>
     <string name="admin_proxy_url_hint">لینک منبع پروکسی</string>
-    <string name="admin_activations">مدیریت فعال‌سازی‌ها</string>
+    <string name="admin_activations">📋  مدیریت فعال‌سازی‌ها</string>
     <string name="admin_extend_30">تمدید ۳۰ روز</string>
     <string name="admin_extend_custom">تمدید سفارشی…</string>
     <string name="admin_revoke">لغو فعال‌سازی</string>
-    <string name="admin_ovpn_tools">ابزار کانفیگ OpenVPN</string>
+    <string name="admin_ovpn_tools">🛠  ابزار کانفیگ OpenVPN</string>
     <string name="admin_ovpn_edit">ویرایش کانفیگ</string>
     <string name="close">بستن</string>
     <string name="ping">پینگ</string>
@@ -311,7 +311,7 @@
     <string name="downloads_title">دانلودها</string>
     <string name="downloads_empty">فایلی برای دانلود وجود ندارد</string>
     <string name="downloads_download">دانلود</string>
-    <string name="admin_downloads">مدیریت دانلودها</string>
+    <string name="admin_downloads">📦  مدیریت دانلودها</string>
 
     <!-- Feedback -->
     <string name="feedback_title">ارسال بازخورد</string>
@@ -320,5 +320,5 @@
     <string name="feedback_send">ارسال</string>
     <string name="feedback_sent">پیام شما ارسال شد. ممنون از بازخوردتان!</string>
     <string name="feedback_empty">لطفاً پیام خود را وارد کنید</string>
-    <string name="admin_feedback">بازخوردهای کاربران</string>
+    <string name="admin_feedback">💬  بازخوردهای کاربران</string>
 </resources>

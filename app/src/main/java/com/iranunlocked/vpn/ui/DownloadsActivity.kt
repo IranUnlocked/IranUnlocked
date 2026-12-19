@@ -21,9 +21,12 @@ import org.json.JSONArray
  */
 class DownloadsActivity : BaseActivity() {
 
-    private data class DlItem(val fileName: String, val title: String, val description: String, val size: Long, val date: String)
+    private data class DlItem(val fileName: String, val title: String, val description: String,
+                              val size: Long, val date: String, val folder: String = "")
 
     private lateinit var container: LinearLayout
+    private var allItems = listOf<DlItem>()
+    private var currentFolder = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,8 +50,7 @@ class DownloadsActivity : BaseActivity() {
 
         Thread {
             try {
-                val indexUrl = DOWNLOADS_INDEX_URL
-                val body = fetchRaw(indexUrl)
+                val body = fetchRaw(DOWNLOADS_INDEX_URL)
                 val arr = JSONArray(body)
                 val items = mutableListOf<DlItem>()
                 for (i in 0 until arr.length()) {
@@ -58,71 +60,157 @@ class DownloadsActivity : BaseActivity() {
                         o.optString("title", o.getString("fileName")),
                         o.optString("description", ""),
                         o.optLong("size", 0),
-                        o.optString("date", "")
+                        o.optString("date", ""),
+                        o.optString("folder", "")
                     ))
                 }
-                main.post { render(items) }
+                allItems = items
+                main.post { render() }
             } catch (e: Exception) {
                 main.post { showError(e.message ?: "خطا") }
             }
         }.start()
     }
 
-    private fun render(items: List<DlItem>) {
+    private fun render() {
         container.removeAllViews()
         val d = resources.displayMetrics.density
 
-        if (items.isEmpty()) {
-            val tv = TextView(this)
-            tv.text = getString(R.string.downloads_empty)
-            tv.textSize = 14f; tv.typeface = Ui.regular(this)
-            tv.setTextColor(getColor(R.color.text_secondary))
-            tv.gravity = Gravity.CENTER
-            tv.setPadding(0, (40 * d).toInt(), 0, 0)
+        if (allItems.isEmpty()) {
+            val tv = TextView(this).apply {
+                text = getString(R.string.downloads_empty)
+                textSize = 14f; typeface = Ui.regular(this@DownloadsActivity)
+                setTextColor(getColor(R.color.text_secondary))
+                gravity = Gravity.CENTER
+                setPadding(0, (40 * d).toInt(), 0, 0)
+            }
             container.addView(tv)
             return
         }
 
-        for (item in items) {
-            val card = LinearLayout(this)
-            card.orientation = LinearLayout.VERTICAL
-            card.setBackgroundResource(R.drawable.bg_card)
-            card.setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
-            val lp = LinearLayout.LayoutParams(-1, -2)
-            lp.setMargins((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
-            card.layoutParams = lp
+        // breadcrumb
+        if (currentFolder.isNotEmpty()) {
+            val breadcrumb = TextView(this).apply {
+                text = "🔙 بازگشت  ‹  📁 $currentFolder"
+                textSize = 14f; typeface = Ui.bold(this@DownloadsActivity)
+                setTextColor(getColor(R.color.accent))
+                setPadding((8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
+                setOnClickListener { currentFolder = ""; render() }
+            }
+            container.addView(breadcrumb)
+        }
 
-            val titleTv = TextView(this)
-            titleTv.text = "📦 ${item.title}"
-            titleTv.textSize = 15f; titleTv.typeface = Ui.bold(this)
-            titleTv.setTextColor(getColor(R.color.text))
+        // show folders at root
+        if (currentFolder.isEmpty()) {
+            val folders = allItems.map { it.folder }.filter { it.isNotEmpty() }.distinct().sorted()
+            for (folder in folders) {
+                val folderCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundResource(R.drawable.bg_card)
+                    setPadding((16 * d).toInt(), (16 * d).toInt(), (16 * d).toInt(), (16 * d).toInt())
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                        setMargins((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+                    }
+                    setOnClickListener { currentFolder = folder; render() }
+                }
+
+                val icon = TextView(this).apply {
+                    text = "📁"; textSize = 22f
+                    setPadding(0, 0, (12 * d).toInt(), 0)
+                }
+                folderCard.addView(icon)
+
+                val info = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                }
+
+                val name = TextView(this).apply {
+                    text = folder
+                    textSize = 15f; typeface = Ui.bold(this@DownloadsActivity)
+                    setTextColor(getColor(R.color.text))
+                }
+                info.addView(name)
+
+                val count = allItems.count { it.folder == folder }
+                val countTv = TextView(this).apply {
+                    text = "$count فایل"
+                    textSize = 12f; typeface = Ui.regular(this@DownloadsActivity)
+                    setTextColor(getColor(R.color.text_secondary))
+                }
+                info.addView(countTv)
+                folderCard.addView(info)
+
+                val arrow = TextView(this).apply {
+                    text = "›"; textSize = 20f
+                    setTextColor(getColor(R.color.text_secondary))
+                }
+                folderCard.addView(arrow)
+
+                container.addView(folderCard)
+            }
+        }
+
+        // show items for current view
+        val visibleItems = allItems.filter { it.folder == currentFolder }
+
+        for (item in visibleItems) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_card)
+                setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    setMargins((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+                }
+            }
+
+            val titleTv = TextView(this).apply {
+                text = "📄 ${item.title}"
+                textSize = 15f; typeface = Ui.bold(this@DownloadsActivity)
+                setTextColor(getColor(R.color.text))
+            }
             card.addView(titleTv)
 
-            val infoTv = TextView(this)
             val sizeStr = formatSize(item.size)
-            infoTv.text = "${item.fileName}  •  $sizeStr  •  ${item.date}"
-            infoTv.textSize = 12f; infoTv.typeface = Ui.regular(this)
-            infoTv.setTextColor(getColor(R.color.text_secondary))
+            val infoTv = TextView(this).apply {
+                text = "${item.fileName}  •  $sizeStr  •  ${item.date}"
+                textSize = 12f; typeface = Ui.regular(this@DownloadsActivity)
+                setTextColor(getColor(R.color.text_secondary))
+            }
             card.addView(infoTv)
 
             if (item.description.isNotEmpty()) {
-                val descTv = TextView(this)
-                descTv.text = item.description
-                descTv.textSize = 13f; descTv.typeface = Ui.regular(this)
-                descTv.setTextColor(getColor(R.color.text))
-                descTv.setPadding(0, (4 * d).toInt(), 0, 0)
+                val descTv = TextView(this).apply {
+                    text = item.description
+                    textSize = 13f; typeface = Ui.regular(this@DownloadsActivity)
+                    setTextColor(getColor(R.color.text))
+                    setPadding(0, (4 * d).toInt(), 0, 0)
+                }
                 card.addView(descTv)
             }
 
-            val dlBtn = TextView(this)
-            dlBtn.text = "⬇️ ${getString(R.string.downloads_download)}"
-            dlBtn.textSize = 14f; dlBtn.typeface = Ui.bold(this)
-            dlBtn.setTextColor(getColor(R.color.accent))
-            dlBtn.setPadding(0, (10 * d).toInt(), 0, 0)
-            dlBtn.setOnClickListener { downloadFile(item) }
+            val dlBtn = TextView(this).apply {
+                text = "⬇️ ${getString(R.string.downloads_download)}"
+                textSize = 14f; typeface = Ui.bold(this@DownloadsActivity)
+                setTextColor(getColor(R.color.accent))
+                setPadding(0, (10 * d).toInt(), 0, 0)
+                setOnClickListener { downloadFile(item) }
+            }
             card.addView(dlBtn)
 
             container.addView(card)
+        }
+
+        if (visibleItems.isEmpty() && currentFolder.isNotEmpty()) {
+            val tv = TextView(this).apply {
+                text = "این فولدر خالی است"
+                textSize = 14f; typeface = Ui.regular(this@DownloadsActivity)
+                setTextColor(getColor(R.color.text_secondary))
+                gravity = Gravity.CENTER
+                setPadding(0, (32 * d).toInt(), 0, 0)
+            }
+            container.addView(tv)
         }
     }
 
