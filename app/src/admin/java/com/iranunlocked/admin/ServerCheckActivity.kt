@@ -159,8 +159,10 @@ class ServerCheckActivity : BaseActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         // acquire wake lock so CPU stays on even when activity is in background
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IranUnlocked:ServerCheck").apply { acquire(30 * 60 * 1000L) }
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IranUnlocked:ServerCheck").apply { acquire(30 * 60 * 1000L) }
+        } catch (_: SecurityException) { /* missing permission — test runs without wake lock */ }
 
         // re-render as result list (remove checkboxes)
         rows.removeAllViews(); resultViews.clear()
