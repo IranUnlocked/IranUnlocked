@@ -460,19 +460,23 @@ async function getLatestVersion(env) {
   // 1) in-memory cache (fast path, survives within same isolate)
   if (cachedVersion && now - cachedVersionTime < 600_000) return cachedVersion;
 
-  // 2) try GitHub API
   let fetched = null;
+
+  // 2) try GitHub API
   try {
     const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/latest", {
       headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
     });
     if (r.ok) {
       const j = await r.json();
-      fetched = j.name || j.tag_name || null;
+      // extract version from name like "IranUnlocked v2026.12.19-b03"
+      const name = j.name || "";
+      const vm = name.match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
+      fetched = vm ? vm[1] : (j.tag_name || null);
     }
   } catch (_) {}
 
-  // 3) if API failed, try redirect fallback (doesn't consume API quota for the redirect itself)
+  // 3) redirect fallback — no API quota needed for the redirect itself
   if (!fetched) {
     try {
       const r = await fetch("https://github.com/IranUnlocked/IranUnlocked/releases/latest", {
@@ -488,30 +492,31 @@ async function getLatestVersion(env) {
           });
           if (r2.ok) {
             const j2 = await r2.json();
-            fetched = j2.name || j2.tag_name || null;
+            const name2 = j2.name || "";
+            const vm2 = name2.match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
+            fetched = vm2 ? vm2[1] : (j2.tag_name || null);
           }
         } catch (_) {}
-        // if API also failed, scrape version from the release page HTML
-        if (!fetched && tag) {
+        // if API also failed, scrape version from release page HTML
+        if (!fetched) {
           try {
             const r3 = await fetch(`https://github.com/IranUnlocked/IranUnlocked/releases/tag/${tag}`, {
               headers: { "User-Agent": "IranUnlocked-Bot" },
             });
             if (r3.ok) {
               const html = await r3.text();
-              // release page title contains the release name: e.g. "Release 2026.12.13-b09"
-              const m = html.match(/<title>\s*Release\s+([^\s<]+)/i);
+              const m = html.match(/(\d{4}\.\d{2}\.\d{2}-b\d+)/);
               if (m) fetched = m[1];
             }
           } catch (_) {}
-          // last resort: use tag name itself
-          if (!fetched) fetched = tag;
         }
+        // last resort: use tag name
+        if (!fetched && tag) fetched = tag;
       }
     } catch (_) {}
   }
 
-  // 4) if we got a version from GitHub, update both memory + KV
+  // 4) got version → update memory + KV
   if (fetched) {
     cachedVersion = fetched;
     cachedVersionTime = now;
@@ -521,7 +526,7 @@ async function getLatestVersion(env) {
     return cachedVersion;
   }
 
-  // 5) GitHub failed entirely → read from KV (persistent across isolates)
+  // 5) GitHub failed entirely → read from KV
   if (env && env.STATS) {
     try {
       const kv = await env.STATS.get(VERSION_KV_KEY);
@@ -533,7 +538,7 @@ async function getLatestVersion(env) {
     } catch (_) {}
   }
 
-  return cachedVersion; // may still be null on very first run
+  return cachedVersion;
 }
 
 // ---------------------------------------------------------------- send app
