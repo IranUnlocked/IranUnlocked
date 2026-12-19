@@ -207,7 +207,7 @@ class OpenVpnService : VpnService() {
     }
 
     private fun onPassword(arg: String) {
-        if (arg.startsWith("Verification Failed")) { fail(getString(R.string.ovpn_auth_failed)); return }
+        if (arg.startsWith("Verification Failed")) { removeAndTryNext(getString(R.string.ovpn_auth_failed)); return }
         if (arg.startsWith("Auth-Token")) return
         val p1 = arg.indexOf('\'')
         val p2 = arg.indexOf('\'', p1 + 1)
@@ -367,7 +367,8 @@ class OpenVpnService : VpnService() {
         val store = Store.get(this)
         val err = lastError()
         val authFail = err.contains("auth", true) && err.contains("fail", true)
-        if (authFail || (!store.autoReconnect && !store.killSwitch)) { fail(err); return }
+        if (authFail) { removeAndTryNext(err); return }
+        if (!store.autoReconnect && !store.killSwitch) { fail(err); return }
         if (store.killSwitch) enableBlocking()
         VpnState.set(VpnState.Status.CONNECTING, profile?.name ?: "")
         main.post { goForeground(profile?.name ?: "", connected = false) }
@@ -401,6 +402,39 @@ class OpenVpnService : VpnService() {
     private fun disableBlocking() {
         try { blockingTun?.close() } catch (_: Exception) { }
         blockingTun = null
+    }
+
+    /**
+     * Auth failure: remove the dead server profile and automatically try the next available one.
+     * If no servers remain, report the error and stop.
+     */
+    private fun removeAndTryNext(err: String) {
+        if (stopping) return
+        val store = Store.get(this)
+        val dead = profile ?: run { fail(err); return }
+        val deadName = dead.name
+        // remove the dead profile and its config file
+        OvpnConfig.delete(this, dead.id)
+        store.saveProfiles(store.profiles().filter { it.id != dead.id })
+        Log.i(TAG, "auto-removed auth-failed server: $deadName")
+        // pick the next OpenVPN server
+        val next = store.profiles().filter { it.isOpenVpn }.firstOrNull()
+        if (next == null) {
+            fail(getString(R.string.ovpn_all_servers_removed))
+            return
+        }
+        // connect to the next server
+        store.selectedId = next.id
+        profile = next
+        reconnectAttempts = 0
+        VpnState.set(VpnState.Status.CONNECTING, next.name, "⚠ $deadName — ${getString(R.string.ovpn_auth_failed)}")
+        main.post { goForeground(next.name, connected = false) }
+        val gen = ++generation
+        worker.execute {
+            try { Thread.sleep(1000) } catch (_: Exception) { }
+            if (gen != generation || stopping) return@execute
+            try { killProcess(); run(next, gen) } catch (e: Throwable) { if (gen == generation && !stopping) onProcessDied() }
+        }
     }
 
     private fun fail(msg: String) {
