@@ -3,6 +3,9 @@ name: Windows Build
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -40,7 +43,6 @@ jobs:
           path: windows/build/bin/IranUnlocked.exe
 
       - name: Create Release
-        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-${{ steps.version.outputs.VERSION }}-${{ github.run_number }}
@@ -48,5 +50,6 @@ jobs:
           files: windows/build/bin/IranUnlocked.exe
           draft: false
           prerelease: false
+          overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
