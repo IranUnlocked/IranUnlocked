@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/activation"
@@ -285,6 +286,20 @@ func (a *App) CheckServerHealth(ids []string) {
 }
 
 // ---------- Worker URL ----------
+
+func (a *App) GetDeviceCode() string {
+	code := activation.GetDeviceID()
+	// format like Android: insert dashes every 4 chars
+	var formatted []string
+	for i := 0; i < len(code); i += 4 {
+		end := i + 4
+		if end > len(code) {
+			end = len(code)
+		}
+		formatted = append(formatted, code[i:end])
+	}
+	return strings.Join(formatted, "-")
+}
 
 func (a *App) FetchWorkerURL() string {
 	url, err := worker.FetchWorkerURL()
