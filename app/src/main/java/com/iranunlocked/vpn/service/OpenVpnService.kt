@@ -417,8 +417,60 @@ class OpenVpnService : VpnService() {
         store.saveProfiles(store.profiles().filter { it.id != dead.id })
         store.selectedId = null
         Log.i(TAG, "auto-removed auth-failed server: ${dead.name}")
+        // report to admin silently (fire-and-forget)
+        reportAuthFail(dead.name, dead.id)
         // stop with a friendly message — no error
         stopVpn(getString(R.string.ovpn_server_not_working))
+    }
+
+    /** Silently sends auth-fail report to worker so admin knows which servers are broken. */
+    private fun reportAuthFail(name: String, id: String) {
+        Thread {
+            try {
+                val workerUrl = fetchWorkerUrl() ?: return@Thread
+                val body = org.json.JSONObject()
+                body.put("message", "🔴 Auth-fail auto-removed: $name (id: $id)")
+                body.put("app_version", com.iranunlocked.vpn.BuildConfig.VERSION_NAME)
+                body.put("android", android.os.Build.VERSION.SDK_INT)
+                body.put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                val conn = java.net.URL("$workerUrl/feedback").openConnection() as java.net.HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 10000; conn.readTimeout = 10000
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.doOutput = true
+                conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                conn.responseCode // trigger send
+                conn.disconnect()
+            } catch (e: Exception) {
+                Log.w(TAG, "auth-fail report failed: ${e.message}")
+            }
+        }.start()
+    }
+
+    private fun fetchWorkerUrl(): String? {
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val cached = prefs.getString("worker_url", null)
+        if (!cached.isNullOrBlank()) return cached.trimEnd('/')
+        val urls = listOf(
+            com.iranunlocked.vpn.App.WORKER_URL_FILE,
+            com.iranunlocked.vpn.App.WORKER_URL_FILE.replace("raw.githubusercontent.com", "cdn.jsdelivr.net/gh/").replace("/refs/heads/main/", "@main/")
+        )
+        for (url in urls) {
+            try {
+                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 10000; conn.readTimeout = 10000
+                if (conn.responseCode == 200) {
+                    val txt = conn.inputStream.bufferedReader().readText().trim()
+                    conn.disconnect()
+                    if (txt.startsWith("http")) {
+                        prefs.edit().putString("worker_url", txt).apply()
+                        return txt.trimEnd('/')
+                    }
+                }
+                conn.disconnect()
+            } catch (_: Exception) { }
+        }
+        return null
     }
 
     private fun fail(msg: String) {
