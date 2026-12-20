@@ -50,15 +50,16 @@ html, body {
 }
 .connect-btn {
   width: 90px; height: 90px; border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, #333, #1a1a1a);
-  border: 3px solid #444;
+  background: radial-gradient(circle at 40% 38%, #3a3a3a, #1a1a1a 70%);
+  border: 3px solid #555;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; position: relative; z-index: 2;
-  transition: all 0.4s ease;
-  box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  transition: border-color 0.5s ease, box-shadow 0.5s ease, background 0.5s ease, transform 0.1s ease;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
 }
-.connect-btn:hover { border-color: #666; }
-.connect-btn .power-icon { width: 38px; height: 38px; color: #fff; }
+.connect-btn:hover { border-color: #777; transform: scale(1.03); }
+.connect-btn:active { transform: scale(0.96); }
+.connect-btn .power-icon { width: 36px; height: 36px; color: rgba(255,255,255,0.85); transition: color 0.5s ease, filter 0.5s ease; }
 
 /* Rings */
 .connect-rings {
@@ -76,39 +77,81 @@ html, body {
 .ring-3 { width: 165px; height: 165px; }
 .ring-4 { width: 190px; height: 190px; }
 
-/* Disconnected state - subtle grey rings */
-body.state-off .ring { border-color: #333; opacity: 0.3; }
+/* Bloom glow behind button */
+.connect-bloom {
+  position: absolute; width: 160px; height: 160px; border-radius: 50%;
+  background: transparent; z-index: 0; pointer-events: none;
+  transition: background 0.6s ease, box-shadow 0.6s ease;
+}
 
-/* Connecting state - pulsing amber */
-body.state-connecting .connect-btn { border-color: var(--mid); }
+/* Tick marks around button */
+.connect-ticks {
+  position: absolute; width: 200px; height: 200px; z-index: 1; pointer-events: none;
+}
+
+/* Disconnected state - subtle grey rings, dim ticks */
+body.state-off .ring { border-color: rgba(80,80,80,0.4); opacity: 0.25; }
+body.state-off .connect-ticks { opacity: 0.15; }
+body.state-off .connect-bloom { background: transparent; }
+
+/* Connecting state - pulsing amber with particle-like effect */
+body.state-connecting .connect-btn {
+  border-color: var(--mid);
+  box-shadow: 0 0 25px rgba(255,193,7,0.2), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+body.state-connecting .connect-btn .power-icon { color: var(--mid); }
+body.state-connecting .connect-bloom {
+  background: radial-gradient(circle, rgba(255,193,7,0.12) 0%, transparent 70%);
+}
+body.state-connecting .connect-ticks { opacity: 1; animation: tick-sweep 2s linear infinite; }
 body.state-connecting .ring {
   border-color: var(--mid);
-  animation: pulse-ring 1.5s ease-in-out infinite;
+  border-width: 1.5px;
+  animation: ripple-in 2s ease-out infinite;
 }
 body.state-connecting .ring-1 { animation-delay: 0s; }
-body.state-connecting .ring-2 { animation-delay: 0.2s; }
-body.state-connecting .ring-3 { animation-delay: 0.4s; }
-body.state-connecting .ring-4 { animation-delay: 0.6s; }
+body.state-connecting .ring-2 { animation-delay: 0.4s; }
+body.state-connecting .ring-3 { animation-delay: 0.8s; }
+body.state-connecting .ring-4 { animation-delay: 1.2s; }
 
-/* Connected state - glowing red/orange like Android */
+/* Connected state - glowing red/orange with bloom and spinning dashed rings */
 body.state-on .connect-btn {
   border-color: var(--primary);
-  box-shadow: 0 0 30px rgba(232,88,74,0.4), 0 0 60px rgba(232,88,74,0.15);
+  background: radial-gradient(circle at 40% 38%, #4a2020, #1a0a0a 70%);
+  box-shadow: 0 0 35px rgba(232,88,74,0.35), 0 0 70px rgba(232,88,74,0.12), inset 0 1px 0 rgba(255,255,255,0.08);
 }
+body.state-on .connect-btn .power-icon {
+  color: #ff6b5a;
+  filter: drop-shadow(0 0 6px rgba(232,88,74,0.6));
+}
+body.state-on .connect-bloom {
+  background: radial-gradient(circle, rgba(232,88,74,0.15) 0%, rgba(255,120,60,0.06) 50%, transparent 70%);
+  box-shadow: 0 0 60px rgba(232,88,74,0.08);
+  animation: bloom-breathe 3s ease-in-out infinite;
+}
+body.state-on .connect-ticks { opacity: 1; }
 body.state-on .ring {
   opacity: 1;
   border-style: dashed;
 }
-body.state-on .ring-1 { border-color: rgba(232,88,74,0.8); animation: spin-ring 8s linear infinite; }
-body.state-on .ring-2 { border-color: rgba(255,152,0,0.5); animation: spin-ring 12s linear infinite reverse; }
-body.state-on .ring-3 { border-color: rgba(232,88,74,0.3); animation: spin-ring 16s linear infinite; }
-body.state-on .ring-4 { border-color: rgba(255,152,0,0.15); animation: spin-ring 20s linear infinite reverse; }
+body.state-on .ring-1 { border-color: rgba(232,88,74,0.7); border-width: 2px; animation: spin-ring 8s linear infinite; }
+body.state-on .ring-2 { border-color: rgba(255,152,0,0.4); border-width: 1.5px; animation: spin-ring 12s linear infinite reverse; }
+body.state-on .ring-3 { border-color: rgba(232,88,74,0.2); border-width: 1px; animation: spin-ring 16s linear infinite; }
+body.state-on .ring-4 { border-color: rgba(255,152,0,0.1); border-width: 1px; animation: spin-ring 20s linear infinite reverse; }
 
-@keyframes pulse-ring {
-  0%, 100% { opacity: 0.2; transform: scale(0.95); }
-  50% { opacity: 0.7; transform: scale(1.05); }
+@keyframes ripple-in {
+  0% { opacity: 0.6; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(0.7); }
 }
 @keyframes spin-ring {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes bloom-breathe {
+  0%, 100% { opacity: 0.8; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes tick-sweep {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
@@ -516,6 +559,10 @@ body.theme-light .settings-input { border-color: #ddd; background: #f0f0f0; }
 
 /* ========== HELP PAGE ========== */
 .help-body { }
+.help-intro {
+  font-size: 13px; color: var(--text2); line-height: 1.6;
+  margin-bottom: 16px; padding: 0 4px;
+}
 .help-item {
   background: var(--card); border-radius: 12px;
   padding: 14px 16px; margin-bottom: 10px;
@@ -540,8 +587,29 @@ body.theme-light .server-card {
 }
 body.theme-light .server-card:hover { background: linear-gradient(135deg, #f8f8f8, #eee); }
 body.theme-light .connect-btn {
-  background: radial-gradient(circle at 40% 40%, #fff, #e8e8e8);
-  border-color: #ccc;
+  background: radial-gradient(circle at 40% 38%, #fff, #e0e0e0 70%);
+  border-color: #bbb;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+body.theme-light .connect-btn .power-icon { color: #555; }
+body.theme-light .connect-btn:hover { border-color: #999; }
+body.theme-light.state-off .ring { border-color: rgba(0,0,0,0.12); }
+body.theme-light.state-connecting .connect-btn {
+  border-color: #e6a700;
+  box-shadow: 0 0 25px rgba(230,167,0,0.2);
+}
+body.theme-light.state-connecting .connect-btn .power-icon { color: #c89600; }
+body.theme-light.state-on .connect-btn {
+  border-color: #d04030;
+  background: radial-gradient(circle at 40% 38%, #fff0ee, #f5d5d0 70%);
+  box-shadow: 0 0 30px rgba(208,64,48,0.25), 0 0 60px rgba(208,64,48,0.08);
+}
+body.theme-light.state-on .connect-btn .power-icon {
+  color: #d04030;
+  filter: drop-shadow(0 0 4px rgba(208,64,48,0.4));
+}
+body.theme-light.state-on .connect-bloom {
+  background: radial-gradient(circle, rgba(208,64,48,0.1) 0%, transparent 70%);
 }
 body.theme-light .stat-bars span { background: #ccc; }
 body.theme-light .sheet-handle { background: #ccc; }

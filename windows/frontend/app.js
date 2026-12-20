@@ -116,14 +116,23 @@ const i18n = {
     new_version: 'نسخه جدید موجود است: {0}',
     checking_update: 'در حال بررسی...',
     // Help
-    help_q1: 'چگونه فعال‌سازی کنم؟',
-    help_a1: 'کد دستگاه خود را از بخش فعال‌سازی کپی کنید و در ربات تلگرام وارد کنید. ربات یک کد فعال‌سازی برای شما ارسال می‌کند.',
-    help_q2: 'چگونه ساب اضافه کنم؟',
-    help_a2: 'از بخش ساب‌اسکریپشن‌ها، نام و لینک ساب خود را وارد کرده و دکمه افزودن را بزنید.',
-    help_q3: 'تفاوت V2Ray و OpenVPN چیست؟',
-    help_a3: 'V2Ray سریع‌تر و برای عبور از فیلترینگ بهینه‌تر است. OpenVPN پایدارتر اما کندتر است.',
-    help_q4: 'Kill Switch چیست؟',
-    help_a4: 'با فعال کردن Kill Switch در صورت قطع شدن VPN، اینترنت شما به طور خودکار قطع می‌شود تا IP واقعی شما لو نرود.',
+    help_intro: 'راهنمای کامل کار با IranUnlocked. اگه جایی گیر کردی، این بخش رو بخون.',
+    help_q1: 'دو موتور: V2Ray و OpenVPN',
+    help_a1: 'این برنامه دو موتور داره. از نوار پایینِ صفحه‌ی اصلی بین V2Ray و OpenVPN جابه‌جا شو. هر موتور سرورها و ساب‌های خودش رو داره و جدا مدیریت می‌شه.',
+    help_q2: 'فعال‌سازی',
+    help_a2: 'برای استفاده باید برنامه رو با کد فعال‌سازی فعال کنی. هر کد مدت اعتبار مشخصی داره و بعد از انقضا باید دوباره فعال کنی. اگه تلگرام فیلتره، قبل از فعال‌سازی از بخش «پروکسی تلگرام» کمک بگیر.',
+    help_q3: 'سرورها و اتصال خودکار',
+    help_a3: 'تو صفحه‌ی سرورها می‌تونی سرور انتخاب کنی یا «اتصال خودکار» بزنی. دو حالت داره: «اولین پاسخ» سریع‌ترین سروری که جواب بده رو وصل می‌کنه، و «بهترین پینگ» همه رو تست و کم‌پینگ‌ترین رو انتخاب می‌کنه.',
+    help_q4: 'افزودن کانفیگ',
+    help_a4: 'کانفیگ رو از چند راه می‌تونی اضافه کنی: چسباندن متن کانفیگ، وارد کردن فایل (ovpn/conf/json) یا افزودن لینک ساب. کانفیگ‌های V2Ray، OpenVPN و WireGuard پشتیبانی می‌شن.',
+    help_q5: 'ساب‌ها',
+    help_a5: 'صفحه‌ی ساب‌ها دو بخش جدا داره: V2Ray و OpenVPN. هرکدوم دکمه‌ی به‌روزرسانی خودش رو داره تا جداگانه تازه بشن. ساب‌های رایگان به‌صورت پیش‌فرض خاموش‌ان و می‌تونی روشنشون کنی.',
+    help_q6: 'پروکسی تلگرام',
+    help_a6: 'چون تلگرام فیلتره و قبل از اتصال VPN لازمه، از بخش «پروکسی تلگرام» یه پروکسی سالم انتخاب کن. برنامه پینگ می‌گیره و بر اساس پینگ مرتب می‌کنه؛ با زدن روی هر پروکسی مستقیم تو تلگرام باز می‌شه.',
+    help_q7: 'تنظیمات',
+    help_a7: 'در تنظیمات می‌تونی این‌ها رو روشن/خاموش کنی: Kill Switch (قطع اینترنت هنگام قطع ناگهانی تونل)، اتصال مجدد خودکار، عبور ترافیک ایران، مسدود کردن QUIC و مسدود کردن تبلیغات.',
+    help_q8: 'به‌روزرسانی برنامه',
+    help_a8: 'برنامه به‌صورت خودکار وجود نسخه‌ی جدید رو بررسی می‌کنه. اگه نسخه‌ی تازه‌ای باشه بهت خبر می‌ده تا دانلود و نصب کنی.',
     telegram_proxy: 'پروکسی تلگرام',
     tg_proxy_loading: 'در حال دریافت پروکسی‌ها...',
     tg_proxy_empty: 'پروکسی‌ای یافت نشد',
@@ -235,14 +244,23 @@ const i18n = {
     up_to_date: 'You are up to date',
     new_version: 'New version available: {0}',
     checking_update: 'Checking...',
-    help_q1: 'How to activate?',
-    help_a1: 'Copy your device code from the Activation section and enter it in the Telegram bot. The bot will send you an activation code.',
-    help_q2: 'How to add a subscription?',
-    help_a2: 'Go to the Subscriptions section, enter the subscription name and link, then tap Add.',
-    help_q3: 'What is the difference between V2Ray and OpenVPN?',
-    help_a3: 'V2Ray is faster and better optimized for bypassing censorship. OpenVPN is more stable but slower.',
-    help_q4: 'What is Kill Switch?',
-    help_a4: 'When Kill Switch is enabled, if the VPN disconnects, your internet will be automatically cut off to prevent your real IP from being exposed.',
+    help_intro: 'Complete guide for using IranUnlocked. If you get stuck anywhere, read this section.',
+    help_q1: 'Two Engines: V2Ray & OpenVPN',
+    help_a1: 'This app has two engines. Switch between V2Ray and OpenVPN from the bottom bar on the main page. Each engine has its own servers and subscriptions, managed separately.',
+    help_q2: 'Activation',
+    help_a2: 'You need to activate the app with an activation code. Each code has a validity period and you\'ll need to reactivate after it expires. If Telegram is filtered, use the "Telegram Proxy" section first.',
+    help_q3: 'Servers & Auto Connect',
+    help_a3: 'On the servers page you can select a server or use "Auto Connect". It has two modes: "First Response" connects the fastest responding server, and "Best Ping" tests all and picks the lowest ping.',
+    help_q4: 'Adding Configs',
+    help_a4: 'You can add configs in several ways: paste config text, import a file (ovpn/conf/json) or add a subscription link. V2Ray, OpenVPN and WireGuard configs are supported.',
+    help_q5: 'Subscriptions',
+    help_a5: 'The subscriptions page has two separate sections: V2Ray and OpenVPN. Each has its own refresh button to update independently. Free subscriptions are off by default and can be toggled on.',
+    help_q6: 'Telegram Proxy',
+    help_a6: 'Since Telegram is filtered and you need it before connecting VPN, pick a working proxy from the "Telegram Proxy" section. The app pings and sorts them by latency; tapping opens it directly in Telegram.',
+    help_q7: 'Settings',
+    help_a7: 'In settings you can toggle: Kill Switch (cut internet if tunnel drops), auto reconnect, bypass Iran traffic, block QUIC, and block ads.',
+    help_q8: 'App Updates',
+    help_a8: 'The app automatically checks for new versions. If a new version is available, it will notify you to download and install it.',
     telegram_proxy: 'Telegram Proxy',
     tg_proxy_loading: 'Loading proxies...',
     tg_proxy_empty: 'No proxies found',
@@ -585,10 +603,30 @@ async function autoConnect() {
     return;
   }
   const engine = currentProtocol === 'openvpn' ? 'openvpn' : 'xray';
-  const match = profs.find(p => p.engine === engine) || profs[0];
-  selectedServerID = match.id;
+  const candidates = profs.filter(p => p.engine === engine);
+  if (candidates.length === 0) {
+    showToast(t('no_server_to_connect'));
+    return;
+  }
+
   setVpnState('connecting');
+
+  // "First Response" mode: ping all, connect to first that responds
+  const pingPromises = candidates.map(async (p) => {
+    try {
+      const ms = await window.go.main.App.PingProfile(p.id);
+      return { id: p.id, ping: ms };
+    } catch (_) {
+      return { id: p.id, ping: -1 };
+    }
+  });
+
   try {
+    const results = await Promise.all(pingPromises);
+    const reachable = results.filter(r => r.ping > 0).sort((a, b) => a.ping - b.ping);
+    const best = reachable.length > 0 ? reachable[0] : results[0];
+    selectedServerID = best.id;
+
     const result = await window.go.main.App.Connect(selectedServerID);
     if (result.error) {
       setVpnState('off');

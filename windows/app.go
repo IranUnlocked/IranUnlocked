@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"syscall"
@@ -484,13 +485,36 @@ func (a *App) GetCredentials(profileID string) map[string]string {
 
 // ---------- Telegram Proxy ----------
 
-// FetchTelegramProxies loads and returns Telegram MTProto proxies.
-func (a *App) FetchTelegramProxies() []worker.TgProxy {
+// TgProxyDTO wraps TgProxy with computed JSON fields for the frontend.
+type TgProxyDTO struct {
+	Server  string `json:"server"`
+	Port    int    `json:"port"`
+	Secret  string `json:"secret"`
+	Web     bool   `json:"web"`
+	Delay   int    `json:"delay"`
+	TgLink  string `json:"tgLink"`
+	WebLink string `json:"webLink"`
+}
+
+// FetchTelegramProxies loads and returns Telegram MTProto proxies with computed links.
+func (a *App) FetchTelegramProxies() []TgProxyDTO {
 	proxies, err := worker.FetchTgProxies()
 	if err != nil {
 		return nil
 	}
-	return proxies
+	out := make([]TgProxyDTO, len(proxies))
+	for i, p := range proxies {
+		out[i] = TgProxyDTO{
+			Server:  p.Server,
+			Port:    p.PingPort(),
+			Secret:  p.Secret,
+			Web:     p.Web,
+			Delay:   p.Delay,
+			TgLink:  p.TgLink(),
+			WebLink: fmt.Sprintf("https://t.me/proxy?server=%s&port=%d&secret=%s", p.Server, p.PingPort(), url.QueryEscape(p.Secret)),
+		}
+	}
+	return out
 }
 
 // PingTelegramProxy tests TCP connectivity to a Telegram proxy. Returns latency in ms, or -1 on failure.
@@ -508,10 +532,15 @@ func (a *App) PingTelegramProxy(server string, port int) int {
 	return ms
 }
 
-// OpenTelegramProxy opens a tg:// proxy link in Telegram Desktop, falls back to browser.
+// OpenTelegramProxy opens a proxy link. Tries tg:// scheme first (opens in Telegram app),
+// falls back to t.me web link in browser.
 func (a *App) OpenTelegramProxy(tgLink, webLink string) {
-	err := openExternal(tgLink)
-	if err != nil {
+	// Try tg:// first — opens in Telegram Desktop if installed
+	if err := openExternal(tgLink); err == nil {
+		return
+	}
+	// Fallback: open t.me link in browser
+	if webLink != "" {
 		runtime.BrowserOpenURL(a.ctx, webLink)
 	}
 }

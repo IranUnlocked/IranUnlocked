@@ -365,22 +365,43 @@ func extractOvpnName(urlStr string, index int) string {
 	return fmt.Sprintf("OpenVPN %d", index+1)
 }
 
-// FetchDownloads retrieves the downloads list from the worker.
-func FetchDownloads(workerURL string) ([]Download, error) {
-	resp, err := httpClient.Get(workerURL + "/downloads")
+// FetchDownloads retrieves Android and Windows release downloads from GitHub.
+func FetchDownloads(_ string) ([]Download, error) {
+	const apiURL = "https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=10"
+	resp, err := httpClient.Get(apiURL)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 
-	var result struct {
-		OK    bool       `json:"ok"`
-		Items []Download `json:"items"`
+	var releases []struct {
+		TagName string `json:"tag_name"`
+		Name    string `json:"name"`
+		Date    string `json:"published_at"`
+		Assets  []struct {
+			Name string `json:"name"`
+			Size int64  `json:"size"`
+			URL  string `json:"browser_download_url"`
+		} `json:"assets"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
 		return nil, err
 	}
-	return result.Items, nil
+
+	var downloads []Download
+	for _, r := range releases {
+		for _, a := range r.Assets {
+			downloads = append(downloads, Download{
+				ID:       r.TagName + "/" + a.Name,
+				Name:     r.Name,
+				Filename: a.Name,
+				Size:     a.Size,
+				URL:      a.URL,
+				Date:     r.Date,
+			})
+		}
+	}
+	return downloads, nil
 }
 
 // DownloadFile downloads a file from the given URL to the specified directory.
