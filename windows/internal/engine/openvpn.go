@@ -4,7 +4,6 @@ import (
 	"bufio"
 	gocontext "context"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"os/exec"
