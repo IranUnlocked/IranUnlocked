@@ -451,6 +451,7 @@ function welcomeText(lang) {
 // ---------------------------------------------------------------- latest version from GitHub
 
 let cachedVersion = null;
+let cachedTag = null;
 let cachedVersionTime = 0;
 const VERSION_KV_KEY = "app_version";
 const VERSION_KV_TTL = 3600; // 1 hour TTL in KV
@@ -462,21 +463,26 @@ async function getLatestVersion(env) {
 
   let fetched = null;
 
-  // 2) try GitHub API
+  // 2) try GitHub API — list releases, skip windows-* tags
   try {
-    const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/latest", {
+    const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=10", {
       headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
     });
     if (r.ok) {
-      const j = await r.json();
-      // extract version from name like "IranUnlocked v2026.12.19-b03"
-      const name = j.name || "";
-      const vm = name.match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
-      fetched = vm ? vm[1] : (j.tag_name || null);
+      const releases = await r.json();
+      for (const j of releases) {
+        // skip Windows releases and drafts/prereleases
+        if ((j.tag_name || "").startsWith("windows-")) continue;
+        if (j.draft || j.prerelease) continue;
+        const name = j.name || "";
+        const vm = name.match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
+        fetched = vm ? vm[1] : (j.tag_name || null);
+        if (fetched) { cachedTag = j.tag_name; break; }
+      }
     }
   } catch (_) {}
 
-  // 3) redirect fallback — no API quota needed for the redirect itself
+  // 3) redirect fallback — only if API failed
   if (!fetched) {
     try {
       const r = await fetch("https://github.com/IranUnlocked/IranUnlocked/releases/latest", {
@@ -484,34 +490,11 @@ async function getLatestVersion(env) {
       });
       const loc = r.headers.get("location") || "";
       const tag = loc.split("/tag/").pop();
-      if (tag) {
-        // try API for this specific tag
-        try {
-          const r2 = await fetch(`https://api.github.com/repos/IranUnlocked/IranUnlocked/releases/tags/${tag}`, {
-            headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
-          });
-          if (r2.ok) {
-            const j2 = await r2.json();
-            const name2 = j2.name || "";
-            const vm2 = name2.match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
-            fetched = vm2 ? vm2[1] : (j2.tag_name || null);
-          }
-        } catch (_) {}
-        // if API also failed, scrape version from release page HTML
-        if (!fetched) {
-          try {
-            const r3 = await fetch(`https://github.com/IranUnlocked/IranUnlocked/releases/tag/${tag}`, {
-              headers: { "User-Agent": "IranUnlocked-Bot" },
-            });
-            if (r3.ok) {
-              const html = await r3.text();
-              const m = html.match(/(\d{4}\.\d{2}\.\d{2}-b\d+)/);
-              if (m) fetched = m[1];
-            }
-          } catch (_) {}
-        }
-        // last resort: use tag name
-        if (!fetched && tag) fetched = tag;
+      // skip if it's a windows release tag
+      if (tag && !tag.startsWith("windows-")) {
+        const vm = tag.match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
+        fetched = vm ? vm[1] : tag;
+        if (fetched) cachedTag = tag;
       }
     } catch (_) {}
   }
@@ -544,11 +527,12 @@ async function getLatestVersion(env) {
 // ---------------------------------------------------------------- send app
 
 async function sendApp(env, chatId, lang) {
-  const base = "https://github.com/IranUnlocked/IranUnlocked/releases/latest/download/";
   const en = lang === "en";
 
-  // fetch version
+  // fetch version + tag for the latest Android release (skips windows-* tags)
   const ver = await getLatestVersion(env);
+  const tag = cachedTag || "latest";
+  const base = `https://github.com/IranUnlocked/IranUnlocked/releases/download/${tag}/`;
   let header = t(lang, "appTitle");
   if (ver) header += "\n" + t(lang, "appVersion", ver);
 
