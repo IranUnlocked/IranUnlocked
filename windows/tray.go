@@ -15,7 +15,7 @@ var mConnect *systray.MenuItem
 
 // startTray initialises the system-tray icon without blocking.
 func (a *App) startTray() {
-	systray.SetOnClick(func() {
+	systray.SetOnClick(func(menu systray.IMenu) {
 		runtime.WindowShow(a.ctx)
 	})
 	systray.SetOnRClick(func(menu systray.IMenu) {
@@ -36,24 +36,21 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("خروج / Quit", "Quit Application")
 
-	go func() {
-		for {
-			select {
-			case <-mShow.ClickedCh:
-				runtime.WindowShow(a.ctx)
-			case <-mConnect.ClickedCh:
-				a.trayToggleConnect()
-			case <-mAbout.ClickedCh:
-				runtime.WindowShow(a.ctx)
-				runtime.EventsEmit(a.ctx, "navigate", "activationPage")
-			case <-mQuit.ClickedCh:
-				a.Disconnect()
-				systray.Quit()
-				runtime.Quit(a.ctx)
-				return
-			}
-		}
-	}()
+	mShow.Click(func() {
+		runtime.WindowShow(a.ctx)
+	})
+	mConnect.Click(func() {
+		a.trayToggleConnect()
+	})
+	mAbout.Click(func() {
+		runtime.WindowShow(a.ctx)
+		runtime.EventsEmit(a.ctx, "navigate", "activationPage")
+	})
+	mQuit.Click(func() {
+		a.Disconnect()
+		systray.Quit()
+		runtime.Quit(a.ctx)
+	})
 }
 
 // trayToggleConnect connects or disconnects from tray menu.
