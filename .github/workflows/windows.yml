@@ -56,17 +56,22 @@ jobs:
           # tun2socks for V2Ray TUN adapter
           curl -L -o tun2socks.zip \
             "https://github.com/xjasonlyu/tun2socks/releases/latest/download/tun2socks-windows-amd64.zip"
-          7z e tun2socks.zip -owindows/build/bin tun2socks.exe -y || unzip -j tun2socks.zip -d windows/build/bin
+          7z e tun2socks.zip -owindows/build/bin -y
           # wintun driver
           curl -L -o wintun.zip \
             "https://www.wintun.net/builds/wintun-0.14.1.zip"
-          7z e wintun.zip wintun/bin/amd64/wintun.dll -owindows/build/bin -y || unzip -j wintun.zip "wintun/bin/amd64/wintun.dll" -d windows/build/bin
+          7z e wintun.zip -owindows/build/bin -r wintun.dll -y
 
       - name: Package ZIP
         shell: bash
         run: |
           cd windows/build/bin
-          7z a -tzip ../../../IranUnlocked-Windows.zip IranUnlocked.exe geoip.dat geosite.dat tun2socks.exe wintun.dll
+          ls -la
+          FILES="IranUnlocked.exe"
+          for f in geoip.dat geosite.dat tun2socks.exe wintun.dll; do
+            [ -f "$f" ] && FILES="$FILES $f"
+          done
+          7z a -tzip ../../../IranUnlocked-Windows.zip $FILES
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
