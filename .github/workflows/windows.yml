@@ -20,9 +20,6 @@ jobs:
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
-      - name: Install garble
-        run: go install mvdan.cc/garble@v0.13.0
-
       - name: Install frontend dependencies
         working-directory: windows
         run: echo "No frontend build needed (plain HTML/CSS/JS)"
@@ -45,7 +42,7 @@ jobs:
         run: |
           $ver = "${{ steps.version.outputs.VERSION }}"
           go mod tidy
-          wails build -platform windows/amd64 -clean -obfuscated -garbleargs "-tiny -literals -seed=random" -ldflags "-X main.Version=$ver -s -w"
+          wails build -platform windows/amd64 -clean -ldflags "-X main.Version=$ver -s -w"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
