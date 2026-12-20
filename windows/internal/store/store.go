@@ -21,9 +21,10 @@ type Profile struct {
 }
 
 type Subscription struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	URL  string `json:"url"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	Hidden bool   `json:"hidden"`
 }
 
 type Store struct {
@@ -53,6 +54,7 @@ type Store struct {
 
 	// Settings — Subscriptions
 	AutoUpdateSubs bool `json:"autoUpdateSubs"`
+	ShowFreeSubs   bool `json:"showFreeSubs"`
 
 	// Settings — Advanced
 	DNS     string `json:"dns"`
@@ -176,8 +178,8 @@ func (s *Store) SeedDefaults() bool {
 		return false
 	}
 	s.Subscriptions = []Subscription{
-		{ID: "default_v2ray", Name: "IranUnlocked V2Ray", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/Sub-IranUnlocked.txt"},
-		{ID: "default_ovpn", Name: "IranUnlocked OpenVPN", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt"},
+		{ID: "default_v2ray", Name: "IranUnlocked V2Ray", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/Sub-IranUnlocked.txt", Hidden: true},
+		{ID: "default_ovpn", Name: "IranUnlocked OpenVPN", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt", Hidden: true},
 	}
 	s.Save()
 	return true
@@ -202,4 +204,11 @@ func (s *Store) ReplaceSubProfiles(subID string, newProfiles []Profile) {
 		}
 	}
 	s.Profiles = append(keep, newProfiles...)
+}
+
+// ToggleFreeSubs toggles the ShowFreeSubs flag and returns the new value.
+func (s *Store) ToggleFreeSubs() bool {
+	s.ShowFreeSubs = !s.ShowFreeSubs
+	s.Save()
+	return s.ShowFreeSubs
 }

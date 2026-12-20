@@ -11,6 +11,8 @@ let profiles = [];
 let subscriptions = [];
 let currentLang = 'fa'; // 'fa' | 'en'
 let currentTheme = 'dark'; // 'dark' | 'light'
+let statsInterval = null;
+let freeSubsEnabled = false;
 
 // ========== i18n ==========
 const i18n = {
@@ -21,6 +23,7 @@ const i18n = {
     no_server: 'سرور انتخاب نشده',
     change: 'تغییر',
     refresh_sub: 'بروزرسانی ساب',
+    refresh_subs: 'بروزرسانی ساب',
     auto_connect: 'اتصال خودکار',
     not_activated: 'فعال نشده',
     menu: 'منو',
@@ -65,6 +68,8 @@ const i18n = {
     get_code: 'دریافت کد از ربات',
     paste: 'پیست',
     activate: 'فعال‌سازی',
+    activate_btn: 'فعال‌سازی',
+    free_subs: 'ساب‌های رایگان',
     act_help: 'کد دستگاه خود را کپی کنید و در ربات تلگرام وارد کنید تا کد فعال‌سازی دریافت کنید.',
     act_placeholder: 'کد فعال‌سازی را اینجا وارد کنید',
     sub_name: 'نام ساب',
@@ -139,6 +144,7 @@ const i18n = {
     no_server: 'No server selected',
     change: 'Change',
     refresh_sub: 'Refresh Subs',
+    refresh_subs: 'Refresh Subs',
     auto_connect: 'Auto Connect',
     not_activated: 'Not activated',
     menu: 'Menu',
@@ -183,6 +189,8 @@ const i18n = {
     get_code: 'Get code from bot',
     paste: 'Paste',
     activate: 'Activate',
+    activate_btn: 'Activate',
+    free_subs: 'Free Subscriptions',
     act_help: 'Copy your device code and enter it in the Telegram bot to receive an activation code.',
     act_placeholder: 'Enter activation code here',
     sub_name: 'Sub name',
@@ -272,7 +280,7 @@ function applyLanguage() {
 
   const fabLabels = document.querySelectorAll('.fab-label');
   if (fabLabels.length >= 2) {
-    fabLabels[0].textContent = t('refresh_sub');
+    fabLabels[0].textContent = t('refresh_subs');
     fabLabels[1].textContent = t('auto_connect');
   }
 
@@ -446,16 +454,21 @@ function setVpnState(state) {
   if (state === 'on') {
     statusEl.textContent = t('connected');
     startTimer();
+    startStatsPolling();
+    updateActiveFlag();
   } else if (state === 'connecting') {
     statusEl.textContent = t('connecting');
     timerEl.textContent = '';
     stopTimer();
+    stopStatsPolling();
   } else {
     statusEl.textContent = t('disconnected');
     timerEl.textContent = '· 00:00:00';
     stopTimer();
+    stopStatsPolling();
     connectTime = 0;
     resetStats();
+    hideActiveFlag();
   }
 }
 
@@ -514,6 +527,42 @@ function updateStats(dl, ul, ping) {
 }
 
 function resetStats() { updateStats(0, 0, 0); }
+
+function startStatsPolling() {
+  stopStatsPolling();
+  pollStats();
+  statsInterval = setInterval(pollStats, 2000);
+}
+
+function stopStatsPolling() {
+  if (statsInterval) {
+    clearInterval(statsInterval);
+    statsInterval = null;
+  }
+}
+
+async function pollStats() {
+  try {
+    const s = await window.go.main.App.GetTrafficStats();
+    if (s) updateStats(s.download || 0, s.upload || 0, s.ping || 0);
+  } catch (_) {}
+}
+
+function updateActiveFlag() {
+  const p = profiles.find(p => p.id === selectedServerID);
+  const row = document.getElementById('activeFlagRow');
+  if (p && row) {
+    const flag = getFlag(p.name);
+    document.getElementById('activeFlagEmoji').textContent = flag;
+    document.getElementById('activeFlagLabel').textContent = p.name;
+    row.style.display = 'flex';
+  }
+}
+
+function hideActiveFlag() {
+  const row = document.getElementById('activeFlagRow');
+  if (row) row.style.display = 'none';
+}
 
 function formatBytes(bytes) {
   if (bytes <= 0) return '0 B';
@@ -714,8 +763,11 @@ function loadServersList() {
         <div class="si-name">${escHTML(p.name)}</div>
         <div class="si-detail">${p.engine}</div>
       </div>
+      <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">...</span>
     </div>
   `).join('');
+  // Ping all servers
+  pingAllServers(filtered);
 }
 
 function selectServer(id) {
@@ -725,6 +777,27 @@ function selectServer(id) {
   showToast(t('server_selected'));
 }
 
+async function pingAllServers(serverList) {
+  for (const p of serverList) {
+    try {
+      const ms = await window.go.main.App.PingProfile(p.id);
+      const el = document.getElementById('ping-' + p.id);
+      if (el) {
+        if (ms > 0) {
+          el.textContent = ms + ' ms';
+          el.className = ms < 200 ? 'si-ping' : ms < 500 ? 'si-ping slow' : 'si-ping timeout';
+        } else {
+          el.textContent = '✕';
+          el.className = 'si-ping timeout';
+        }
+      }
+    } catch (_) {
+      const el = document.getElementById('ping-' + p.id);
+      if (el) { el.textContent = '✕'; el.className = 'si-ping timeout'; }
+    }
+  }
+}
+
 // ========== Subscriptions Page ==========
 async function loadSubs() {
   try {
@@ -732,21 +805,37 @@ async function loadSubs() {
   } catch (e) {
     subscriptions = [];
   }
+  try {
+    freeSubsEnabled = await window.go.main.App.GetShowFreeSubs();
+  } catch (_) {}
 }
 
 function renderSubs() {
   const container = document.getElementById('subsList');
-  if (subscriptions.length === 0) {
+  // Update toggle state
+  const toggle = document.getElementById('freeSubsToggle');
+  if (toggle) toggle.classList.toggle('on', freeSubsEnabled);
+
+  // Filter: show hidden (default) subs only if freeSubsEnabled
+  const visible = subscriptions.filter(s => !s.hidden || freeSubsEnabled);
+  if (visible.length === 0) {
     container.innerHTML = `<div class="empty-msg">${t('no_sub')}</div>`;
     return;
   }
-  container.innerHTML = subscriptions.map(s => `
+  container.innerHTML = visible.map(s => `
     <div class="sub-item">
       <span class="sub-name">${escHTML(s.name)}</span>
       <button class="sub-update-btn" onclick="updateSub('${s.id}')">${t('update')}</button>
-      <button class="sub-delete-btn" onclick="deleteSub('${s.id}')">${t('delete')}</button>
+      ${!s.hidden ? `<button class="sub-delete-btn" onclick="deleteSub('${s.id}')">${t('delete')}</button>` : ''}
     </div>
   `).join('');
+}
+
+function toggleFreeSubs() {
+  freeSubsEnabled = !freeSubsEnabled;
+  renderSubs();
+  // Save state
+  try { window.go.main.App.ToggleFreeSubs(); } catch (_) {}
 }
 
 async function addSub() {
@@ -1168,10 +1257,10 @@ function renderTgProxies() {
   list.innerHTML = html;
 }
 
-function openTgProxy(tgLink, webLink) {
+async function openTgProxy(tgLink, webLink) {
   try {
-    window.go.main.App.OpenTelegramProxy(tgLink, webLink);
+    await window.go.main.App.OpenTelegramProxy(tgLink, webLink);
   } catch (_) {
-    if (window.runtime) window.runtime.BrowserOpenURL(webLink);
+    if (window.runtime && webLink) window.runtime.BrowserOpenURL(webLink);
   }
 }

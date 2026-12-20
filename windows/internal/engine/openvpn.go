@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	gocontext "context"
 	"fmt"
 	"log"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/store"
@@ -90,14 +92,29 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 
 	o.cmd = exec.CommandContext(ctx, ovpnBin, args...)
 	o.cmd.Dir = dataDir
+	// Hide the CMD window on Windows
+	o.cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 
-	// Capture output for error detection
+	// Capture output for auth-failure detection
+	var outputBuf bytes.Buffer
+	o.cmd.Stdout = &outputBuf
+	o.cmd.Stderr = &outputBuf
+
+	if err := o.cmd.Start(); err != nil {
+		cancel()
+		return fmt.Errorf("failed to start openvpn: %w", err)
+	}
+
+	o.running = true
+	o.serverName = profile.Name
+	o.startTime = time.Now()
+
 	profileID := profile.ID
 	go func() {
-		out, err := o.cmd.CombinedOutput()
+		err := o.cmd.Wait()
 		if err != nil && ctx.Err() == nil {
-			log.Printf("openvpn exited: %v\noutput: %s", err, string(out))
-			outStr := string(out)
+			outStr := outputBuf.String()
+			log.Printf("openvpn exited: %v\noutput: %s", err, outStr)
 			// Report AUTH_FAILED to the frontend
 			if strings.Contains(outStr, "AUTH_FAILED") || strings.Contains(outStr, "auth-failure") {
 				log.Println("openvpn auth failed — credentials may be wrong")
@@ -119,15 +136,6 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 			})
 		}
 	}()
-
-	if err := o.cmd.Start(); err != nil {
-		cancel()
-		return fmt.Errorf("failed to start openvpn: %w", err)
-	}
-
-	o.running = true
-	o.serverName = profile.Name
-	o.startTime = time.Now()
 
 	log.Printf("openvpn connecting: %s", profile.Name)
 	return nil

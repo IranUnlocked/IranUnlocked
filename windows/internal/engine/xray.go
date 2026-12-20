@@ -43,6 +43,12 @@ func (x *XrayEngine) Running() bool {
 	return x.running
 }
 
+// GetTraffic returns download and upload bytes per second.
+// TODO: integrate xray stats service for real traffic data.
+func (x *XrayEngine) GetTraffic() (download, upload int64) {
+	return 0, 0
+}
+
 func (x *XrayEngine) ServerName() string {
 	return x.serverName
 }

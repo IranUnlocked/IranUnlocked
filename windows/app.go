@@ -178,6 +178,50 @@ func (a *App) GetStatus() VPNStatus {
 	return VPNStatus{Connected: false}
 }
 
+// ---------- Traffic Stats ----------
+
+// TrafficStats holds live download/upload bytes and ping.
+type TrafficStats struct {
+	Download int64 `json:"download"` // bytes/s
+	Upload   int64 `json:"upload"`   // bytes/s
+	Ping     int   `json:"ping"`     // ms
+}
+
+// GetTrafficStats returns current traffic stats from the active engine.
+func (a *App) GetTrafficStats() TrafficStats {
+	if a.xray.Running() {
+		dl, ul := a.xray.GetTraffic()
+		return TrafficStats{Download: dl, Upload: ul}
+	}
+	// OpenVPN doesn't expose traffic stats easily; return zeros
+	return TrafficStats{}
+}
+
+// PingProfile pings a single profile/server and returns latency in ms, or -1 on failure.
+func (a *App) PingProfile(profileID string) int {
+	p := a.store.GetProfile(profileID)
+	if p == nil {
+		return -1
+	}
+	ping, err := engine.PingServer(p)
+	if err != nil {
+		return -1
+	}
+	return ping
+}
+
+// ---------- Free Subs ----------
+
+// ToggleFreeSubs toggles showing free (hidden/default) subscriptions.
+func (a *App) ToggleFreeSubs() bool {
+	return a.store.ToggleFreeSubs()
+}
+
+// GetShowFreeSubs returns whether free subs are currently visible.
+func (a *App) GetShowFreeSubs() bool {
+	return a.store.ShowFreeSubs
+}
+
 // ---------- Profiles / Servers ----------
 
 func (a *App) GetProfiles() []store.Profile {
