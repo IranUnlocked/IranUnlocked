@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -19,9 +21,87 @@ const (
 	defaultWorkerURL = "https://iranunlocked-bot.dev-team-820674.workers.dev"
 	workerURLFile    = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/worker-url.txt"
 	workerURLMirror  = "https://cdn.jsdelivr.net/gh/IranUnlocked/Sub@main/worker-url.txt"
+	TgProxyURL       = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/telegram-proxies.txt"
 )
 
-var httpClient = &http.Client{Timeout: 15 * time.Second}
+var httpClient = &http.Client{Timeout: 20 * time.Second}
+
+// mirrorURL maps a raw.githubusercontent.com URL → jsDelivr CDN mirror.
+var ghRawRe = regexp.MustCompile(`^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/(?:refs/heads/)?([^/]+)/(.+)$`)
+
+func mirrorOf(rawURL string) string {
+	m := ghRawRe.FindStringSubmatch(rawURL)
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf("https://cdn.jsdelivr.net/gh/%s/%s@%s/%s", m[1], m[2], m[3], m[4])
+}
+
+// Fetch downloads a URL body. If a GitHub raw URL fails, retries via jsDelivr mirror.
+func Fetch(u string) (string, error) {
+	body, err := fetchWithRetry(u, 3)
+	if err != nil {
+		if m := mirrorOf(u); m != "" {
+			body2, err2 := fetchWithRetry(m, 2)
+			if err2 == nil {
+				return body2, nil
+			}
+		}
+		return "", err
+	}
+	return body, nil
+}
+
+func fetchWithRetry(u string, maxRetries int) (string, error) {
+	var last error
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		body, err := fetchOnce(u)
+		if err == nil {
+			return body, nil
+		}
+		last = err
+		if attempt < maxRetries {
+			time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
+		}
+	}
+	return "", last
+}
+
+func fetchOnce(u string) (string, error) {
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "v2rayNG/1.10.0")
+	req.Header.Set("Accept", "*/*")
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	return string(body), nil
+}
+
+// resolveURL resolves an entry (possibly relative filename) against the base subscription URL.
+func resolveURL(base, entry string) string {
+	if strings.HasPrefix(entry, "http://") || strings.HasPrefix(entry, "https://") {
+		return entry
+	}
+	encoded := url.PathEscape(entry)
+	idx := strings.LastIndex(base, "/")
+	if idx < 0 {
+		return entry
+	}
+	return base[:idx+1] + encoded
+}
 
 type Download struct {
 	ID       string `json:"id"`
@@ -71,86 +151,201 @@ func SendFeedback(workerURL, message string) error {
 }
 
 // FetchSubscription downloads a subscription URL and parses server configs.
-func FetchSubscription(subURL string) ([]store.Profile, error) {
-	resp, err := httpClient.Get(subURL)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
+// oldProfiles is used to preserve authUser/authPass credentials across updates.
+func FetchSubscription(subURL string, oldProfiles []store.Profile) ([]store.Profile, error) {
+	body, err := Fetch(subURL)
 	if err != nil {
 		return nil, err
 	}
 
-	text := string(body)
+	text := cfgcrypt.Open(body)
 
-	// Decrypt if the subscription body is CfgCrypt-encrypted
-	text = cfgcrypt.Open(text)
-
-	// Check for OpenVPN index (list of .ovpn URLs)
-	if isOvpnIndex(text) {
-		return fetchOvpnProfiles(text)
+	// Check for OpenVPN index (list of .ovpn file names/URLs)
+	if entries := ovpnIndex(text); entries != nil {
+		return fetchOvpnProfiles(subURL, entries, oldProfiles)
 	}
 
-	// Use config package to parse V2Ray/WG/Hy2 subscription
+	// Single .ovpn file
+	if looksLikeOvpn(text) {
+		return fetchOvpnProfiles(subURL, nil, oldProfiles, text)
+	}
+
+	// Check for nested subscription list (list of other sub URLs)
+	if urls := subList(text); urls != nil {
+		var allParsed []config.ParsedConfig
+		seen := map[string]bool{}
+		for _, u := range urls {
+			subBody, err := Fetch(u)
+			if err != nil {
+				continue
+			}
+			for _, pc := range config.ParseMany(subBody) {
+				if !seen[pc.Link] {
+					seen[pc.Link] = true
+					allParsed = append(allParsed, pc)
+				}
+			}
+		}
+		if len(allParsed) == 0 {
+			return nil, fmt.Errorf("no servers found in subscription")
+		}
+		return v2rayProfiles(allParsed, oldProfiles), nil
+	}
+
+	// V2Ray/WG/Hy2 subscription
 	parsed := config.ParseMany(text)
 	if len(parsed) == 0 {
 		return nil, fmt.Errorf("no servers found in subscription")
+	}
+	return v2rayProfiles(parsed, oldProfiles), nil
+}
+
+func v2rayProfiles(parsed []config.ParsedConfig, oldProfiles []store.Profile) []store.Profile {
+	oldByLink := map[string]*store.Profile{}
+	for i := range oldProfiles {
+		oldByLink[oldProfiles[i].Config] = &oldProfiles[i]
 	}
 
 	var profiles []store.Profile
 	for i, pc := range parsed {
 		eng := "xray"
-		if pc.Protocol == "wireguard" {
-			eng = "xray" // WireGuard via xray-core outbound
-		}
-		profiles = append(profiles, store.Profile{
+		p := store.Profile{
 			ID:       fmt.Sprintf("sub_%d_%d", time.Now().UnixMilli(), i),
 			Config:   pc.Link,
 			Engine:   eng,
 			Name:     pc.Name,
 			Protocol: pc.Protocol,
-		})
-	}
-	return profiles, nil
-}
-
-func isOvpnIndex(text string) bool {
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			return strings.HasSuffix(strings.ToLower(line), ".ovpn") ||
-				strings.Contains(strings.ToLower(line), "openvpn")
 		}
+		// Preserve country from old profile with same link
+		if old, ok := oldByLink[pc.Link]; ok {
+			p.Country = old.Country
+		}
+		profiles = append(profiles, p)
 	}
-	return false
+	return profiles
 }
 
-func fetchOvpnProfiles(text string) ([]store.Profile, error) {
-	var profiles []store.Profile
-	for i, line := range strings.Split(text, "\n") {
+// ovpnIndex checks if the text is a list of .ovpn file names (one per line).
+func ovpnIndex(text string) []string {
+	lines := strings.Split(text, "\n")
+	var entries []string
+	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		// Each line is a URL to an .ovpn file
-		ovpnResp, err := httpClient.Get(line)
-		if err != nil {
+		low := strings.ToLower(line)
+		if !strings.HasSuffix(low, ".ovpn") && !strings.HasSuffix(low, ".conf") {
+			return nil // not an index — has non-ovpn lines
+		}
+		entries = append(entries, line)
+	}
+	return entries
+}
+
+// subList checks if the text is a list of subscription URLs (all http/https).
+func subList(text string) []string {
+	lines := strings.Split(text, "\n")
+	var urls []string
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//") {
 			continue
 		}
-		ovpnBody, _ := io.ReadAll(ovpnResp.Body)
-		ovpnResp.Body.Close()
+		if !strings.HasPrefix(line, "http://") && !strings.HasPrefix(line, "https://") {
+			return nil
+		}
+		urls = append(urls, line)
+	}
+	if len(urls) == 0 {
+		return nil
+	}
+	return urls
+}
 
-		name := extractOvpnName(line, i)
-		profiles = append(profiles, store.Profile{
-			ID:       fmt.Sprintf("ovpn_%d_%d", time.Now().UnixMilli(), i),
-			Config:   string(ovpnBody),
+// looksLikeOvpn returns true if the text appears to be a single .ovpn config.
+func looksLikeOvpn(text string) bool {
+	lower := strings.ToLower(text)
+	return strings.Contains(lower, "remote ") && strings.Contains(lower, "dev ")
+}
+
+// NeedsAuth returns true if an .ovpn config requires auth-user-pass but doesn't have inline credentials.
+func NeedsAuth(ovpnText string) bool {
+	hasDirective := false
+	for _, line := range strings.Split(ovpnText, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "auth-user-pass" || strings.HasPrefix(line, "auth-user-pass ") {
+			hasDirective = true
+			break
+		}
+	}
+	if !hasDirective {
+		return false
+	}
+	return !strings.Contains(ovpnText, "<auth-user-pass>")
+}
+
+// fetchOvpnProfiles downloads .ovpn files from the index entries, with CfgCrypt, retries,
+// and URL resolution. If singleBody is provided, it's used as a direct single .ovpn config.
+func fetchOvpnProfiles(baseURL string, entries []string, oldProfiles []store.Profile, singleBody ...string) ([]store.Profile, error) {
+	oldByName := map[string]*store.Profile{}
+	for i := range oldProfiles {
+		oldByName[oldProfiles[i].Name] = &oldProfiles[i]
+	}
+
+	var profiles []store.Profile
+
+	// Handle single .ovpn body
+	for _, body := range singleBody {
+		name := extractOvpnName(baseURL, 0)
+		p := store.Profile{
+			ID:       fmt.Sprintf("ovpn_%d_0", time.Now().UnixMilli()),
+			Config:   body,
 			Engine:   "openvpn",
 			Name:     name,
 			Protocol: "openvpn",
-		})
+		}
+		if old, ok := oldByName[name]; ok {
+			p.AuthUser = old.AuthUser
+			p.AuthPass = old.AuthPass
+			if old.Country != "" {
+				p.Country = old.Country
+			}
+		}
+		profiles = append(profiles, p)
 	}
+
+	// Download each index entry
+	for i, entry := range entries {
+		entryURL := resolveURL(baseURL, entry)
+		body, err := fetchWithRetry(entryURL, 3)
+		if err != nil {
+			continue
+		}
+		body = cfgcrypt.Open(body)
+		if !looksLikeOvpn(body) {
+			continue
+		}
+
+		name := extractOvpnName(entry, i)
+		p := store.Profile{
+			ID:       fmt.Sprintf("ovpn_%d_%d", time.Now().UnixMilli(), i),
+			Config:   body,
+			Engine:   "openvpn",
+			Name:     name,
+			Protocol: "openvpn",
+		}
+		// Preserve credentials from old profile with same name
+		if old, ok := oldByName[name]; ok {
+			p.AuthUser = old.AuthUser
+			p.AuthPass = old.AuthPass
+			if old.Country != "" {
+				p.Country = old.Country
+			}
+		}
+		profiles = append(profiles, p)
+	}
+
 	if len(profiles) == 0 {
 		return nil, fmt.Errorf("no OpenVPN servers found")
 	}
@@ -162,6 +357,7 @@ func extractOvpnName(urlStr string, index int) string {
 	if len(parts) > 0 {
 		name := parts[len(parts)-1]
 		name = strings.TrimSuffix(name, ".ovpn")
+		name = strings.TrimSuffix(name, ".conf")
 		if name != "" {
 			return name
 		}
@@ -206,4 +402,120 @@ func DownloadFile(dlURL, dir, filename string) error {
 
 	_, err = io.Copy(f, resp.Body)
 	return err
+}
+
+// ---------- Telegram Proxy ----------
+
+// TgProxy represents a Telegram MTProto proxy.
+type TgProxy struct {
+	Server string `json:"server"`
+	Port   int    `json:"port"`
+	Secret string `json:"secret"`
+	Raw    string `json:"raw"`
+	Web    bool   `json:"web"`
+	Delay  int    `json:"delay"` // -2=untested, -1=failed, >=0 = ms
+}
+
+func (p *TgProxy) PingPort() int {
+	if p.Port > 0 {
+		return p.Port
+	}
+	return 443
+}
+
+func (p *TgProxy) TgLink() string {
+	return fmt.Sprintf("tg://proxy?server=%s&port=%d&secret=%s",
+		p.Server, p.PingPort(), url.QueryEscape(p.Secret))
+}
+
+func (p *TgProxy) ID() string {
+	return fmt.Sprintf("%s:%d:%s", p.Server, p.Port, p.Secret)
+}
+
+// ParseTgProxy parses a tg://proxy or t.me/proxy link into a TgProxy.
+func ParseTgProxy(raw string) *TgProxy {
+	line := strings.TrimSpace(raw)
+	lower := strings.ToLower(line)
+	web := strings.Contains(lower, "webproxy")
+	if !strings.Contains(lower, "proxy?") {
+		return nil
+	}
+	q := ""
+	if idx := strings.Index(line, "?"); idx >= 0 {
+		q = line[idx+1:]
+	}
+	if q == "" {
+		return nil
+	}
+	var server, secret string
+	var port int
+	for _, kv := range strings.Split(q, "&") {
+		idx := strings.Index(kv, "=")
+		if idx < 0 {
+			continue
+		}
+		k := strings.ToLower(kv[:idx])
+		v, _ := url.QueryUnescape(kv[idx+1:])
+		switch k {
+		case "server":
+			server = strings.TrimRight(strings.TrimSpace(v), ".")
+		case "port":
+			fmt.Sscanf(v, "%d", &port)
+		case "secret":
+			secret = v
+		}
+	}
+	if server == "" || secret == "" {
+		return nil
+	}
+	if !web && port <= 0 {
+		return nil
+	}
+	return &TgProxy{Server: server, Port: port, Secret: secret, Raw: line, Web: web, Delay: -2}
+}
+
+// FetchTgProxies loads Telegram MTProto proxies from the remote list.
+// Direct proxy links are used as-is; http(s) lines are fetched and their content parsed.
+func FetchTgProxies() ([]TgProxy, error) {
+	body, err := Fetch(TgProxyURL)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []TgProxy
+	for _, raw := range strings.Split(body, "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		// Try parsing as a direct proxy link
+		if p := ParseTgProxy(line); p != nil {
+			id := p.ID()
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, *p)
+			}
+			continue
+		}
+		// If it's an http URL, fetch and parse its content
+		if strings.HasPrefix(line, "http") {
+			subBody, err := Fetch(line)
+			if err != nil {
+				continue
+			}
+			for _, subLine := range strings.Split(subBody, "\n") {
+				if p := ParseTgProxy(subLine); p != nil {
+					id := p.ID()
+					if !seen[id] {
+						seen[id] = true
+						out = append(out, *p)
+					}
+				}
+			}
+		}
+	}
+	if len(out) > 120 {
+		out = out[:120]
+	}
+	return out, nil
 }

@@ -119,6 +119,18 @@ const i18n = {
     help_a3: 'V2Ray سریع‌تر و برای عبور از فیلترینگ بهینه‌تر است. OpenVPN پایدارتر اما کندتر است.',
     help_q4: 'Kill Switch چیست؟',
     help_a4: 'با فعال کردن Kill Switch در صورت قطع شدن VPN، اینترنت شما به طور خودکار قطع می‌شود تا IP واقعی شما لو نرود.',
+    telegram_proxy: 'پروکسی تلگرام',
+    tg_proxy_loading: 'در حال دریافت پروکسی‌ها...',
+    tg_proxy_empty: 'پروکسی‌ای یافت نشد',
+    tg_proxy_pinging: 'در حال پینگ...',
+    tg_proxy_timeout: 'بدون پاسخ',
+    tg_proxy_ms: '{0} ms',
+    cred_title: 'اطلاعات ورود OpenVPN',
+    cred_user: 'نام کاربری',
+    cred_pass: 'رمز عبور',
+    cred_save: 'ذخیره و اتصال',
+    cred_cancel: 'لغو',
+    auth_failed: 'خطای احراز هویت — لطفاً نام کاربری و رمز عبور را بررسی کنید',
   },
   en: {
     disconnected: 'Disconnected',
@@ -223,6 +235,18 @@ const i18n = {
     help_a3: 'V2Ray is faster and better optimized for bypassing censorship. OpenVPN is more stable but slower.',
     help_q4: 'What is Kill Switch?',
     help_a4: 'When Kill Switch is enabled, if the VPN disconnects, your internet will be automatically cut off to prevent your real IP from being exposed.',
+    telegram_proxy: 'Telegram Proxy',
+    tg_proxy_loading: 'Loading proxies...',
+    tg_proxy_empty: 'No proxies found',
+    tg_proxy_pinging: 'Pinging...',
+    tg_proxy_timeout: 'Timeout',
+    tg_proxy_ms: '{0} ms',
+    cred_title: 'OpenVPN Credentials',
+    cred_user: 'Username',
+    cred_pass: 'Password',
+    cred_save: 'Save & Connect',
+    cred_cancel: 'Cancel',
+    auth_failed: 'Authentication failed — please check your credentials',
   }
 };
 
@@ -340,6 +364,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.runtime.EventsOn('navigate', (page) => {
       openPage(page);
     });
+    window.runtime.EventsOn('ovpn:auth-failed', (data) => {
+      showToast(t('auth_failed'));
+      if (data && data.profileId) {
+        showCredDialog(data.profileId);
+      }
+    });
   }
 });
 
@@ -364,6 +394,18 @@ async function toggleConnect() {
       return;
     }
   }
+
+  // Check if OpenVPN profile needs auth-user-pass credentials
+  try {
+    const needsAuth = await window.go.main.App.CheckNeedsAuth(selectedServerID);
+    if (needsAuth) {
+      const creds = await window.go.main.App.GetCredentials(selectedServerID);
+      if (!creds || !creds.username) {
+        showCredDialog(selectedServerID);
+        return;
+      }
+    }
+  } catch (_) { /* not openvpn or method unavailable */ }
 
   setVpnState('connecting');
   try {
@@ -625,6 +667,7 @@ function openPage(pageId) {
   if (pageId === 'activationPage') loadActivationPage();
   if (pageId === 'settingsPage') loadSettingsPage();
   if (pageId === 'downloadsPage') loadDownloads();
+  if (pageId === 'tgProxyPage') loadTgProxies();
 }
 function closePage(pageId) {
   document.getElementById(pageId).classList.remove('open');
@@ -990,4 +1033,145 @@ function getFlag(name) {
     if (n.includes(key)) return flag;
   }
   return '🌐';
+}
+
+// ========== Credentials Dialog ==========
+function showCredDialog(profileId) {
+  document.getElementById('credProfileId').value = profileId;
+  // Try to load existing credentials
+  window.go.main.App.GetCredentials(profileId).then(creds => {
+    document.getElementById('credUser').value = (creds && creds.username) || '';
+    document.getElementById('credPass').value = (creds && creds.password) || '';
+  }).catch(() => {});
+  document.getElementById('credOverlay').classList.add('show');
+  document.getElementById('credDialog').classList.add('show');
+  document.getElementById('credUser').focus();
+}
+
+function closeCredDialog() {
+  document.getElementById('credOverlay').classList.remove('show');
+  document.getElementById('credDialog').classList.remove('show');
+  document.getElementById('credUser').value = '';
+  document.getElementById('credPass').value = '';
+  document.getElementById('credProfileId').value = '';
+}
+
+async function saveCredAndConnect() {
+  const profileId = document.getElementById('credProfileId').value;
+  const user = document.getElementById('credUser').value.trim();
+  const pass = document.getElementById('credPass').value.trim();
+  if (!user || !pass) return;
+
+  try {
+    await window.go.main.App.SaveCredentials(profileId, user, pass);
+  } catch (_) {}
+  closeCredDialog();
+
+  // Now connect
+  selectedServerID = profileId;
+  setVpnState('connecting');
+  try {
+    const result = await window.go.main.App.Connect(selectedServerID);
+    if (result.error) {
+      setVpnState('off');
+      showToast(result.error);
+    }
+  } catch (e) {
+    setVpnState('off');
+    showToast(t('connect_error'));
+  }
+}
+
+// ========== Telegram Proxy ==========
+let tgProxies = [];
+
+async function loadTgProxies() {
+  const list = document.getElementById('tgProxyList');
+  list.innerHTML = '<div class="empty-msg">' + escHTML(t('tg_proxy_loading')) + '</div>';
+  tgProxies = [];
+
+  try {
+    const proxies = await window.go.main.App.FetchTelegramProxies();
+    if (!proxies || proxies.length === 0) {
+      list.innerHTML = '<div class="empty-msg">' + escHTML(t('tg_proxy_empty')) + '</div>';
+      return;
+    }
+    tgProxies = proxies.map(p => ({ ...p, ping: -1, pinging: true }));
+    renderTgProxies();
+    // Ping all proxies
+    for (let i = 0; i < tgProxies.length; i++) {
+      pingTgProxy(i);
+    }
+  } catch (e) {
+    list.innerHTML = '<div class="empty-msg">' + escHTML(t('error')) + '</div>';
+  }
+}
+
+async function pingTgProxy(index) {
+  const p = tgProxies[index];
+  try {
+    const ms = await window.go.main.App.PingTelegramProxy(p.server, p.port);
+    tgProxies[index].ping = ms;
+  } catch (_) {
+    tgProxies[index].ping = -1;
+  }
+  tgProxies[index].pinging = false;
+  renderTgProxies();
+}
+
+function renderTgProxies() {
+  const list = document.getElementById('tgProxyList');
+  // Sort: pinging first, then by ping ascending, timeout last
+  const sorted = [...tgProxies].sort((a, b) => {
+    if (a.pinging && !b.pinging) return 1;
+    if (!a.pinging && b.pinging) return -1;
+    if (a.ping === -1 && b.ping !== -1) return 1;
+    if (a.ping !== -1 && b.ping === -1) return -1;
+    return a.ping - b.ping;
+  });
+
+  let html = '';
+  for (const p of sorted) {
+    let pingText, pingClass;
+    if (p.pinging) {
+      pingText = t('tg_proxy_pinging');
+      pingClass = 'ping-mid';
+    } else if (p.ping === -1) {
+      pingText = t('tg_proxy_timeout');
+      pingClass = 'ping-fail';
+    } else if (p.ping < 150) {
+      pingText = t('tg_proxy_ms').replace('{0}', p.ping);
+      pingClass = 'ping-good';
+    } else if (p.ping < 500) {
+      pingText = t('tg_proxy_ms').replace('{0}', p.ping);
+      pingClass = 'ping-mid';
+    } else {
+      pingText = t('tg_proxy_ms').replace('{0}', p.ping);
+      pingClass = 'ping-bad';
+    }
+
+    const bgColor = p.ping > 0 && p.ping < 150 ? 'rgba(76,175,80,0.15)' :
+                     p.ping > 0 && p.ping < 500 ? 'rgba(255,193,7,0.15)' :
+                     'rgba(157,150,232,0.15)';
+
+    html += '<div class="tg-proxy-card" onclick="openTgProxy(\'' + escAttr(p.tgLink) + '\',\'' + escAttr(p.webLink) + '\')">' +
+      '<div class="tg-proxy-icon" style="background:' + bgColor + '">' +
+        '<svg viewBox="0 0 24 24" fill="#9D96E8" width="20" height="20"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>' +
+      '</div>' +
+      '<div class="tg-proxy-info">' +
+        '<div class="tg-proxy-server">' + escHTML(p.server) + '</div>' +
+        '<div class="tg-proxy-port">Port: ' + p.port + '</div>' +
+      '</div>' +
+      '<div class="tg-proxy-ping ' + pingClass + '">' + escHTML(pingText) + '</div>' +
+    '</div>';
+  }
+  list.innerHTML = html;
+}
+
+function openTgProxy(tgLink, webLink) {
+  try {
+    window.go.main.App.OpenTelegramProxy(tgLink, webLink);
+  } catch (_) {
+    if (window.runtime) window.runtime.BrowserOpenURL(webLink);
+  }
 }

@@ -520,6 +520,72 @@ body.theme-light .text-input::placeholder { color: #aaa; }
 body.theme-light .slider { background: #ccc; }
 body.theme-light .proto-btn { background: rgba(200,100,100,0.1); }
 
+/* ========== CREDENTIALS DIALOG ========== */
+.dialog-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 600;
+  display: none;
+}
+.dialog-overlay.show { display: block; }
+.dialog-box {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  background: var(--card); border-radius: 16px;
+  padding: 24px; width: 320px;
+  z-index: 601; display: none;
+  direction: rtl;
+}
+.dialog-box.show { display: block; }
+.dialog-title {
+  font-size: 15px; font-weight: 700;
+  margin-bottom: 16px; text-align: center;
+}
+.dialog-actions {
+  display: flex; gap: 8px; margin-top: 16px;
+  justify-content: flex-end;
+}
+.dialog-btn {
+  background: transparent; border: none;
+  color: var(--text2); font-family: inherit;
+  font-size: 13px; padding: 8px 16px;
+  border-radius: 8px; cursor: pointer;
+}
+.dialog-btn.primary {
+  background: var(--accent); color: #000;
+  font-weight: 600;
+}
+
+/* ========== TG PROXY PAGE ========== */
+.tg-proxy-card {
+  display: flex; align-items: center;
+  background: var(--card); border-radius: 12px;
+  padding: 12px 14px; margin-bottom: 8px;
+  cursor: pointer; transition: background 0.15s;
+}
+.tg-proxy-card:hover { background: var(--card2); }
+.tg-proxy-icon {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin-left: 12px; flex-shrink: 0;
+}
+.tg-proxy-info { flex: 1; min-width: 0; }
+.tg-proxy-server {
+  font-size: 13px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg-proxy-port {
+  font-size: 11px; color: var(--text2);
+}
+.tg-proxy-ping {
+  font-size: 12px; font-weight: 700;
+  min-width: 60px; text-align: center;
+}
+.ping-good { color: var(--good); }
+.ping-mid { color: var(--mid); }
+.ping-bad { color: var(--bad); }
+.ping-fail { color: var(--text2); }
+
 /* ========== TOAST ========== */
 .toast {
   position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);

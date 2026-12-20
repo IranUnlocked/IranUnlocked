@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -56,7 +57,8 @@ func (a *App) startup(ctx context.Context) {
 // refreshAllSubs fetches all subscriptions and emits update event.
 func (a *App) refreshAllSubs() {
 	for _, sub := range a.store.Subscriptions {
-		profiles, err := worker.FetchSubscription(sub.URL)
+		oldProfiles := a.store.SubProfiles(sub.ID)
+		profiles, err := worker.FetchSubscription(sub.URL, oldProfiles)
 		if err != nil {
 			continue
 		}
@@ -137,7 +139,7 @@ func (a *App) Connect(profileID string) VPNStatus {
 
 	var err error
 	if p.Engine == "openvpn" {
-		err = a.ovpn.Start(p, a.store.DataDir())
+		err = a.ovpn.Start(p, a.store.DataDir(), a.ctx)
 	} else {
 		err = a.xray.Start(p, a.store)
 	}
@@ -221,7 +223,8 @@ func (a *App) UpdateSubscription(subID string) SubResult {
 	if sub == nil {
 		return SubResult{OK: false, Message: "ساب پیدا نشد"}
 	}
-	profiles, err := worker.FetchSubscription(sub.URL)
+	oldProfiles := a.store.SubProfiles(subID)
+	profiles, err := worker.FetchSubscription(sub.URL, oldProfiles)
 	if err != nil {
 		return SubResult{OK: false, Message: err.Error()}
 	}
@@ -395,6 +398,78 @@ func (a *App) ShowWindow() {
 func (a *App) QuitApp() {
 	a.Disconnect()
 	runtime.Quit(a.ctx)
+}
+
+// ---------- OpenVPN Credentials ----------
+
+// CheckNeedsAuth returns true if the profile is OpenVPN and needs auth-user-pass but has no saved credentials.
+func (a *App) CheckNeedsAuth(profileID string) bool {
+	p := a.store.GetProfile(profileID)
+	if p == nil || p.Engine != "openvpn" {
+		return false
+	}
+	if p.AuthUser != "" {
+		return false // already has credentials
+	}
+	return worker.NeedsAuth(p.Config)
+}
+
+// SaveCredentials saves auth-user-pass credentials for an OpenVPN profile.
+func (a *App) SaveCredentials(profileID, username, password string) bool {
+	p := a.store.GetProfile(profileID)
+	if p == nil {
+		return false
+	}
+	p.AuthUser = username
+	p.AuthPass = password
+	a.store.Save()
+	return true
+}
+
+// GetCredentials returns saved credentials for a profile.
+func (a *App) GetCredentials(profileID string) map[string]string {
+	p := a.store.GetProfile(profileID)
+	if p == nil {
+		return map[string]string{}
+	}
+	return map[string]string{
+		"username": p.AuthUser,
+		"password": p.AuthPass,
+	}
+}
+
+// ---------- Telegram Proxy ----------
+
+// FetchTelegramProxies loads and returns Telegram MTProto proxies.
+func (a *App) FetchTelegramProxies() []worker.TgProxy {
+	proxies, err := worker.FetchTgProxies()
+	if err != nil {
+		return nil
+	}
+	return proxies
+}
+
+// PingTelegramProxy tests TCP connectivity to a Telegram proxy. Returns latency in ms, or -1 on failure.
+func (a *App) PingTelegramProxy(server string, port int) int {
+	start := time.Now()
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", server, port), 4*time.Second)
+	if err != nil {
+		return -1
+	}
+	conn.Close()
+	ms := int(time.Since(start).Milliseconds())
+	if ms < 1 {
+		ms = 1
+	}
+	return ms
+}
+
+// OpenTelegramProxy opens a tg:// proxy link in Telegram Desktop, falls back to browser.
+func (a *App) OpenTelegramProxy(tgLink, webLink string) {
+	err := openExternal(tgLink)
+	if err != nil {
+		runtime.BrowserOpenURL(a.ctx, webLink)
+	}
 }
 
 // ---------- Telegram Desktop ----------

@@ -1,23 +1,25 @@
 package engine
 
 import (
-	"context"
+	gocontext "context"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/store"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // OpenVPNEngine manages an OpenVPN subprocess on Windows.
 type OpenVPNEngine struct {
 	mu         sync.Mutex
 	cmd        *exec.Cmd
-	cancel     context.CancelFunc
+	cancel     gocontext.CancelFunc
 	running    bool
 	serverName string
 	startTime  time.Time
@@ -43,7 +45,8 @@ func (o *OpenVPNEngine) Duration() int64 {
 }
 
 // Start runs openvpn.exe with the given profile's config.
-func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string) error {
+// wailsCtx is the Wails app context, used to emit auth-failure events to the frontend.
+func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx gocontext.Context) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
@@ -73,7 +76,7 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string) error {
 		return fmt.Errorf("openvpn.exe not found")
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := gocontext.WithCancel(gocontext.Background())
 	o.cancel = cancel
 
 	args := []string{
@@ -89,19 +92,32 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string) error {
 	o.cmd.Dir = dataDir
 
 	// Capture output for error detection
+	profileID := profile.ID
 	go func() {
 		out, err := o.cmd.CombinedOutput()
 		if err != nil && ctx.Err() == nil {
 			log.Printf("openvpn exited: %v\noutput: %s", err, string(out))
-			// Check for auth failure
 			outStr := string(out)
-			if contains(outStr, "AUTH_FAILED") || contains(outStr, "auth-failure") {
-				log.Println("openvpn auth failed — server may need removal")
+			// Report AUTH_FAILED to the frontend
+			if strings.Contains(outStr, "AUTH_FAILED") || strings.Contains(outStr, "auth-failure") {
+				log.Println("openvpn auth failed — credentials may be wrong")
+				if wailsCtx != nil {
+					wailsRuntime.EventsEmit(wailsCtx, "ovpn:auth-failed", map[string]string{
+						"profileId": profileID,
+						"error":     "AUTH_FAILED",
+					})
+				}
 			}
 		}
 		o.mu.Lock()
 		o.running = false
 		o.mu.Unlock()
+		// Emit disconnected status
+		if wailsCtx != nil {
+			wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
+				"connected": false,
+			})
+		}
 	}()
 
 	if err := o.cmd.Start(); err != nil {
@@ -169,17 +185,4 @@ func findOpenVPN(dataDir string) string {
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
-}
-
-func contains(s, substr string) bool {
-	return len(s) >= len(substr) && (s == substr || len(s) > 0 && findSubstring(s, substr))
-}
-
-func findSubstring(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
 }

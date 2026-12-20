@@ -183,6 +183,17 @@ func (s *Store) SeedDefaults() bool {
 	return true
 }
 
+// SubProfiles returns all profiles belonging to a subscription.
+func (s *Store) SubProfiles(subID string) []Profile {
+	var out []Profile
+	for _, p := range s.Profiles {
+		if p.SubID == subID {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func (s *Store) ReplaceSubProfiles(subID string, newProfiles []Profile) {
 	var keep []Profile
 	for _, p := range s.Profiles {
