@@ -1,6 +1,6 @@
 module github.com/IranUnlocked/IranUnlocked/windows
 
-go 1.22
+go 1.23
 
 require (
 	github.com/getlantern/systray v1.2.2
