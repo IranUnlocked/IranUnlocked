@@ -504,7 +504,9 @@ async function getLatestVersion(env) {
     cachedVersion = fetched;
     cachedVersionTime = now;
     if (env && env.STATS) {
-      try { await env.STATS.put(VERSION_KV_KEY, fetched); } catch (_) {}
+      try {
+        await env.STATS.put(VERSION_KV_KEY, JSON.stringify({ ver: fetched, tag: cachedTag }));
+      } catch (_) {}
     }
     return cachedVersion;
   }
@@ -514,7 +516,13 @@ async function getLatestVersion(env) {
     try {
       const kv = await env.STATS.get(VERSION_KV_KEY);
       if (kv) {
-        cachedVersion = kv;
+        try {
+          const parsed = JSON.parse(kv);
+          cachedVersion = parsed.ver;
+          cachedTag = parsed.tag || null;
+        } catch (_) {
+          cachedVersion = kv; // legacy plain string
+        }
         cachedVersionTime = now;
         return cachedVersion;
       }
@@ -537,6 +545,8 @@ async function sendApp(env, chatId, lang) {
   if (ver) header += "\n" + t(lang, "appVersion", ver);
 
   await tg(env, "sendMessage", { chat_id: chatId, text: header });
+
+  // Android APKs
   const items = [
     ["IranUnlocked-arm64-v8a.apk", en ? "Most phones (arm64)" : "بیشتر گوشی‌ها (arm64)"],
     ["IranUnlocked-armeabi-v7a.apk", en ? "Older phones (armeabi-v7a)" : "گوشی‌های قدیمی (armeabi-v7a)"],
@@ -565,6 +575,11 @@ async function sendApp(env, chatId, lang) {
       await tg(env, "sendMessage", { chat_id: chatId, text: fallbackText, disable_web_page_preview: true });
     }
   }
+
+  // Windows (coming soon)
+  const winLabel = en ? "🖥 Windows — Coming soon" : "🖥 ویندوز — بزودی";
+  await tg(env, "sendMessage", { chat_id: chatId, text: winLabel });
+
   // back button after files
   await tg(env, "sendMessage", { chat_id: chatId, text: "⬆️", reply_markup: backButton(lang) });
 }
