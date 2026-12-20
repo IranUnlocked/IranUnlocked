@@ -570,8 +570,7 @@ function updateActiveFlag() {
   const p = profiles.find(p => p.id === selectedServerID);
   const row = document.getElementById('activeFlagRow');
   if (p && row) {
-    const flag = getFlag(p.name);
-    document.getElementById('activeFlagEmoji').textContent = flag;
+    document.getElementById('activeFlagEmoji').innerHTML = getFlagHTML(p.name, 24);
     document.getElementById('activeFlagLabel').textContent = p.name;
     row.style.display = 'flex';
   }
@@ -774,10 +773,10 @@ async function loadProfiles() {
 function updateServerCard() {
   const p = profiles.find(p => p.id === selectedServerID);
   if (p) {
-    document.getElementById('serverFlag').textContent = getFlag(p.name);
+    document.getElementById('serverFlag').innerHTML = getFlagHTML(p.name, 36);
     document.getElementById('serverDetail').textContent = p.name;
   } else {
-    document.getElementById('serverFlag').textContent = '🌐';
+    document.getElementById('serverFlag').innerHTML = getFlagHTML(null, 36);
     document.getElementById('serverDetail').textContent = t('no_server');
   }
 }
@@ -796,7 +795,7 @@ function loadServersList() {
   }
   container.innerHTML = filtered.map(p => `
     <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
-      <span class="si-flag">${getFlag(p.name)}</span>
+      <span class="si-flag">${getFlagHTML(p.name, 28)}</span>
       <div class="si-info">
         <div class="si-name">${escHTML(p.name)}</div>
         <div class="si-detail">${p.engine}</div>
@@ -1065,25 +1064,71 @@ async function saveSettings() {
 }
 
 // ========== Downloads Page ==========
+let _dlItems = [];
+let _dlFolder = '';
+
 async function loadDownloads() {
   const container = document.getElementById('downloadsList');
   container.innerHTML = `<div class="empty-msg">${t('loading')}</div>`;
+  _dlFolder = '';
   try {
     const downloads = await window.go.main.App.GetDownloads();
-    if (!downloads || downloads.length === 0) {
-      container.innerHTML = `<div class="empty-msg">${t('no_file')}</div>`;
-      return;
-    }
-    container.innerHTML = downloads.map(d => `
-      <div class="dl-item">
-        <span class="dl-name">${escHTML(d.name || d.filename)}</span>
-        <span class="dl-size">${formatBytes(d.size || 0)}</span>
-        <button onclick="downloadFile('${escAttr(d.url)}', '${escAttr(d.filename)}')">${t('download')}</button>
-      </div>
-    `).join('');
+    _dlItems = downloads || [];
+    renderDownloads();
   } catch (e) {
-    container.innerHTML = `<div class="empty-msg">${t('error')}</div>`;
+    container.innerHTML = `<div class="empty-msg">${t('no_file')}</div>`;
   }
+}
+
+function renderDownloads() {
+  const container = document.getElementById('downloadsList');
+
+  if (_dlItems.length === 0) {
+    container.innerHTML = `<div class="empty-msg">${t('no_file')}</div>`;
+    return;
+  }
+
+  let html = '';
+
+  // breadcrumb when inside a folder
+  if (_dlFolder) {
+    html += `<div class="dl-breadcrumb" onclick="_dlFolder=''; renderDownloads()">🔙 بازگشت  ‹  📁 ${escHTML(_dlFolder)}</div>`;
+  }
+
+  // show folders at root level
+  if (!_dlFolder) {
+    const folders = [...new Set(_dlItems.filter(d => d.folder).map(d => d.folder))].sort();
+    for (const f of folders) {
+      const count = _dlItems.filter(d => d.folder === f).length;
+      html += `<div class="dl-folder-card" onclick="_dlFolder='${escAttr(f)}'; renderDownloads()">
+        <span class="dl-folder-icon">📁</span>
+        <div class="dl-folder-info">
+          <span class="dl-folder-name">${escHTML(f)}</span>
+          <span class="dl-folder-count">${count} فایل</span>
+        </div>
+        <span class="dl-folder-arrow">‹</span>
+      </div>`;
+    }
+  }
+
+  // show items for current view
+  const visible = _dlItems.filter(d => (d.folder || '') === _dlFolder);
+  for (const d of visible) {
+    const sizeStr = d.size ? formatBytes(d.size) : '';
+    const infoLine = [d.filename, sizeStr, d.date].filter(Boolean).join('  •  ');
+    html += `<div class="dl-item-card">
+      <div class="dl-item-title">📄 ${escHTML(d.title || d.name || d.filename)}</div>
+      <div class="dl-item-info">${escHTML(infoLine)}</div>
+      ${d.description ? `<div class="dl-item-desc">${escHTML(d.description)}</div>` : ''}
+      <div class="dl-item-btn" onclick="downloadFile('${escAttr(d.url)}', '${escAttr(d.filename)}')">⬇️ ${t('download')}</div>
+    </div>`;
+  }
+
+  if (visible.length === 0 && _dlFolder) {
+    html += `<div class="empty-msg">این فولدر خالی است</div>`;
+  }
+
+  container.innerHTML = html;
 }
 
 async function downloadFile(url, filename) {
@@ -1126,40 +1171,65 @@ function escAttr(str) {
   return (str || '').replace(/'/g, "\\'").replace(/"/g, '\\"');
 }
 
-function getFlag(name) {
-  if (!name) return '🌐';
+// Country code → flag SVG circle (Windows WebView2 doesn't render flag emojis)
+const countryColors = {
+  us: ['#002868','#BF0A30'], uk: ['#00247D','#CF142B'], de: ['#000','#DD0000','#FFCC00'],
+  fr: ['#002395','#ED2939'], nl: ['#AE1C28','#21468B'], ca: ['#FF0000','#FFF'],
+  jp: ['#FFF','#BC002D'], sg: ['#ED2939','#FFF'], au: ['#00008B','#FFF'],
+  se: ['#004B87','#FECC00'], fi: ['#002F6C','#FFF'], tr: ['#E30A17','#FFF'],
+  ir: ['#239F40','#DA0000'], ru: ['#FFF','#0039A6','#D52B1E'], 'in': ['#FF9933','#138808'],
+  kr: ['#003478','#C60C30'], hk: ['#DE2910','#FFF'], it: ['#009246','#CE2B37'],
+  es: ['#AA151B','#F1BF00'], br: ['#009B3A','#FFDF00'], ch: ['#FF0000','#FFF'],
+  at: ['#ED2939','#FFF'], pl: ['#FFF','#DC143C'], ie: ['#009A49','#FF7900'],
+  ae: ['#00732F','#FF0000'], md: ['#003DA5','#FCD116','#CC092F'],
+  ro: ['#002B7F','#FCD116','#CE1126'], bg: ['#FFF','#00966E','#D62612'],
+};
+
+const countryNames = {
+  us:'US', 'united states':'US', america:'US', uk:'UK', 'united kingdom':'UK', england:'UK',
+  de:'DE', germany:'DE', fr:'FR', france:'FR', nl:'NL', netherlands:'NL', ca:'CA', canada:'CA',
+  jp:'JP', japan:'JP', sg:'SG', singapore:'SG', au:'AU', australia:'AU', se:'SE', sweden:'SE',
+  fi:'FI', finland:'FI', tr:'TR', turkey:'TR', 'türkiye':'TR', ir:'IR', iran:'IR',
+  ru:'RU', russia:'RU', 'in':'IN', india:'IN', kr:'KR', korea:'KR', hk:'HK', 'hong kong':'HK',
+  it:'IT', italy:'IT', es:'ES', spain:'ES', br:'BR', brazil:'BR', ch:'CH', switzerland:'CH',
+  at:'AT', austria:'AT', pl:'PL', poland:'PL', ie:'IE', ireland:'IE',
+  ae:'AE', uae:'AE', emirates:'AE', md:'MD', moldova:'MD', 'مولداوی':'MD',
+  ro:'RO', romania:'RO', 'رومانی':'RO', bg:'BG', bulgaria:'BG',
+  'آلمان':'DE', 'فرانسه':'FR', 'هلند':'NL', 'ترکیه':'TR', 'ایران':'IR',
+  'آمریکا':'US', 'ژاپن':'JP', 'کانادا':'CA', 'انگلیس':'UK',
+};
+
+function getCountryCode(name) {
+  if (!name) return null;
   const n = name.toLowerCase();
-  const flags = {
-    'us': '🇺🇸', 'united states': '🇺🇸', 'america': '🇺🇸',
-    'uk': '🇬🇧', 'united kingdom': '🇬🇧', 'england': '🇬🇧',
-    'de': '🇩🇪', 'germany': '🇩🇪',
-    'fr': '🇫🇷', 'france': '🇫🇷',
-    'nl': '🇳🇱', 'netherlands': '🇳🇱',
-    'ca': '🇨🇦', 'canada': '🇨🇦',
-    'jp': '🇯🇵', 'japan': '🇯🇵',
-    'sg': '🇸🇬', 'singapore': '🇸🇬',
-    'au': '🇦🇺', 'australia': '🇦🇺',
-    'se': '🇸🇪', 'sweden': '🇸🇪',
-    'fi': '🇫🇮', 'finland': '🇫🇮',
-    'tr': '🇹🇷', 'turkey': '🇹🇷',
-    'ir': '🇮🇷', 'iran': '🇮🇷',
-    'ru': '🇷🇺', 'russia': '🇷🇺',
-    'in': '🇮🇳', 'india': '🇮🇳',
-    'kr': '🇰🇷', 'korea': '🇰🇷',
-    'hk': '🇭🇰', 'hong kong': '🇭🇰',
-    'it': '🇮🇹', 'italy': '🇮🇹',
-    'es': '🇪🇸', 'spain': '🇪🇸',
-    'br': '🇧🇷', 'brazil': '🇧🇷',
-    'ch': '🇨🇭', 'switzerland': '🇨🇭',
-    'at': '🇦🇹', 'austria': '🇦🇹',
-    'pl': '🇵🇱', 'poland': '🇵🇱',
-    'ie': '🇮🇪', 'ireland': '🇮🇪',
-    'ae': '🇦🇪', 'uae': '🇦🇪', 'emirates': '🇦🇪',
-  };
-  for (const [key, flag] of Object.entries(flags)) {
-    if (n.includes(key)) return flag;
+  for (const [key, cc] of Object.entries(countryNames)) {
+    if (n.includes(key)) return cc.toLowerCase();
   }
-  return '🌐';
+  return null;
+}
+
+let _flagId = 0;
+function getFlagHTML(name, size) {
+  size = size || 32;
+  const cc = getCountryCode(name);
+  if (!cc) return `<span class="flag-circle flag-globe" style="width:${size}px;height:${size}px;font-size:${size*0.6}px">🌐</span>`;
+  const colors = countryColors[cc] || ['#666','#999'];
+  const r = size / 2;
+  const cid = 'fc' + (++_flagId);
+  let svg;
+  if (colors.length === 3) {
+    const w3 = (size/3).toFixed(1);
+    svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><clipPath id="${cid}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs><g clip-path="url(#${cid})"><rect x="0" width="${w3}" height="${size}" fill="${colors[0]}"/><rect x="${w3}" width="${w3}" height="${size}" fill="${colors[1]}"/><rect x="${(size*2/3).toFixed(1)}" width="${w3}" height="${size}" fill="${colors[2]}"/></g><circle cx="${r}" cy="${r}" r="${r-0.5}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/></svg>`;
+  } else {
+    svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><clipPath id="${cid}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs><g clip-path="url(#${cid})"><rect width="${size}" height="${r}" fill="${colors[0]}"/><rect y="${r}" width="${size}" height="${r}" fill="${colors[1]}"/></g><circle cx="${r}" cy="${r}" r="${r-0.5}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/></svg>`;
+  }
+  return `<span class="flag-circle" style="width:${size}px;height:${size}px">${svg}</span>`;
+}
+
+// Kept for backward compat but prefer getFlagHTML
+function getFlag(name) {
+  const cc = getCountryCode(name);
+  return cc ? cc.toUpperCase() : '🌐';
 }
 
 // ========== Credentials Dialog ==========

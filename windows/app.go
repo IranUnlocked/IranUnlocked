@@ -34,6 +34,13 @@ type App struct {
 	store *store.Store
 	xray  *engine.XrayEngine
 	ovpn  *engine.OpenVPNEngine
+
+	// traffic rate tracking
+	prevDL   int64
+	prevUL   int64
+	prevTime time.Time
+	rateDL   int64 // bytes/s
+	rateUL   int64 // bytes/s
 }
 
 func NewApp() *App {
@@ -192,10 +199,46 @@ type TrafficStats struct {
 func (a *App) GetTrafficStats() TrafficStats {
 	if a.xray.Running() {
 		dl, ul := a.xray.GetTraffic()
-		return TrafficStats{Download: dl, Upload: ul}
+		now := time.Now()
+
+		if !a.prevTime.IsZero() {
+			dt := now.Sub(a.prevTime).Seconds()
+			if dt > 0.1 {
+				a.rateDL = int64(float64(dl-a.prevDL) / dt)
+				a.rateUL = int64(float64(ul-a.prevUL) / dt)
+				if a.rateDL < 0 {
+					a.rateDL = 0
+				}
+				if a.rateUL < 0 {
+					a.rateUL = 0
+				}
+			}
+		}
+		a.prevDL = dl
+		a.prevUL = ul
+		a.prevTime = now
+
+		// Measure ping via quick TCP dial to a public DNS
+		ping := quickPing()
+
+		return TrafficStats{Download: a.rateDL, Upload: a.rateUL, Ping: ping}
 	}
-	// OpenVPN doesn't expose traffic stats easily; return zeros
+	// Reset rate tracking when not running
+	a.prevTime = time.Time{}
+	a.rateDL = 0
+	a.rateUL = 0
 	return TrafficStats{}
+}
+
+// quickPing measures TCP connect latency to 1.1.1.1:443 as a rough ping.
+func quickPing() int {
+	start := time.Now()
+	conn, err := net.DialTimeout("tcp", "1.1.1.1:443", 3*time.Second)
+	if err != nil {
+		return -1
+	}
+	conn.Close()
+	return int(time.Since(start).Milliseconds())
 }
 
 // PingProfile pings a single profile/server and returns latency in ms, or -1 on failure.

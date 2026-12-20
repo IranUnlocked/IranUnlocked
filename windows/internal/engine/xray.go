@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -17,6 +19,7 @@ import (
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/store"
 
 	xcore "github.com/xtls/xray-core/core"
+	xstats "github.com/xtls/xray-core/features/stats"
 	_ "github.com/xtls/xray-core/main/distro/all" // register all xray features
 )
 
@@ -43,10 +46,33 @@ func (x *XrayEngine) Running() bool {
 	return x.running
 }
 
-// GetTraffic returns download and upload bytes per second.
-// TODO: integrate xray stats service for real traffic data.
+// GetTraffic returns cumulative download and upload bytes from xray stats.
 func (x *XrayEngine) GetTraffic() (download, upload int64) {
-	return 0, 0
+	x.mu.Lock()
+	inst := x.instance
+	x.mu.Unlock()
+	if inst == nil {
+		return 0, 0
+	}
+
+	sm := inst.GetFeature(xstats.ManagerType())
+	if sm == nil {
+		return 0, 0
+	}
+	mgr, ok := sm.(xstats.Manager)
+	if !ok {
+		return 0, 0
+	}
+
+	// Query outbound stats counters that xray populates when
+	// policy.system.statsOutbound{Uplink,Downlink} are true.
+	if c := mgr.GetCounter("outbound>>>proxy>>>traffic>>>downlink"); c != nil {
+		download = c.Value()
+	}
+	if c := mgr.GetCounter("outbound>>>proxy>>>traffic>>>uplink"); c != nil {
+		upload = c.Value()
+	}
+	return download, upload
 }
 
 func (x *XrayEngine) ServerName() string {
@@ -217,7 +243,9 @@ func PingServer(profile *store.Profile) (int, error) {
 }
 
 // ensureGeoFiles copies geoip.dat and geosite.dat to data dir if not present.
+// Downloads them from GitHub if not found next to executable.
 func ensureGeoFiles(dataDir string) {
+	os.MkdirAll(dataDir, 0755)
 	for _, name := range []string{"geoip.dat", "geosite.dat"} {
 		dst := filepath.Join(dataDir, name)
 		if _, err := os.Stat(dst); err == nil {
@@ -228,10 +256,40 @@ func ensureGeoFiles(dataDir string) {
 		src := filepath.Join(filepath.Dir(exe), name)
 		if data, err := os.ReadFile(src); err == nil {
 			os.WriteFile(dst, data, 0644)
+			continue
+		}
+		// Download from xray upstream release
+		dlURL := "https://github.com/v2fly/domain-list-community/releases/latest/download/" + name
+		if name == "geoip.dat" {
+			dlURL = "https://github.com/v2fly/geoip/releases/latest/download/" + name
+		}
+		log.Printf("downloading %s from %s", name, dlURL)
+		if err := downloadFile(dst, dlURL); err != nil {
+			log.Printf("failed to download %s: %v", name, err)
 		}
 	}
 	// Set xray asset dir
 	os.Setenv("XRAY_LOCATION_ASSET", dataDir)
+}
+
+// downloadFile downloads a URL to a local file path, following redirects.
+func downloadFile(dst, url string) error {
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	f, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = io.Copy(f, resp.Body)
+	return err
 }
 
 func splitCSV(s string) []string {

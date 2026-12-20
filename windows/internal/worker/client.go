@@ -104,12 +104,15 @@ func resolveURL(base, entry string) string {
 }
 
 type Download struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Filename string `json:"filename"`
-	Size     int64  `json:"size"`
-	URL      string `json:"url"`
-	Date     string `json:"date"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Filename    string `json:"filename"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Folder      string `json:"folder"`
+	Size        int64  `json:"size"`
+	URL         string `json:"url"`
+	Date        string `json:"date"`
 }
 
 // FetchWorkerURL retrieves the current worker URL from the Sub repo.
@@ -365,41 +368,50 @@ func extractOvpnName(urlStr string, index int) string {
 	return fmt.Sprintf("OpenVPN %d", index+1)
 }
 
-// FetchDownloads retrieves Android and Windows release downloads from GitHub.
+// FetchDownloads retrieves download items from the Sub repo's downloads/index.json
+// (same source the Android user app uses — files uploaded by admin via admin app).
 func FetchDownloads(_ string) ([]Download, error) {
-	const apiURL = "https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=10"
-	resp, err := httpClient.Get(apiURL)
+	const indexURL = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/downloads/index.json"
+	const baseURL = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/downloads/"
+
+	body, err := Fetch(indexURL)
 	if err != nil {
+		// If the index.json doesn't exist yet (admin hasn't uploaded files), return empty list
+		if strings.Contains(err.Error(), "404") || strings.Contains(err.Error(), "Not Found") {
+			return []Download{}, nil
+		}
 		return nil, err
 	}
-	defer resp.Body.Close()
 
-	var releases []struct {
-		TagName string `json:"tag_name"`
-		Name    string `json:"name"`
-		Date    string `json:"published_at"`
-		Assets  []struct {
-			Name string `json:"name"`
-			Size int64  `json:"size"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
+	var items []struct {
+		FileName    string `json:"fileName"`
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		Size        int64  `json:"size"`
+		Date        string `json:"date"`
+		Folder      string `json:"folder"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
+	if err := json.Unmarshal([]byte(body), &items); err != nil {
 		return nil, err
 	}
 
 	var downloads []Download
-	for _, r := range releases {
-		for _, a := range r.Assets {
-			downloads = append(downloads, Download{
-				ID:       r.TagName + "/" + a.Name,
-				Name:     r.Name,
-				Filename: a.Name,
-				Size:     a.Size,
-				URL:      a.URL,
-				Date:     r.Date,
-			})
+	for _, it := range items {
+		title := it.Title
+		if title == "" {
+			title = it.FileName
 		}
+		downloads = append(downloads, Download{
+			ID:          it.FileName,
+			Name:        title,
+			Filename:    it.FileName,
+			Title:       title,
+			Description: it.Description,
+			Folder:      it.Folder,
+			Size:        it.Size,
+			URL:         baseURL + it.FileName,
+			Date:        it.Date,
+		})
 	}
 	return downloads, nil
 }
