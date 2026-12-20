@@ -5,7 +5,7 @@
 let vpnState = 'off'; // 'off' | 'connecting' | 'on'
 let timerInterval = null;
 let connectTime = 0;
-let currentProtocol = 'v2ray'; // 'v2ray' | 'openvpn'
+let currentProtocol = 'openvpn'; // 'v2ray' | 'openvpn'
 let selectedServerID = '';
 let profiles = [];
 let subscriptions = [];
@@ -793,16 +793,38 @@ function loadServersList() {
     container.innerHTML = `<div class="empty-msg">${engine === 'openvpn' ? t('no_openvpn') : t('no_v2ray')}</div>`;
     return;
   }
-  container.innerHTML = filtered.map(p => `
-    <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
-      <span class="si-flag">${getFlagHTML(p.name, 28)}</span>
-      <div class="si-info">
-        <div class="si-name">${escHTML(p.name)}</div>
-        <div class="si-detail">${p.engine}</div>
+
+  // Group by protocol (vless, vmess, trojan, shadowsocks, hysteria2, wireguard, openvpn)
+  const groups = {};
+  filtered.forEach(p => {
+    const proto = (p.protocol || engine).toUpperCase();
+    if (!groups[proto]) groups[proto] = [];
+    groups[proto].push(p);
+  });
+
+  let html = '';
+  for (const [proto, servers] of Object.entries(groups)) {
+    html += `<div class="srv-group">
+      <div class="srv-group-header">
+        <span class="srv-group-name">${proto}</span>
+        <span class="srv-group-count">${servers.length}</span>
+      </div>`;
+    html += servers.map(p => `
+      <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
+        <span class="si-flag">${getFlagHTML(p.name, 28)}</span>
+        <div class="si-info">
+          <div class="si-name">${escHTML(p.name)}</div>
+          <div class="si-detail">${proto}</div>
+        </div>
+        <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">
+          <span class="ping-loading"></span>
+        </span>
       </div>
-      <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">...</span>
-    </div>
-  `).join('');
+    `).join('');
+    html += '</div>';
+  }
+  container.innerHTML = html;
+
   // Ping all servers
   pingAllServers(filtered);
 }
@@ -868,11 +890,14 @@ function renderSubs() {
   `).join('');
 }
 
-function toggleFreeSubs() {
+async function toggleFreeSubs() {
   freeSubsEnabled = !freeSubsEnabled;
   renderSubs();
-  // Save state
-  try { window.go.main.App.ToggleFreeSubs(); } catch (_) {}
+  // Save state and reload profiles (free subs may add/remove servers)
+  try {
+    await window.go.main.App.ToggleFreeSubs();
+    await loadProfiles();
+  } catch (_) {}
 }
 
 async function addSub() {

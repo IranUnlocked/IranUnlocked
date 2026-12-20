@@ -3,7 +3,7 @@ package main
 import (
 	_ "embed"
 
-	"github.com/getlantern/systray"
+	"github.com/energye/systray"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -14,8 +14,13 @@ var trayIconBytes []byte
 var mConnect *systray.MenuItem
 
 // startTray initialises the system-tray icon without blocking.
-// Register() is used instead of Run() so that Wails keeps the main thread.
 func (a *App) startTray() {
+	systray.SetOnClick(func() {
+		runtime.WindowShow(a.ctx)
+	})
+	systray.SetOnRClick(func(menu systray.IMenu) {
+		menu.ShowMenu()
+	})
 	systray.Register(a.onTrayReady, nil)
 }
 

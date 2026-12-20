@@ -83,7 +83,7 @@ func configPath() string {
 
 func Load() *Store {
 	s := &Store{
-		Engine:          "xray",
+		Engine:          "openvpn",
 		Language:        "fa",
 		Theme:           "dark",
 		BypassIran:      true,

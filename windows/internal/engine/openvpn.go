@@ -1,9 +1,10 @@
 package engine
 
 import (
-	"bytes"
+	"bufio"
 	gocontext "context"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -75,7 +76,7 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	// Find openvpn.exe — bundled with the app or in PATH
 	ovpnBin := findOpenVPN(dataDir)
 	if ovpnBin == "" {
-		return fmt.Errorf("openvpn.exe not found")
+		return fmt.Errorf("openvpn.exe not found — please install OpenVPN")
 	}
 
 	ctx, cancel := gocontext.WithCancel(gocontext.Background())
@@ -90,33 +91,67 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		args = append(args, "--auth-user-pass", authPath)
 	}
 
+	// Use wintun driver if wintun.dll is present (better performance)
+	wintunPath := filepath.Join(filepath.Dir(ovpnBin), "wintun.dll")
+	if !fileExists(wintunPath) {
+		exe, _ := os.Executable()
+		wintunPath = filepath.Join(filepath.Dir(exe), "wintun.dll")
+	}
+	if fileExists(wintunPath) {
+		args = append(args, "--windows-driver", "wintun")
+	}
+
 	o.cmd = exec.CommandContext(ctx, ovpnBin, args...)
 	o.cmd.Dir = dataDir
-	// Hide the CMD window on Windows
-	o.cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	// Hide the CMD window on Windows — both flags needed
+	o.cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
+	}
 
-	// Capture output for auth-failure detection
-	var outputBuf bytes.Buffer
-	o.cmd.Stdout = &outputBuf
-	o.cmd.Stderr = &outputBuf
+	// Use pipes for real-time output monitoring
+	stdout, err := o.cmd.StdoutPipe()
+	if err != nil {
+		cancel()
+		return fmt.Errorf("failed to create stdout pipe: %w", err)
+	}
+	o.cmd.Stderr = o.cmd.Stdout // merge stderr into stdout
 
 	if err := o.cmd.Start(); err != nil {
 		cancel()
 		return fmt.Errorf("failed to start openvpn: %w", err)
 	}
 
-	o.running = true
 	o.serverName = profile.Name
 	o.startTime = time.Now()
 
+	// Wait for connection in background — don't block
 	profileID := profile.ID
+	connectedCh := make(chan bool, 1)
+
 	go func() {
-		err := o.cmd.Wait()
-		if err != nil && ctx.Err() == nil {
-			outStr := outputBuf.String()
-			log.Printf("openvpn exited: %v\noutput: %s", err, outStr)
-			// Report AUTH_FAILED to the frontend
-			if strings.Contains(outStr, "AUTH_FAILED") || strings.Contains(outStr, "auth-failure") {
+		scanner := bufio.NewScanner(stdout)
+		connected := false
+		for scanner.Scan() {
+			line := scanner.Text()
+			log.Printf("[openvpn] %s", line)
+
+			if strings.Contains(line, "Initialization Sequence Completed") {
+				connected = true
+				o.mu.Lock()
+				o.running = true
+				o.mu.Unlock()
+				connectedCh <- true
+				if wailsCtx != nil {
+					wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
+						"connected":  true,
+						"engine":     "openvpn",
+						"serverName": profile.Name,
+					})
+				}
+			}
+
+			if strings.Contains(line, "AUTH_FAILED") || strings.Contains(line, "auth-failure") {
 				log.Println("openvpn auth failed — credentials may be wrong")
 				if wailsCtx != nil {
 					wailsRuntime.EventsEmit(wailsCtx, "ovpn:auth-failed", map[string]string{
@@ -125,15 +160,64 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 					})
 				}
 			}
+
+			if strings.Contains(line, "TUN/TAP adapter") && strings.Contains(line, "not found") {
+				log.Println("openvpn: TUN/TAP adapter not found")
+			}
 		}
+
+		// Process exited
+		o.cmd.Wait()
+
+		wasConnected := connected
 		o.mu.Lock()
 		o.running = false
 		o.mu.Unlock()
-		// Emit disconnected status
+
+		if !connected {
+			connectedCh <- false
+		}
+
 		if wailsCtx != nil {
-			wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
-				"connected": false,
-			})
+			if wasConnected {
+				wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
+					"connected": false,
+				})
+			}
+		}
+	}()
+
+	// Set running=true optimistically so UI shows connecting state
+	// The goroutine will update when actually connected or failed
+	o.running = true
+
+	// Wait up to 30 seconds for initial connection result
+	go func() {
+		select {
+		case success := <-connectedCh:
+			if !success {
+				o.mu.Lock()
+				o.running = false
+				o.mu.Unlock()
+				if wailsCtx != nil {
+					wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
+						"connected": false,
+						"error":     "OpenVPN connection failed",
+					})
+				}
+			}
+		case <-time.After(30 * time.Second):
+			// Timeout — check if still not truly connected
+			if !o.running {
+				if wailsCtx != nil {
+					wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
+						"connected": false,
+						"error":     "OpenVPN connection timeout",
+					})
+				}
+			}
+		case <-ctx.Done():
+			// Cancelled
 		}
 	}()
 
@@ -160,6 +244,11 @@ func (o *OpenVPNEngine) Stop() {
 	log.Println("openvpn disconnected")
 }
 
+// GetTraffic returns download/upload bytes — OpenVPN stats not supported yet.
+func (o *OpenVPNEngine) GetTraffic() (download, upload int64) {
+	return 0, 0
+}
+
 func findOpenVPN(dataDir string) string {
 	// 1. Bundled with app
 	bundled := filepath.Join(dataDir, "openvpn", "openvpn.exe")
@@ -176,6 +265,7 @@ func findOpenVPN(dataDir string) string {
 	paths := []string{
 		`C:\Program Files\OpenVPN\bin\openvpn.exe`,
 		`C:\Program Files (x86)\OpenVPN\bin\openvpn.exe`,
+		`C:\Program Files\OpenVPN Connect\core\openvpn.exe`,
 	}
 	for _, p := range paths {
 		if fileExists(p) {

@@ -438,10 +438,27 @@ body.state-connecting .status-text { color: var(--mid); }
 .toggle input:checked + .slider::before { transform: translateX(20px); background: #fff; }
 
 /* ========== SERVER LIST ITEM ========== */
+/* Server Groups */
+.srv-group { margin-bottom: 14px; }
+.srv-group-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; margin-bottom: 6px;
+}
+.srv-group-name {
+  font-size: 11px; font-weight: 700; color: var(--accent);
+  text-transform: uppercase; letter-spacing: 0.5px; direction: ltr;
+}
+.srv-group-count {
+  font-size: 10px; color: var(--text2);
+  background: rgba(255,255,255,0.08); border-radius: 10px;
+  padding: 2px 8px; min-width: 20px; text-align: center;
+}
+.theme-light .srv-group-count { background: rgba(0,0,0,0.06); }
+
 .server-item {
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px; background: var(--card);
-  border-radius: 12px; margin-bottom: 8px;
+  border-radius: 12px; margin-bottom: 6px;
   cursor: pointer; transition: background 0.15s;
 }
 .server-item:hover { background: var(--card2); }
@@ -450,9 +467,15 @@ body.state-connecting .status-text { color: var(--mid); }
 .server-item .si-info { flex: 1; }
 .server-item .si-name { font-size: 13px; font-weight: 600; }
 .server-item .si-detail { font-size: 11px; color: var(--text2); direction: ltr; }
-.server-item .si-ping { font-size: 10px; color: var(--good); direction: ltr; white-space: nowrap; }
+.server-item .si-ping { font-size: 10px; color: var(--good); direction: ltr; white-space: nowrap; min-width: 50px; text-align: left; }
 .server-item .si-ping.slow { color: var(--mid); }
 .server-item .si-ping.timeout { color: var(--bad); }
+.ping-loading {
+  display: inline-block; width: 12px; height: 12px;
+  border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ========== FREE SUBS TOGGLE ========== */
 .free-subs-row {
