@@ -24,14 +24,6 @@ func (a *App) onTrayReady() {
 	systray.SetTitle("IranUnlocked")
 	systray.SetTooltip("IranUnlocked VPN")
 
-	// Left-click on tray icon → show window
-	systray.SetOnClick(func() {
-		runtime.WindowShow(a.ctx)
-	})
-	systray.SetOnDClick(func() {
-		runtime.WindowShow(a.ctx)
-	})
-
 	mShow := systray.AddMenuItem("باز کردن / Open", "Show Window")
 	systray.AddSeparator()
 	mConnect = systray.AddMenuItem("اتصال / Connect", "Connect VPN")

@@ -37,12 +37,12 @@ jobs:
           echo "VERSION=$VER" >> "$GITHUB_OUTPUT"
           echo "Version: $VER"
 
-      - name: Build Windows App (obfuscated)
+      - name: Build Windows App
         working-directory: windows
         run: |
           $ver = "${{ steps.version.outputs.VERSION }}"
           go mod tidy
-          wails build -platform windows/amd64 -clean -ldflags "-X main.Version=$ver -s -w"
+          wails build -platform windows/amd64 -clean -ldflags "-X main.Version=$ver"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

@@ -1,9 +1,17 @@
 # ---------------------------------------------------------------------------
 # IranUnlocked R8 / ProGuard rules
 #
-# Goal: obfuscate our own code as hard as possible while keeping anything that
-# is reached through JNI, the Go mobile bridge, or reflection working.
+# Keep Go/JNI bridges intact while applying standard R8 optimisations.
+# Line numbers & source file are preserved so crash reports remain readable
+# and antivirus heuristics see a normal app rather than heavily packed code.
 # ---------------------------------------------------------------------------
+
+# --- Preserve debugging info (reduces AV false-positives) ------------------
+-keepattributes SourceFile,LineNumberTable
+-keepattributes *Annotation*
+-keepattributes Signature
+-keepattributes InnerClasses,EnclosingMethod
+-renamesourcefileattribute SourceFile
 
 # --- Go mobile bridge + Xray core (libv2ray.aar) ---------------------------
 # These classes are called across the JNI boundary by the native Go runtime,
@@ -44,5 +52,5 @@
 # Activities / Services / Receivers declared in the manifest are kept by R8
 # automatically, so no explicit rules are needed for them.
 
-# Keep line numbers OUT to maximise obfuscation; R8 still writes mapping.txt
-# under app/build/outputs/mapping/release/ for de-obfuscating crash reports.
+# R8 writes mapping.txt under app/build/outputs/mapping/release/ for
+# de-obfuscating crash reports.  Line numbers are kept (see top of file).
