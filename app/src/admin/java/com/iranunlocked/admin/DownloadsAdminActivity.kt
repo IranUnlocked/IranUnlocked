@@ -30,7 +30,6 @@ class DownloadsAdminActivity : BaseActivity() {
     private var currentFolder = "" // empty = root
     private val token by lazy { AdminStore.token(this) }
     private val REQ_FILE = 880
-    private val REQ_FOLDER = 881
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,17 +93,6 @@ class DownloadsAdminActivity : BaseActivity() {
             setOnClickListener { pickFile() }
         }
         actionsRow.addView(addFileBtn)
-
-        val pickFolderBtn = TextView(this).apply {
-            text = "📂 انتخاب فولدر"; textSize = 14f; typeface = Ui.bold(this@DownloadsAdminActivity)
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundColor(getColor(R.color.primary))
-            setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((4 * d).toInt(), 0, (4 * d).toInt(), 0) }
-            setOnClickListener { pickFolder() }
-        }
-        actionsRow.addView(pickFolderBtn)
 
         val addFolderBtn = TextView(this).apply {
             text = "📁 ساخت فولدر"; textSize = 14f; typeface = Ui.bold(this@DownloadsAdminActivity)
@@ -357,116 +345,11 @@ class DownloadsAdminActivity : BaseActivity() {
         startActivityForResult(intent, REQ_FILE)
     }
 
-    // ---- pick folder from device (upload all files inside)
-    private fun pickFolder() {
-        val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE)
-        startActivityForResult(intent, REQ_FOLDER)
-    }
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || data == null) return
-        when (requestCode) {
-            REQ_FILE -> data.data?.let { uploadFile(it) }
-            REQ_FOLDER -> data.data?.let { handleFolderPick(it) }
+        if (requestCode == REQ_FILE && resultCode == RESULT_OK && data?.data != null) {
+            uploadFile(data.data!!)
         }
-    }
-
-    // ---- handle picked folder: list files and upload them all
-    private fun handleFolderPick(treeUri: Uri) {
-        val docId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
-        val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
-        val files = mutableListOf<Pair<String, Uri>>() // displayName -> uri
-
-        contentResolver.query(childrenUri, arrayOf(
-            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE
-        ), null, null, null)?.use { cursor ->
-            val nameIdx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            val idIdx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-            val mimeIdx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE)
-            while (cursor.moveToNext()) {
-                val mime = cursor.getString(mimeIdx)
-                // skip sub-directories
-                if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) continue
-                val name = cursor.getString(nameIdx)
-                val childDocId = cursor.getString(idIdx)
-                val childUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, childDocId)
-                files.add(name to childUri)
-            }
-        }
-
-        if (files.isEmpty()) {
-            toast("فولدر خالی است")
-            return
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("📂 آپلود فولدر")
-            .setMessage("${files.size} فایل پیدا شد.\nهمه آپلود شوند؟")
-            .setPositiveButton("☁️ آپلود همه") { _, _ ->
-                uploadMultipleFiles(files)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun uploadMultipleFiles(files: List<Pair<String, Uri>>) {
-        toast("در حال آپلود ${files.size} فایل...")
-        Thread {
-            val git = AdminGit(token)
-            var success = 0
-            var failed = 0
-            val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-
-            for ((displayName, uri) in files) {
-                try {
-                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: continue
-                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                    val path = AdminConfig.DOWNLOADS_DIR + displayName
-                    val existing = try { git.getFile(AdminConfig.SUB_REPO, path)?.sha } catch (_: Exception) { null }
-                    val body = JSONObject()
-                        .put("message", "admin: upload $displayName")
-                        .put("content", b64)
-                        .put("branch", AdminConfig.BRANCH)
-                    if (existing != null) body.put("sha", existing)
-                    val url = "https://api.github.com/repos/${AdminConfig.SUB_REPO}/contents/" +
-                        path.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                    conn.requestMethod = "PUT"
-                    conn.connectTimeout = 30000; conn.readTimeout = 60000
-                    conn.setRequestProperty("Authorization", "Bearer $token")
-                    conn.setRequestProperty("Accept", "application/vnd.github+json")
-                    conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.doOutput = true
-                    conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                    val code = conn.responseCode
-                    conn.disconnect()
-                    if (code !in 200..299) { failed++; continue }
-
-                    val title = displayName.substringBeforeLast('.')
-                    val newItem = DlItem(displayName, title, "", bytes.size.toLong(), today, currentFolder)
-                    items.removeAll { it.fileName == displayName }
-                    items.add(0, newItem)
-                    success++
-
-                    main.post { toast("آپلود شد: $displayName ($success/${files.size})") }
-                } catch (e: Exception) {
-                    failed++
-                    main.post { toast("❌ $displayName: ${e.message}") }
-                }
-            }
-
-            // save index once after all uploads
-            try { saveIndex(git) } catch (_: Exception) {}
-
-            main.post {
-                toast("✅ $success آپلود شد" + if (failed > 0) " • $failed ناموفق" else "")
-                render()
-            }
-        }.start()
     }
 
     private fun uploadFile(uri: Uri) {
