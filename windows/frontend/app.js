@@ -329,10 +329,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   applyLanguage();
   applyTheme();
 
-  // Listen for VPN status events from Go backend
+  // Listen for events from Go backend
   if (window.runtime) {
     window.runtime.EventsOn('vpn:status', (status) => {
       handleStatusUpdate(status);
+    });
+    window.runtime.EventsOn('profiles:updated', async () => {
+      await loadProfiles();
+    });
+    window.runtime.EventsOn('navigate', (page) => {
+      openPage(page);
     });
   }
 });

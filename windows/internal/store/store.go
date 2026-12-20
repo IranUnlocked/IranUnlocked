@@ -170,15 +170,17 @@ func (s *Store) DeleteSubscription(id string) bool {
 }
 
 // SeedDefaults adds default subscriptions on first run if none exist.
-func (s *Store) SeedDefaults() {
+// Returns true if defaults were added (first run).
+func (s *Store) SeedDefaults() bool {
 	if len(s.Subscriptions) > 0 {
-		return
+		return false
 	}
 	s.Subscriptions = []Subscription{
 		{ID: "default_v2ray", Name: "IranUnlocked V2Ray", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/Sub-IranUnlocked.txt"},
 		{ID: "default_ovpn", Name: "IranUnlocked OpenVPN", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt"},
 	}
 	s.Save()
+	return true
 }
 
 func (s *Store) ReplaceSubProfiles(subID string, newProfiles []Profile) {

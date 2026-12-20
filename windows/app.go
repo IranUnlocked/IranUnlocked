@@ -41,12 +41,34 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.store = store.Load()
-	a.store.SeedDefaults()
+	seeded := a.store.SeedDefaults()
 	a.xray = engine.NewXrayEngine()
 	a.ovpn = engine.NewOpenVPNEngine()
 	a.startTray()
+	// If first run with fresh default subs, fetch them in background
+	if seeded {
+		go a.refreshAllSubs()
+	}
 	// Background GeoIP classification
 	a.ClassifyServers()
+}
+
+// refreshAllSubs fetches all subscriptions and emits update event.
+func (a *App) refreshAllSubs() {
+	for _, sub := range a.store.Subscriptions {
+		profiles, err := worker.FetchSubscription(sub.URL)
+		if err != nil {
+			continue
+		}
+		for i := range profiles {
+			profiles[i].SubID = sub.ID
+		}
+		a.store.ReplaceSubProfiles(sub.ID, profiles)
+	}
+	a.store.Save()
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "profiles:updated", true)
+	}
 }
 
 func (a *App) shutdown(ctx context.Context) {
