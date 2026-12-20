@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log"
+	"net/http"
 	"os/exec"
+	"syscall"
 	"time"
 
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/activation"
@@ -13,6 +17,9 @@ import (
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/worker"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+// Version is set by the build workflow via -ldflags.
+var Version = "dev"
 
 // App is the main application struct exposed to the frontend via Wails bindings.
 type App struct {
@@ -29,8 +36,10 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.store = store.Load()
+	a.store.SeedDefaults()
 	a.xray = engine.NewXrayEngine()
 	a.ovpn = engine.NewOpenVPNEngine()
+	a.startTray()
 }
 
 func (a *App) shutdown(ctx context.Context) {
@@ -204,29 +213,68 @@ func (a *App) DeleteSubscription(subID string) bool {
 // ---------- Settings ----------
 
 type Settings struct {
-	KillSwitch    bool   `json:"killSwitch"`
-	AutoReconnect bool   `json:"autoReconnect"`
-	AutoStart     bool   `json:"autoStart"`
-	Engine        string `json:"engine"` // "xray" or "openvpn"
-	Language      string `json:"language"`
+	// Appearance
+	Language string `json:"language"`
+	Theme    string `json:"theme"`
+
+	// Connection
+	BypassIran    bool `json:"bypassIran"`
+	BlockQuic     bool `json:"blockQuic"`
+	BlockAds      bool `json:"blockAds"`
+	IPv6          bool `json:"ipv6"`
+	AutoReconnect bool `json:"autoReconnect"`
+	KillSwitch    bool `json:"killSwitch"`
+	AutoStart     bool `json:"autoStart"`
+
+	// Subscriptions
+	AutoUpdateSubs bool `json:"autoUpdateSubs"`
+
+	// Advanced
+	DNS     string `json:"dns"`
+	MTU     int    `json:"mtu"`
+	PingURL string `json:"pingUrl"`
+
+	// Misc
+	Engine          string `json:"engine"` // "xray" or "openvpn"
+	AutoUpdateCheck bool   `json:"autoUpdateCheck"`
 }
 
 func (a *App) GetSettings() Settings {
 	return Settings{
-		KillSwitch:    a.store.KillSwitch,
-		AutoReconnect: a.store.AutoReconnect,
-		AutoStart:     a.store.AutoStart,
-		Engine:        a.store.Engine,
-		Language:      a.store.Language,
+		Language:        a.store.Language,
+		Theme:           a.store.Theme,
+		BypassIran:      a.store.BypassIran,
+		BlockQuic:       a.store.BlockQuic,
+		BlockAds:        a.store.BlockAds,
+		IPv6:            a.store.IPv6,
+		AutoReconnect:   a.store.AutoReconnect,
+		KillSwitch:      a.store.KillSwitch,
+		AutoStart:       a.store.AutoStart,
+		AutoUpdateSubs:  a.store.AutoUpdateSubs,
+		DNS:             a.store.DNS,
+		MTU:             a.store.MTU,
+		PingURL:         a.store.PingURL,
+		Engine:          a.store.Engine,
+		AutoUpdateCheck: a.store.AutoUpdateCheck,
 	}
 }
 
 func (a *App) SaveSettings(s Settings) {
-	a.store.KillSwitch = s.KillSwitch
-	a.store.AutoReconnect = s.AutoReconnect
-	a.store.AutoStart = s.AutoStart
-	a.store.Engine = s.Engine
 	a.store.Language = s.Language
+	a.store.Theme = s.Theme
+	a.store.BypassIran = s.BypassIran
+	a.store.BlockQuic = s.BlockQuic
+	a.store.BlockAds = s.BlockAds
+	a.store.IPv6 = s.IPv6
+	a.store.AutoReconnect = s.AutoReconnect
+	a.store.KillSwitch = s.KillSwitch
+	a.store.AutoStart = s.AutoStart
+	a.store.AutoUpdateSubs = s.AutoUpdateSubs
+	a.store.DNS = s.DNS
+	a.store.MTU = s.MTU
+	a.store.PingURL = s.PingURL
+	a.store.Engine = s.Engine
+	a.store.AutoUpdateCheck = s.AutoUpdateCheck
 	a.store.Save()
 }
 
@@ -257,11 +305,11 @@ func (a *App) DownloadFile(url, filename string) error {
 // ---------- Server Health Check ----------
 
 type HealthResult struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	OK     bool   `json:"ok"`
-	Ping   int    `json:"ping"`
-	Error  string `json:"error"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	OK    bool   `json:"ok"`
+	Ping  int    `json:"ping"`
+	Error string `json:"error"`
 }
 
 func (a *App) CheckServerHealth(ids []string) {
@@ -322,26 +370,31 @@ func (a *App) QuitApp() {
 
 // ---------- Telegram Desktop ----------
 
+// openExternal opens a URL using the Windows shell, hiding the CMD window.
+func openExternal(url string) error {
+	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return cmd.Start()
+}
+
 // OpenTelegramBot tries Telegram Desktop first (tg:// URI), falls back to browser
 func (a *App) OpenTelegramBot() {
 	deviceCode := activation.DeviceCode()
 	tgURI := fmt.Sprintf("tg://resolve?domain=%s&start=%s", "IranUnlocked_bot", deviceCode)
 	webURL := fmt.Sprintf("https://t.me/%s?start=%s", "IranUnlocked_bot", deviceCode)
 
-	// Try tg:// URI first (opens Telegram Desktop if installed)
-	err := exec.Command("cmd", "/c", "start", "", tgURI).Start()
+	err := openExternal(tgURI)
 	if err != nil {
-		// Fallback to browser
 		runtime.BrowserOpenURL(a.ctx, webURL)
 	}
 }
 
 // OpenTelegramChannel opens the channel in Telegram Desktop or browser
 func (a *App) OpenTelegramChannel() {
-	tgURI := "tg://resolve?domain=IranUnlocked_channel"
-	webURL := "https://t.me/IranUnlocked_channel"
+	tgURI := "tg://resolve?domain=IranUnlocked"
+	webURL := "https://t.me/IranUnlocked"
 
-	err := exec.Command("cmd", "/c", "start", "", tgURI).Start()
+	err := openExternal(tgURI)
 	if err != nil {
 		runtime.BrowserOpenURL(a.ctx, webURL)
 	}
@@ -350,4 +403,63 @@ func (a *App) OpenTelegramChannel() {
 // OpenURL opens a URL in the default browser
 func (a *App) OpenURL(url string) {
 	runtime.BrowserOpenURL(a.ctx, url)
+}
+
+// ---------- Version / Update ----------
+
+// GetVersion returns the app version string.
+func (a *App) GetVersion() string {
+	return Version
+}
+
+// CheckForUpdate checks the latest GitHub release and returns update info.
+func (a *App) CheckForUpdate() map[string]interface{} {
+	result := map[string]interface{}{
+		"hasUpdate": false,
+		"current":   Version,
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=5")
+	if err != nil {
+		result["error"] = err.Error()
+		return result
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	var releases []struct {
+		TagName string `json:"tag_name"`
+		Name    string `json:"name"`
+		HTMLURL string `json:"html_url"`
+		Assets  []struct {
+			Name               string `json:"name"`
+			BrowserDownloadURL string `json:"browser_download_url"`
+		} `json:"assets"`
+	}
+	json.Unmarshal(body, &releases)
+
+	// Find first Windows release
+	for _, rel := range releases {
+		for _, asset := range rel.Assets {
+			if len(asset.Name) > 4 && asset.Name[len(asset.Name)-4:] == ".exe" {
+				result["latest"] = rel.Name
+				result["tag"] = rel.TagName
+				result["downloadURL"] = asset.BrowserDownloadURL
+				result["pageURL"] = rel.HTMLURL
+				if rel.TagName != "windows-"+Version {
+					result["hasUpdate"] = true
+				}
+				return result
+			}
+		}
+	}
+	return result
+}
+
+// ShareApp copies the share text to the clipboard and returns it.
+func (a *App) ShareApp() string {
+	text := "IranUnlocked VPN\nhttps://t.me/IranUnlocked"
+	runtime.ClipboardSetText(a.ctx, text)
+	return text
 }

@@ -36,12 +36,30 @@ type Store struct {
 	Subscriptions []Subscription `json:"subscriptions"`
 	SelectedID    string         `json:"selectedId"`
 
-	// Settings
-	KillSwitch    bool   `json:"killSwitch"`
-	AutoReconnect bool   `json:"autoReconnect"`
-	AutoStart     bool   `json:"autoStart"`
-	Engine        string `json:"engine"`
-	Language      string `json:"language"`
+	// Settings — Appearance
+	Language string `json:"language"`
+	Theme    string `json:"theme"` // "dark" | "light"
+
+	// Settings — Connection
+	BypassIran    bool `json:"bypassIran"`
+	BlockQuic     bool `json:"blockQuic"`
+	BlockAds      bool `json:"blockAds"`
+	IPv6          bool `json:"ipv6"`
+	AutoReconnect bool `json:"autoReconnect"`
+	KillSwitch    bool `json:"killSwitch"`
+	AutoStart     bool `json:"autoStart"`
+
+	// Settings — Subscriptions
+	AutoUpdateSubs bool `json:"autoUpdateSubs"`
+
+	// Settings — Advanced
+	DNS     string `json:"dns"`
+	MTU     int    `json:"mtu"`
+	PingURL string `json:"pingUrl"`
+
+	// Settings — Misc
+	Engine          string `json:"engine"`
+	AutoUpdateCheck bool   `json:"autoUpdateCheck"`
 
 	// Internal
 	workerURL string `json:"-"`
@@ -61,9 +79,16 @@ func configPath() string {
 
 func Load() *Store {
 	s := &Store{
-		Engine:   "xray",
-		Language: "fa",
-		dataDir:  configDir(),
+		Engine:          "xray",
+		Language:        "fa",
+		Theme:           "dark",
+		BypassIran:      true,
+		AutoUpdateSubs:  true,
+		AutoUpdateCheck: true,
+		MTU:             1500,
+		DNS:             "1.1.1.1,8.8.8.8",
+		PingURL:         "https://www.gstatic.com/generate_204",
+		dataDir:         configDir(),
 	}
 	data, err := os.ReadFile(configPath())
 	if err == nil {
@@ -140,6 +165,18 @@ func (s *Store) DeleteSubscription(id string) bool {
 		}
 	}
 	return false
+}
+
+// SeedDefaults adds default subscriptions on first run if none exist.
+func (s *Store) SeedDefaults() {
+	if len(s.Subscriptions) > 0 {
+		return
+	}
+	s.Subscriptions = []Subscription{
+		{ID: "default_v2ray", Name: "IranUnlocked V2Ray", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/Sub-IranUnlocked.txt"},
+		{ID: "default_ovpn", Name: "IranUnlocked OpenVPN", URL: "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt"},
+	}
+	s.Save()
 }
 
 func (s *Store) ReplaceSubProfiles(subID string, newProfiles []Profile) {

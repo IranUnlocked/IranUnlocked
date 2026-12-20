@@ -32,13 +32,30 @@ const i18n = {
     feedback: 'ارسال بازخورد',
     telegram_channel: 'کانال تلگرام',
     help: 'راهنما',
+    share_app: 'اشتراک‌گذاری',
+    share_app_sub: 'معرفی به دوستان',
     protocol: 'پروتکل',
     appearance: 'ظاهر',
     language: 'زبان',
     theme: 'تم',
     connection: 'اتصال',
+    bypass_iran: 'عبور ترافیک ایران',
+    bypass_iran_desc: 'ترافیک سایت‌های ایرانی از VPN عبور نمی‌کند',
+    block_quic: 'مسدود کردن QUIC',
+    block_quic_desc: 'ترافیک QUIC را مسدود می‌کند تا از VPN عبور کند',
+    block_ads: 'مسدود کردن تبلیغات',
     auto_reconnect: 'اتصال مجدد خودکار',
+    auto_reconnect_desc: 'در صورت قطع اتصال، دوباره متصل می‌شود',
+    kill_switch_desc: 'در صورت قطع VPN، اینترنت قطع می‌شود',
     auto_start: 'اجرا در استارت‌آپ',
+    auto_start_desc: 'برنامه با روشن شدن ویندوز اجرا می‌شود',
+    auto_update_subs: 'بروزرسانی خودکار ساب‌ها',
+    advanced: 'پیشرفته',
+    dns_servers: 'سرورهای DNS',
+    ping_url: 'آدرس پینگ',
+    about: 'درباره',
+    update_notify: 'اطلاع‌رسانی بروزرسانی',
+    check_update: 'بررسی بروزرسانی',
     save: 'ذخیره',
     download: 'دانلود',
     upload: 'آپلود',
@@ -90,6 +107,9 @@ const i18n = {
     activated_days: 'فعال شد · {0} روز',
     active_until: 'فعال تا {0} · {1} روز',
     active_days: 'فعال · {0} روز',
+    up_to_date: 'نسخه شما بروز است',
+    new_version: 'نسخه جدید موجود است: {0}',
+    checking_update: 'در حال بررسی...',
     // Help
     help_q1: 'چگونه فعال‌سازی کنم؟',
     help_a1: 'کد دستگاه خود را از بخش فعال‌سازی کپی کنید و در ربات تلگرام وارد کنید. ربات یک کد فعال‌سازی برای شما ارسال می‌کند.',
@@ -118,13 +138,30 @@ const i18n = {
     feedback: 'Send Feedback',
     telegram_channel: 'Telegram Channel',
     help: 'Help',
+    share_app: 'Share',
+    share_app_sub: 'Invite friends',
     protocol: 'Protocol',
     appearance: 'Appearance',
     language: 'Language',
     theme: 'Theme',
     connection: 'Connection',
+    bypass_iran: 'Bypass Iran Traffic',
+    bypass_iran_desc: 'Iranian sites traffic bypasses VPN',
+    block_quic: 'Block QUIC',
+    block_quic_desc: 'Blocks QUIC traffic to go through VPN',
+    block_ads: 'Block Ads',
     auto_reconnect: 'Auto Reconnect',
+    auto_reconnect_desc: 'Reconnects automatically on disconnect',
+    kill_switch_desc: 'Cuts internet if VPN disconnects',
     auto_start: 'Run at Startup',
+    auto_start_desc: 'App launches with Windows startup',
+    auto_update_subs: 'Auto Update Subs',
+    advanced: 'Advanced',
+    dns_servers: 'DNS Servers',
+    ping_url: 'Ping URL',
+    about: 'About',
+    update_notify: 'Update Notification',
+    check_update: 'Check Update',
     save: 'Save',
     download: 'Download',
     upload: 'Upload',
@@ -175,6 +212,9 @@ const i18n = {
     activated_days: 'Activated · {0} days',
     active_until: 'Active until {0} · {1} days',
     active_days: 'Active · {0} days',
+    up_to_date: 'You are up to date',
+    new_version: 'New version available: {0}',
+    checking_update: 'Checking...',
     help_q1: 'How to activate?',
     help_a1: 'Copy your device code from the Activation section and enter it in the Telegram bot. The bot will send you an activation code.',
     help_q2: 'How to add a subscription?',
@@ -203,9 +243,14 @@ function applyLanguage() {
   });
 
   // Update specific static elements
-  document.getElementById('changeBtn').textContent = t('change');
-  document.querySelector('.fab-row .fab-item:first-child .fab-label').textContent = t('refresh_sub');
-  document.querySelector('.fab-row .fab-item:last-child .fab-label').textContent = t('auto_connect');
+  const changeBtn = document.getElementById('changeBtn');
+  if (changeBtn) changeBtn.textContent = t('change');
+
+  const fabLabels = document.querySelectorAll('.fab-label');
+  if (fabLabels.length >= 2) {
+    fabLabels[0].textContent = t('refresh_sub');
+    fabLabels[1].textContent = t('auto_connect');
+  }
 
   // Stats labels
   const statLabels = document.querySelectorAll('.stat-label');
@@ -280,6 +325,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadProfiles();
   await loadSubs();
   await checkStatus();
+  await loadVersion();
   applyLanguage();
   applyTheme();
 
@@ -344,7 +390,6 @@ function handleStatusUpdate(status) {
 
 function setVpnState(state) {
   vpnState = state;
-  // Preserve theme class
   document.body.className = 'state-' + state + (currentTheme === 'light' ? ' theme-light' : '');
 
   const statusEl = document.getElementById('statusText');
@@ -509,7 +554,7 @@ function openTelegramChannel() {
   try {
     window.go.main.App.OpenTelegramChannel();
   } catch (e) {
-    if (window.runtime) window.runtime.BrowserOpenURL('https://t.me/IranUnlocked_channel');
+    if (window.runtime) window.runtime.BrowserOpenURL('https://t.me/IranUnlocked');
   }
 }
 
@@ -519,6 +564,51 @@ function openBot() {
   } catch (e) {
     if (window.runtime) window.runtime.BrowserOpenURL('https://t.me/IranUnlocked_bot');
   }
+}
+
+// ========== Share App ==========
+async function shareApp() {
+  try {
+    await window.go.main.App.ShareApp();
+  } catch (e) {
+    // Fallback: copy share text to clipboard
+    const text = 'IranUnlocked VPN\nhttps://t.me/IranUnlocked';
+    if (window.runtime) {
+      window.runtime.ClipboardSetText(text);
+    } else {
+      navigator.clipboard.writeText(text);
+    }
+    showToast(t('copied'));
+  }
+}
+
+// ========== Check Update ==========
+async function checkUpdate() {
+  const el = document.getElementById('versionText');
+  el.textContent = t('checking_update');
+  try {
+    const r = await window.go.main.App.CheckForUpdate();
+    if (r.hasUpdate) {
+      el.textContent = t('new_version').replace('{0}', r.latest);
+      if (r.downloadURL) {
+        // Open download in browser
+        if (window.runtime) window.runtime.BrowserOpenURL(r.downloadURL);
+      }
+    } else {
+      showToast(t('up_to_date'));
+    }
+  } catch (e) {
+    showToast(t('error'));
+  }
+}
+
+// ========== Version ==========
+async function loadVersion() {
+  try {
+    const v = await window.go.main.App.GetVersion();
+    const el = document.getElementById('versionText');
+    if (el) el.textContent = v || 'dev';
+  } catch (e) { }
 }
 
 // ========== Sub Pages ==========
@@ -673,12 +763,17 @@ async function loadActivationPage() {
   try {
     const info = await window.go.main.App.GetActivationInfo();
     const statusEl = document.getElementById('actStatus');
+    // Also update settings about section
+    const settingsActEl = document.getElementById('settingsActStatus');
     if (info.activated) {
-      statusEl.textContent = t('active_until').replace('{0}', info.expiry).replace('{1}', info.remaining);
+      const txt = t('active_until').replace('{0}', info.expiry).replace('{1}', info.remaining);
+      statusEl.textContent = txt;
       statusEl.style.color = 'var(--good)';
+      if (settingsActEl) settingsActEl.textContent = t('active_days').replace('{0}', info.remaining);
     } else {
       statusEl.textContent = t('not_activated');
       statusEl.style.color = 'var(--bad)';
+      if (settingsActEl) settingsActEl.textContent = t('not_activated');
     }
   } catch (e) { }
 }
@@ -729,14 +824,28 @@ async function loadSettings() {
     currentProtocol = s.engine === 'openvpn' ? 'openvpn' : 'v2ray';
     document.getElementById('protoLabel').textContent = currentProtocol === 'openvpn' ? 'OpenVPN' : 'V2Ray';
     if (s.language === 'en') currentLang = 'en';
+    if (s.theme === 'light') currentTheme = 'light';
   } catch (e) { }
 }
 
 function loadSettingsPage() {
   window.go.main.App.GetSettings().then(s => {
-    document.getElementById('setKillSwitch').checked = s.killSwitch;
-    document.getElementById('setAutoReconnect').checked = s.autoReconnect;
-    document.getElementById('setAutoStart').checked = s.autoStart;
+    // Connection
+    document.getElementById('setBypassIran').checked = !!s.bypassIran;
+    document.getElementById('setBlockQuic').checked = !!s.blockQuic;
+    document.getElementById('setBlockAds').checked = !!s.blockAds;
+    document.getElementById('setIPv6').checked = !!s.ipv6;
+    document.getElementById('setAutoReconnect').checked = !!s.autoReconnect;
+    document.getElementById('setKillSwitch').checked = !!s.killSwitch;
+    document.getElementById('setAutoStart').checked = !!s.autoStart;
+    // Subscriptions
+    document.getElementById('setAutoUpdateSubs').checked = !!s.autoUpdateSubs;
+    // Advanced
+    document.getElementById('setDNS').value = s.dns || '1.1.1.1,8.8.8.8';
+    document.getElementById('setMTU').value = s.mtu || 1500;
+    document.getElementById('setPingURL').value = s.pingUrl || 'https://www.gstatic.com/generate_204';
+    // About
+    document.getElementById('setAutoUpdateCheck').checked = !!s.autoUpdateCheck;
   }).catch(() => {});
 
   // Highlight current lang/theme
@@ -744,15 +853,33 @@ function loadSettingsPage() {
   document.getElementById('langEn').classList.toggle('active', currentLang === 'en');
   document.getElementById('themeDark').classList.toggle('active', currentTheme === 'dark');
   document.getElementById('themeLight').classList.toggle('active', currentTheme === 'light');
+
+  // Load activation status in about section
+  loadActivationPage();
 }
 
 async function saveSettings() {
   const s = {
-    killSwitch: document.getElementById('setKillSwitch').checked,
+    // Connection
+    bypassIran: document.getElementById('setBypassIran').checked,
+    blockQuic: document.getElementById('setBlockQuic').checked,
+    blockAds: document.getElementById('setBlockAds').checked,
+    ipv6: document.getElementById('setIPv6').checked,
     autoReconnect: document.getElementById('setAutoReconnect').checked,
+    killSwitch: document.getElementById('setKillSwitch').checked,
     autoStart: document.getElementById('setAutoStart').checked,
+    // Subscriptions
+    autoUpdateSubs: document.getElementById('setAutoUpdateSubs').checked,
+    // Advanced
+    dns: document.getElementById('setDNS').value.trim(),
+    mtu: parseInt(document.getElementById('setMTU').value) || 1500,
+    pingUrl: document.getElementById('setPingURL').value.trim(),
+    // About
+    autoUpdateCheck: document.getElementById('setAutoUpdateCheck').checked,
+    // Keep current
     engine: currentProtocol === 'openvpn' ? 'openvpn' : 'xray',
     language: currentLang,
+    theme: currentTheme,
   };
   try {
     await window.go.main.App.SaveSettings(s);

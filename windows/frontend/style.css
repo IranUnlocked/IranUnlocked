@@ -246,7 +246,7 @@ body.state-connecting .status-text { color: var(--mid); }
   padding: 10px 0 18px; z-index: 100;
   transform: translateY(100%);
   transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
-  max-height: 80vh; overflow-y: auto;
+  max-height: 85vh; overflow-y: auto;
 }
 .bottom-sheet.open { transform: translateY(0); }
 
@@ -271,6 +271,7 @@ body.state-connecting .status-text { color: var(--mid); }
 }
 .sheet-chip svg { width: 22px; height: 22px; }
 .sheet-item span { font-size: 15px; }
+.sheet-sub { font-size: 11px !important; color: var(--text2); margin-inline-start: auto; }
 
 /* ========== SUB PAGES ========== */
 .sub-page {
@@ -360,7 +361,7 @@ body.state-connecting .status-text { color: var(--mid); }
 /* ========== SETTINGS ========== */
 .setting-row {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 0; border-bottom: 1px solid #1a1a1a;
+  padding: 14px 0;
   font-size: 14px;
 }
 .toggle {
@@ -427,12 +428,46 @@ body.state-connecting .status-text { color: var(--mid); }
 }
 
 /* ========== SETTINGS SECTION ========== */
+.settings-body { padding-bottom: 32px; }
 .settings-section-title {
   font-size: 12px; font-weight: 700; color: var(--accent);
   text-transform: uppercase; letter-spacing: 1px;
-  padding: 8px 0 4px; margin-top: 8px;
+  padding: 8px 0 4px; margin-top: 16px;
 }
 .settings-section-title:first-child { margin-top: 0; }
+.settings-card {
+  background: var(--card); border-radius: 14px;
+  padding: 2px 16px; margin-top: 6px;
+}
+.settings-card .setting-row:last-child { border-bottom: none; }
+
+.setting-label-col {
+  display: flex; flex-direction: column; gap: 2px; flex: 1;
+}
+.setting-desc {
+  font-size: 11px; color: var(--text2); line-height: 1.4;
+}
+.setting-field {
+  flex-direction: column; align-items: stretch; gap: 6px;
+}
+.settings-input {
+  width: 100%; padding: 10px 12px;
+  background: var(--card2); border: 1px solid #333;
+  border-radius: 8px; color: var(--text);
+  font-family: inherit; font-size: 13px;
+  outline: none; direction: ltr;
+}
+.settings-input:focus { border-color: var(--accent); }
+.setting-value {
+  font-size: 12px; color: var(--text2);
+}
+.setting-row.clickable { cursor: pointer; }
+.setting-row.clickable:hover { opacity: 0.8; }
+.setting-divider {
+  height: 1px; background: rgba(255,255,255,0.06); margin: 0 -16px;
+}
+body.theme-light .setting-divider { background: rgba(0,0,0,0.06); }
+body.theme-light .settings-input { border-color: #ddd; background: #f0f0f0; }
 
 /* Language toggle */
 .lang-toggle, .theme-toggle {
