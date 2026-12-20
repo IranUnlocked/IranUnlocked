@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"strings"
 	"time"
 
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/cfgcrypt"
@@ -218,7 +219,13 @@ func PingServer(profile *store.Profile) (int, error) {
 	var port int
 	var err error
 
-	if config.IsShareLink(cfg) {
+	// Handle OpenVPN configs — parse "remote host port" directive
+	if profile.Engine == "openvpn" {
+		host, port, err = extractOvpnRemote(cfg)
+		if err != nil {
+			return 0, err
+		}
+	} else if config.IsShareLink(cfg) {
 		parsed, e := config.Parse(cfg)
 		if e != nil {
 			return 0, e
@@ -240,6 +247,25 @@ func PingServer(profile *store.Profile) (int, error) {
 	conn.Close()
 
 	return int(time.Since(start).Milliseconds()), nil
+}
+
+// extractOvpnRemote parses an OpenVPN config to find the "remote host port" directive.
+func extractOvpnRemote(cfg string) (string, int, error) {
+	for _, line := range strings.Split(cfg, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "remote ") {
+			parts := strings.Fields(line)
+			if len(parts) >= 3 {
+				p := 1194 // default OpenVPN port
+				fmt.Sscanf(parts[2], "%d", &p)
+				return parts[1], p, nil
+			}
+			if len(parts) == 2 {
+				return parts[1], 1194, nil
+			}
+		}
+	}
+	return "", 0, fmt.Errorf("no remote directive found in OpenVPN config")
 }
 
 // ensureGeoFiles copies geoip.dat and geosite.dat to data dir if not present.

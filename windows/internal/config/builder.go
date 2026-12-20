@@ -3,9 +3,24 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 )
+
+// geoFilesAvailable checks if geoip.dat and geosite.dat exist in the XRAY_LOCATION_ASSET directory.
+func geoFilesAvailable() bool {
+	dir := os.Getenv("XRAY_LOCATION_ASSET")
+	if dir == "" {
+		return false
+	}
+	for _, name := range []string{"geoip.dat", "geosite.dat"} {
+		if _, err := os.Stat(dir + string(os.PathSeparator) + name); err != nil {
+			return false
+		}
+	}
+	return true
+}
 
 // Build creates a full xray-core JSON config for VPN connection.
 func Build(p ParsedConfig, o CoreOptions) ([]byte, error) {
@@ -90,23 +105,33 @@ func Build(p ParsedConfig, o CoreOptions) ([]byte, error) {
 		"queryStrategy": queryStrategy,
 	}
 
-	// Routing rules
+	// Routing rules — only use geoip/geosite rules if asset files exist
+	hasGeoFiles := geoFilesAvailable()
 	var rules []interface{}
 	if o.BlockQuic {
 		rules = append(rules, rule("network", "udp", "port", "443", "outboundTag", "block"))
 	}
-	if o.BlockAds {
+	if o.BlockAds && hasGeoFiles {
 		rules = append(rules, map[string]interface{}{
 			"type": "field", "domain": []string{"geosite:category-ads-all"}, "outboundTag": "block",
 		})
 	}
+	if hasGeoFiles {
+		rules = append(rules, map[string]interface{}{
+			"type": "field", "ip": []string{"geoip:private"}, "outboundTag": "direct",
+		})
+		rules = append(rules, map[string]interface{}{
+			"type": "field", "domain": []string{"geosite:private"}, "outboundTag": "direct",
+		})
+	}
+	// Always bypass private IPs via plain CIDR (no geo file needed)
 	rules = append(rules, map[string]interface{}{
-		"type": "field", "ip": []string{"geoip:private"}, "outboundTag": "direct",
+		"type": "field", "ip": []string{
+			"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+			"127.0.0.0/8", "169.254.0.0/16",
+		}, "outboundTag": "direct",
 	})
-	rules = append(rules, map[string]interface{}{
-		"type": "field", "domain": []string{"geosite:private"}, "outboundTag": "direct",
-	})
-	if o.BypassIran {
+	if o.BypassIran && hasGeoFiles {
 		rules = append(rules, map[string]interface{}{
 			"type": "field", "domain": []string{"domain:ir", "geosite:category-ir"}, "outboundTag": "direct",
 		})

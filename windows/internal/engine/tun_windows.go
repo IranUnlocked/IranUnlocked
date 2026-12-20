@@ -4,9 +4,23 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 )
+
+func findTun2Socks() string {
+	exe, _ := os.Executable()
+	beside := filepath.Join(filepath.Dir(exe), "tun2socks.exe")
+	if _, err := os.Stat(beside); err == nil {
+		return beside
+	}
+	if p, err := exec.LookPath("tun2socks.exe"); err == nil {
+		return p
+	}
+	return ""
+}
 
 // TUN management using wintun for full traffic capture on Windows.
 // Architecture:
@@ -27,8 +41,14 @@ func startTUN(ctx context.Context, socksPort int) error {
 	tunCtx, cancel := context.WithCancel(ctx)
 	tunCancel = cancel
 
-	// tun2socks binary should be bundled with the app
-	cmd := exec.CommandContext(tunCtx, "tun2socks",
+	// Find tun2socks binary — bundled next to exe or in PATH
+	tun2socksPath := findTun2Socks()
+	if tun2socksPath == "" {
+		cancel()
+		return fmt.Errorf("tun2socks.exe not found — it should be in the same folder as IranUnlocked.exe")
+	}
+
+	cmd := exec.CommandContext(tunCtx, tun2socksPath,
 		"-device", "tun://IranUnlocked",
 		"-proxy", fmt.Sprintf("socks5://127.0.0.1:%d", socksPort),
 		"-interface", "auto",

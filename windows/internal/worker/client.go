@@ -301,12 +301,15 @@ func fetchOvpnProfiles(baseURL string, entries []string, oldProfiles []store.Pro
 	// Handle single .ovpn body
 	for _, body := range singleBody {
 		name := extractOvpnName(baseURL, 0)
+		proto := detectOvpnProto(body)
+		country := detectOvpnCountry(name)
 		p := store.Profile{
 			ID:       fmt.Sprintf("ovpn_%d_0", time.Now().UnixMilli()),
 			Config:   body,
 			Engine:   "openvpn",
 			Name:     name,
-			Protocol: "openvpn",
+			Protocol: proto,
+			Country:  country,
 		}
 		if old, ok := oldByName[name]; ok {
 			p.AuthUser = old.AuthUser
@@ -331,12 +334,15 @@ func fetchOvpnProfiles(baseURL string, entries []string, oldProfiles []store.Pro
 		}
 
 		name := extractOvpnName(entry, i)
+		proto := detectOvpnProto(body)
+		country := detectOvpnCountry(name)
 		p := store.Profile{
 			ID:       fmt.Sprintf("ovpn_%d_%d", time.Now().UnixMilli(), i),
 			Config:   body,
 			Engine:   "openvpn",
 			Name:     name,
-			Protocol: "openvpn",
+			Protocol: proto,
+			Country:  country,
 		}
 		// Preserve credentials from old profile with same name
 		if old, ok := oldByName[name]; ok {
@@ -366,6 +372,69 @@ func extractOvpnName(urlStr string, index int) string {
 		}
 	}
 	return fmt.Sprintf("OpenVPN %d", index+1)
+}
+
+// detectOvpnProto parses the OpenVPN config to determine TCP or UDP.
+func detectOvpnProto(body string) string {
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "proto ") {
+			p := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "proto ")))
+			if strings.Contains(p, "tcp") {
+				return "openvpn-tcp"
+			}
+			return "openvpn-udp"
+		}
+	}
+	return "openvpn-udp" // default
+}
+
+// detectOvpnCountry tries to detect country code from the profile name.
+func detectOvpnCountry(name string) string {
+	n := strings.ToLower(name)
+	// Try to match 2-letter country code at the start of the name
+	countryMap := map[string]string{
+		"us": "US", "uk": "UK", "gb": "UK", "nl": "NL", "de": "DE", "fr": "FR",
+		"ca": "CA", "jp": "JP", "sg": "SG", "au": "AU", "se": "SE", "ch": "CH",
+		"fi": "FI", "no": "NO", "dk": "DK", "it": "IT", "es": "ES", "br": "BR",
+		"in": "IN", "kr": "KR", "hk": "HK", "tr": "TR", "ru": "RU", "pl": "PL",
+		"at": "AT", "be": "BE", "cz": "CZ", "ie": "IE", "ro": "RO", "hu": "HU",
+		"bg": "BG", "lu": "LU", "pt": "PT", "mx": "MX", "ar": "AR", "za": "ZA",
+		"nz": "NZ", "tw": "TW", "th": "TH", "my": "MY", "ph": "PH", "id": "ID",
+		"vn": "VN", "il": "IL", "ae": "AE", "ua": "UA", "kz": "KZ",
+	}
+	// Check first 2-3 chars for country code (e.g. "nl-amsterdam-01")
+	for _, sep := range []string{"-", "_", " ", "."} {
+		parts := strings.SplitN(n, sep, 2)
+		if len(parts) >= 2 {
+			if cc, ok := countryMap[parts[0]]; ok {
+				return cc
+			}
+		}
+	}
+	// Fallback: check if name contains known country names
+	nameMap := map[string]string{
+		"netherlands": "NL", "germany": "DE", "france": "FR", "japan": "JP",
+		"singapore": "SG", "australia": "AU", "sweden": "SE", "switzerland": "CH",
+		"finland": "FI", "norway": "NO", "denmark": "DK", "italy": "IT",
+		"spain": "ES", "brazil": "BR", "india": "IN", "korea": "KR",
+		"canada": "CA", "america": "US", "turkey": "TR", "russia": "RU",
+		"poland": "PL", "austria": "AT", "belgium": "BE", "ireland": "IE",
+		"portugal": "PT", "mexico": "MX", "israel": "IL", "ukraine": "UA",
+		"amsterdam": "NL", "frankfurt": "DE", "london": "UK", "paris": "FR",
+		"tokyo": "JP", "sydney": "AU", "stockholm": "SE", "zurich": "CH",
+		"helsinki": "FI", "oslo": "NO", "copenhagen": "DK", "milan": "IT",
+		"madrid": "ES", "mumbai": "IN", "toronto": "CA", "istanbul": "TR",
+		"moscow": "RU", "warsaw": "PL", "vienna": "AT", "brussels": "BE",
+		"dublin": "IE", "lisbon": "PT", "dallas": "US", "newyork": "US",
+		"losangeles": "US", "chicago": "US", "seattle": "US", "miami": "US",
+	}
+	for k, v := range nameMap {
+		if strings.Contains(n, k) {
+			return v
+		}
+	}
+	return ""
 }
 
 // FetchDownloads retrieves download items from the Sub repo's downloads/index.json

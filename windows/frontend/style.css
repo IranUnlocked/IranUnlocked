@@ -30,6 +30,14 @@ html, body {
   direction: rtl;
 }
 
+/* ========== MAIN PAGE ========== */
+#mainPage {
+  display: flex; flex-direction: column; height: 100%;
+}
+#mainPage > .bottom-bar {
+  margin-top: auto;
+}
+
 /* ========== HEADER ========== */
 .header {
   display: flex; align-items: center; justify-content: space-between;
@@ -208,7 +216,9 @@ body.state-connecting .status-text { color: var(--mid); }
 /* ========== ACTIVE SERVER FLAG (below stats) ========== */
 .active-flag-row {
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  margin: 0 14px 6px; padding: 4px 0;
+  margin: 0 14px 6px; padding: 8px 12px;
+  border-radius: 10px;
+  transition: background 0.3s;
 }
 .active-flag-row .flag-emoji { font-size: 22px; }
 .active-flag-row .flag-label { font-size: 12px; color: var(--text2); direction: ltr; unicode-bidi: plaintext; }

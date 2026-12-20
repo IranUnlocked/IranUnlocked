@@ -5,6 +5,7 @@ import (
 	gocontext "context"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +26,9 @@ type OpenVPNEngine struct {
 	running    bool
 	serverName string
 	startTime  time.Time
+	dlBytes    int64
+	ulBytes    int64
+	mgmtPort   int
 }
 
 func NewOpenVPNEngine() *OpenVPNEngine {
@@ -81,10 +85,15 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	ctx, cancel := gocontext.WithCancel(gocontext.Background())
 	o.cancel = cancel
 
+	// Use management interface on a random high port for traffic stats
+	mgmtPort := 17384 + (time.Now().UnixNano() % 100)
+	o.mgmtPort = int(mgmtPort)
+
 	args := []string{
 		"--config", configPath,
 		"--verb", "3",
 		"--connect-retry-max", "3",
+		"--management", "127.0.0.1", fmt.Sprintf("%d", mgmtPort),
 	}
 	if authPath != "" {
 		args = append(args, "--auth-user-pass", authPath)
@@ -243,9 +252,64 @@ func (o *OpenVPNEngine) Stop() {
 	log.Println("openvpn disconnected")
 }
 
-// GetTraffic returns download/upload bytes — OpenVPN stats not supported yet.
+// GetTraffic returns download/upload bytes via the OpenVPN management interface.
 func (o *OpenVPNEngine) GetTraffic() (download, upload int64) {
-	return 0, 0
+	o.mu.Lock()
+	port := o.mgmtPort
+	running := o.running
+	o.mu.Unlock()
+
+	if !running || port == 0 {
+		return 0, 0
+	}
+
+	// Query management interface for bytecount
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 2*time.Second)
+	if err != nil {
+		return o.dlBytes, o.ulBytes
+	}
+	defer conn.Close()
+
+	conn.SetDeadline(time.Now().Add(3 * time.Second))
+
+	// Read the welcome banner
+	buf := make([]byte, 4096)
+	conn.Read(buf)
+
+	// Send status command
+	conn.Write([]byte("status\n"))
+	time.Sleep(100 * time.Millisecond)
+	n, err := conn.Read(buf)
+	if err != nil || n == 0 {
+		return o.dlBytes, o.ulBytes
+	}
+
+	// Parse "TCP/UDP read bytes,NNN" and "TCP/UDP write bytes,NNN"
+	for _, line := range strings.Split(string(buf[:n]), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "TCP/UDP read bytes,") || strings.HasPrefix(line, "TUN/TAP read bytes,") {
+			parts := strings.Split(line, ",")
+			if len(parts) >= 2 {
+				var val int64
+				fmt.Sscanf(strings.TrimSpace(parts[1]), "%d", &val)
+				if strings.HasPrefix(line, "TCP/UDP read") {
+					o.dlBytes = val
+				}
+			}
+		}
+		if strings.HasPrefix(line, "TCP/UDP write bytes,") || strings.HasPrefix(line, "TUN/TAP write bytes,") {
+			parts := strings.Split(line, ",")
+			if len(parts) >= 2 {
+				var val int64
+				fmt.Sscanf(strings.TrimSpace(parts[1]), "%d", &val)
+				if strings.HasPrefix(line, "TCP/UDP write") {
+					o.ulBytes = val
+				}
+			}
+		}
+	}
+
+	return o.dlBytes, o.ulBytes
 }
 
 func findOpenVPN(dataDir string) string {

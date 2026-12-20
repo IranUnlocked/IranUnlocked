@@ -44,18 +44,42 @@ jobs:
           go mod tidy
           wails build -platform windows/amd64 -clean -ldflags "-X main.Version=$ver"
 
+      - name: Download dependencies
+        shell: bash
+        run: |
+          mkdir -p windows/build/bin
+          # Geo data files for xray routing rules
+          curl -L -o windows/build/bin/geoip.dat \
+            "https://github.com/v2fly/geoip/releases/latest/download/geoip.dat"
+          curl -L -o windows/build/bin/geosite.dat \
+            "https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat"
+          # tun2socks for V2Ray TUN adapter
+          curl -L -o tun2socks.zip \
+            "https://github.com/xjasonlyu/tun2socks/releases/latest/download/tun2socks-windows-amd64.zip"
+          7z e tun2socks.zip -owindows/build/bin tun2socks.exe -y || unzip -j tun2socks.zip -d windows/build/bin
+          # wintun driver
+          curl -L -o wintun.zip \
+            "https://www.wintun.net/builds/wintun-0.14.1.zip"
+          7z e wintun.zip wintun/bin/amd64/wintun.dll -owindows/build/bin -y || unzip -j wintun.zip "wintun/bin/amd64/wintun.dll" -d windows/build/bin
+
+      - name: Package ZIP
+        shell: bash
+        run: |
+          cd windows/build/bin
+          7z a -tzip ../../../IranUnlocked-Windows.zip IranUnlocked.exe geoip.dat geosite.dat tun2socks.exe wintun.dll
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: IranUnlocked-Windows-${{ steps.version.outputs.VERSION }}
-          path: windows/build/bin/IranUnlocked.exe
+          path: IranUnlocked-Windows.zip
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-${{ steps.version.outputs.VERSION }}
           name: IranUnlocked Windows v${{ steps.version.outputs.VERSION }}
-          files: windows/build/bin/IranUnlocked.exe
+          files: IranUnlocked-Windows.zip
           draft: false
           prerelease: false
           overwrite_files: true

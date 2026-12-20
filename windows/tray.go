@@ -21,7 +21,10 @@ func (a *App) startTray() {
 	systray.SetOnRClick(func(menu systray.IMenu) {
 		menu.ShowMenu()
 	})
-	systray.Register(a.onTrayReady, nil)
+	systray.SetOnDClick(func(menu systray.IMenu) {
+		runtime.WindowShow(a.ctx)
+	})
+	go systray.Run(a.onTrayReady, nil)
 }
 
 func (a *App) onTrayReady() {

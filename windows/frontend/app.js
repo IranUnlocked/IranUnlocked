@@ -570,8 +570,12 @@ function updateActiveFlag() {
   const p = profiles.find(p => p.id === selectedServerID);
   const row = document.getElementById('activeFlagRow');
   if (p && row) {
-    document.getElementById('activeFlagEmoji').innerHTML = getFlagHTML(p.name, 24);
-    document.getElementById('activeFlagLabel').textContent = p.name;
+    const cc = getCountryCode(p.name, p.country);
+    document.getElementById('activeFlagEmoji').innerHTML = getFlagHTML(p.name, 24, p.country);
+    document.getElementById('activeFlagLabel').textContent = '';
+    // Country-colored background
+    const colors = cc ? (countryColors[cc] || ['#333','#555']) : ['#333','#555'];
+    row.style.background = `linear-gradient(135deg, ${colors[0]}44, ${colors[1] || colors[0]}44)`;
     row.style.display = 'flex';
   }
 }
@@ -773,10 +777,10 @@ async function loadProfiles() {
 function updateServerCard() {
   const p = profiles.find(p => p.id === selectedServerID);
   if (p) {
-    document.getElementById('serverFlag').innerHTML = getFlagHTML(p.name, 36);
+    document.getElementById('serverFlag').innerHTML = getFlagHTML(p.name, 36, p.country);
     document.getElementById('serverDetail').textContent = p.name;
   } else {
-    document.getElementById('serverFlag').innerHTML = getFlagHTML(null, 36);
+    document.getElementById('serverFlag').innerHTML = getFlagHTML(null, 36, null);
     document.getElementById('serverDetail').textContent = t('no_server');
   }
 }
@@ -794,10 +798,14 @@ function loadServersList() {
     return;
   }
 
-  // Group by protocol (vless, vmess, trojan, shadowsocks, hysteria2, wireguard, openvpn)
+  // Group by protocol — OpenVPN uses openvpn-tcp / openvpn-udp
   const groups = {};
   filtered.forEach(p => {
-    const proto = (p.protocol || engine).toUpperCase();
+    let proto = (p.protocol || engine).toUpperCase();
+    // Format group labels
+    if (proto === 'OPENVPN-TCP') proto = 'OpenVPN TCP';
+    else if (proto === 'OPENVPN-UDP') proto = 'OpenVPN UDP';
+    else if (proto === 'OPENVPN') proto = 'OpenVPN';
     if (!groups[proto]) groups[proto] = [];
     groups[proto].push(p);
   });
@@ -809,9 +817,13 @@ function loadServersList() {
         <span class="srv-group-name">${proto}</span>
         <span class="srv-group-count">${servers.length}</span>
       </div>`;
-    html += servers.map(p => `
-      <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
-        <span class="si-flag">${getFlagHTML(p.name, 28)}</span>
+    html += servers.map(p => {
+      const cc = getCountryCode(p.name, p.country);
+      const colors = cc ? (countryColors[cc] || ['#333','#555']) : null;
+      const bgStyle = colors ? `background:linear-gradient(135deg,${colors[0]}22,${colors[1]||colors[0]}22);` : '';
+      return `
+      <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')" style="${bgStyle}">
+        <span class="si-flag">${getFlagHTML(p.name, 28, p.country)}</span>
         <div class="si-info">
           <div class="si-name">${escHTML(p.name)}</div>
           <div class="si-detail">${proto}</div>
@@ -819,8 +831,8 @@ function loadServersList() {
         <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">
           <span class="ping-loading"></span>
         </span>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
     html += '</div>';
   }
   container.innerHTML = html;
@@ -1224,9 +1236,14 @@ const countryNames = {
   'آمریکا':'US', 'ژاپن':'JP', 'کانادا':'CA', 'انگلیس':'UK',
 };
 
-function getCountryCode(name) {
+function getCountryCode(name, country) {
+  // If country code is provided directly, use it
+  if (country) return country.toLowerCase();
   if (!name) return null;
   const n = name.toLowerCase();
+  // Try 2-letter prefix first (e.g. "nl-amsterdam-01")
+  const m = n.match(/^([a-z]{2})[-_.\s]/);
+  if (m && countryNames[m[1]]) return countryNames[m[1]].toLowerCase();
   for (const [key, cc] of Object.entries(countryNames)) {
     if (n.includes(key)) return cc.toLowerCase();
   }
@@ -1234,9 +1251,9 @@ function getCountryCode(name) {
 }
 
 let _flagId = 0;
-function getFlagHTML(name, size) {
+function getFlagHTML(name, size, country) {
   size = size || 32;
-  const cc = getCountryCode(name);
+  const cc = getCountryCode(name, country);
   if (!cc) return `<span class="flag-circle flag-globe" style="width:${size}px;height:${size}px;font-size:${size*0.6}px">🌐</span>`;
   const colors = countryColors[cc] || ['#666','#999'];
   const r = size / 2;
