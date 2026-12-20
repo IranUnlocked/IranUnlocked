@@ -1,17 +1,17 @@
 package worker
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/cfgcrypt"
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/config"
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/store"
 )
 
@@ -83,71 +83,90 @@ func FetchSubscription(subURL string) ([]store.Profile, error) {
 		return nil, err
 	}
 
-	// Base64 decode
-	decoded, err := base64Decode(string(body))
-	if err != nil {
-		decoded = string(body) // might not be base64
+	text := string(body)
+
+	// Decrypt if the subscription body is CfgCrypt-encrypted
+	text = cfgcrypt.Open(text)
+
+	// Check for OpenVPN index (list of .ovpn URLs)
+	if isOvpnIndex(text) {
+		return fetchOvpnProfiles(text)
 	}
 
-	// Parse each line as a share link
-	lines := strings.Split(strings.TrimSpace(decoded), "\n")
-	var profiles []store.Profile
-	for i, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		p := store.Profile{
-			ID:     fmt.Sprintf("sub_%d_%d", time.Now().UnixMilli(), i),
-			Config: line,
-			Engine: detectEngine(line),
-			Name:   extractName(line, i),
-		}
-		profiles = append(profiles, p)
-	}
-
-	if len(profiles) == 0 {
+	// Use config package to parse V2Ray/WG/Hy2 subscription
+	parsed := config.ParseMany(text)
+	if len(parsed) == 0 {
 		return nil, fmt.Errorf("no servers found in subscription")
+	}
+
+	var profiles []store.Profile
+	for i, pc := range parsed {
+		eng := "xray"
+		if pc.Protocol == "wireguard" {
+			eng = "xray" // WireGuard via xray-core outbound
+		}
+		profiles = append(profiles, store.Profile{
+			ID:       fmt.Sprintf("sub_%d_%d", time.Now().UnixMilli(), i),
+			Config:   pc.Link,
+			Engine:   eng,
+			Name:     pc.Name,
+			Protocol: pc.Protocol,
+		})
 	}
 	return profiles, nil
 }
 
-func base64Decode(s string) (string, error) {
-	s = strings.TrimSpace(s)
-	// try standard
-	b, err := base64.StdEncoding.DecodeString(s)
-	if err == nil {
-		return string(b), nil
-	}
-	// try URL-safe
-	b, err = base64.URLEncoding.DecodeString(s)
-	if err == nil {
-		return string(b), nil
-	}
-	// try raw
-	b, err = base64.RawStdEncoding.DecodeString(s)
-	if err == nil {
-		return string(b), nil
-	}
-	return "", fmt.Errorf("not base64")
-}
-
-func detectEngine(link string) string {
-	if strings.HasPrefix(link, "openvpn://") || strings.HasSuffix(link, ".ovpn") {
-		return "openvpn"
-	}
-	return "xray"
-}
-
-func extractName(link string, index int) string {
-	// Try to extract remark/name from share link fragment
-	if idx := strings.LastIndex(link, "#"); idx >= 0 {
-		name := link[idx+1:]
-		if decoded, err := url.QueryUnescape(name); err == nil && decoded != "" {
-			return decoded
+func isOvpnIndex(text string) bool {
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			return strings.HasSuffix(strings.ToLower(line), ".ovpn") ||
+				strings.Contains(strings.ToLower(line), "openvpn")
 		}
 	}
-	return fmt.Sprintf("Server %d", index+1)
+	return false
+}
+
+func fetchOvpnProfiles(text string) ([]store.Profile, error) {
+	var profiles []store.Profile
+	for i, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		// Each line is a URL to an .ovpn file
+		ovpnResp, err := httpClient.Get(line)
+		if err != nil {
+			continue
+		}
+		ovpnBody, _ := io.ReadAll(ovpnResp.Body)
+		ovpnResp.Body.Close()
+
+		name := extractOvpnName(line, i)
+		profiles = append(profiles, store.Profile{
+			ID:       fmt.Sprintf("ovpn_%d_%d", time.Now().UnixMilli(), i),
+			Config:   string(ovpnBody),
+			Engine:   "openvpn",
+			Name:     name,
+			Protocol: "openvpn",
+		})
+	}
+	if len(profiles) == 0 {
+		return nil, fmt.Errorf("no OpenVPN servers found")
+	}
+	return profiles, nil
+}
+
+func extractOvpnName(urlStr string, index int) string {
+	parts := strings.Split(urlStr, "/")
+	if len(parts) > 0 {
+		name := parts[len(parts)-1]
+		name = strings.TrimSuffix(name, ".ovpn")
+		if name != "" {
+			return name
+		}
+	}
+	return fmt.Sprintf("OpenVPN %d", index+1)
 }
 
 // FetchDownloads retrieves the downloads list from the worker.

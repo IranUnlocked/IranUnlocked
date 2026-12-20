@@ -1,15 +1,23 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/cfgcrypt"
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/config"
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/store"
+
+	xcore "github.com/xtls/xray-core/core"
+	_ "github.com/xtls/xray-core/main/distro/all" // register all xray features
 )
 
 const (
@@ -17,9 +25,10 @@ const (
 	httpPort  = 10809
 )
 
-// XrayEngine manages an xray-core instance for V2Ray/VLESS/VMess/Trojan connections.
+// XrayEngine manages an xray-core instance for V2Ray/VLESS/VMess/Trojan/SS/WG/Hy2 connections.
 type XrayEngine struct {
 	mu         sync.Mutex
+	instance   *xcore.Instance
 	cancel     context.CancelFunc
 	running    bool
 	serverName string
@@ -46,7 +55,7 @@ func (x *XrayEngine) Duration() int64 {
 }
 
 // Start begins a VPN connection using xray-core with TUN (wintun).
-func (x *XrayEngine) Start(profile *store.Profile, dataDir string) error {
+func (x *XrayEngine) Start(profile *store.Profile, st *store.Store) error {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 
@@ -54,23 +63,38 @@ func (x *XrayEngine) Start(profile *store.Profile, dataDir string) error {
 		return fmt.Errorf("already connected")
 	}
 
-	// Parse the config (V2Ray/VLESS/VMess/Trojan share link or JSON)
-	xrayConfig, err := buildXrayConfig(profile)
+	// Ensure geo data files exist
+	ensureGeoFiles(st.DataDir())
+
+	// Parse config and build xray JSON
+	xrayJSON, err := buildXrayConfig(profile, st)
 	if err != nil {
 		return fmt.Errorf("config error: %w", err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	x.cancel = cancel
-
-	// Start xray-core instance
-	if err := startXrayCore(ctx, xrayConfig, dataDir); err != nil {
-		cancel()
-		return err
+	// Load xray-core config
+	xconfig, err := xcore.LoadConfig("json", bytes.NewReader(xrayJSON))
+	if err != nil {
+		return fmt.Errorf("xray config load error: %w", err)
 	}
+
+	// Create and start xray instance
+	instance, err := xcore.New(xconfig)
+	if err != nil {
+		return fmt.Errorf("xray init error: %w", err)
+	}
+	if err := instance.Start(); err != nil {
+		instance.Close()
+		return fmt.Errorf("xray start error: %w", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	x.instance = instance
+	x.cancel = cancel
 
 	// Start TUN (wintun) to capture all traffic
 	if err := startTUN(ctx, socksPort); err != nil {
+		instance.Close()
 		cancel()
 		return fmt.Errorf("TUN error: %w", err)
 	}
@@ -91,139 +115,92 @@ func (x *XrayEngine) Stop() {
 		return
 	}
 
+	stopTUN()
+
+	if x.instance != nil {
+		x.instance.Close()
+		x.instance = nil
+	}
 	if x.cancel != nil {
 		x.cancel()
 	}
 
-	stopTUN()
 	x.running = false
 	x.serverName = ""
 	log.Println("xray disconnected")
 }
 
 // buildXrayConfig converts a profile's config (share link or JSON) into xray-core JSON config.
-func buildXrayConfig(profile *store.Profile) ([]byte, error) {
-	config := profile.Config
+func buildXrayConfig(profile *store.Profile, st *store.Store) ([]byte, error) {
+	cfg := cfgcrypt.Open(profile.Config)
 
-	// If it's a share link (vless://, vmess://, trojan://), parse it
-	if len(config) > 0 && (config[0] != '{') {
-		return parseShareLink(config)
+	opts := config.CoreOptions{
+		BypassIran: st.BypassIran,
+		BlockAds:   st.BlockAds,
+		BlockQuic:  st.BlockQuic,
+		IPv6:       st.IPv6,
+		MTU:        st.MTU,
+		SocksPort:  socksPort,
+		LogLevel:   "warning",
+	}
+	if st.DNS != "" {
+		for _, d := range splitCSV(st.DNS) {
+			opts.DNSServers = append(opts.DNSServers, d)
+		}
+	}
+	if len(opts.DNSServers) == 0 {
+		opts.DNSServers = []string{"1.1.1.1", "8.8.8.8"}
+	}
+
+	// If it's a share link, parse and build
+	if config.IsShareLink(cfg) {
+		parsed, err := config.Parse(cfg)
+		if err != nil {
+			return nil, fmt.Errorf("link parse error: %w", err)
+		}
+		return config.Build(parsed, opts)
+	}
+
+	// Check for WireGuard .conf format
+	if config.LooksLikeWireGuard(cfg) {
+		parsed, err := config.ParseWireGuardConf(cfg, profile.Name)
+		if err != nil {
+			return nil, fmt.Errorf("wireguard parse error: %w", err)
+		}
+		return config.Build(parsed, opts)
 	}
 
 	// Already JSON — validate and return
 	var js json.RawMessage
-	if err := json.Unmarshal([]byte(config), &js); err != nil {
+	if err := json.Unmarshal([]byte(cfg), &js); err != nil {
 		return nil, fmt.Errorf("invalid JSON config: %w", err)
 	}
-	return []byte(config), nil
-}
-
-// parseShareLink converts a V2Ray share link to xray-core JSON config.
-func parseShareLink(link string) ([]byte, error) {
-	// Build a full xray-core config with:
-	// - inbound: SOCKS5 on 127.0.0.1:10808, HTTP on 127.0.0.1:10809
-	// - outbound: parsed from the share link
-	// - routing: default rules
-
-	outbound, err := linkToOutbound(link)
-	if err != nil {
-		return nil, err
-	}
-
-	fullConfig := map[string]interface{}{
-		"log": map[string]interface{}{
-			"loglevel": "warning",
-		},
-		"inbounds": []interface{}{
-			map[string]interface{}{
-				"tag":      "socks-in",
-				"port":     socksPort,
-				"listen":   "127.0.0.1",
-				"protocol": "socks",
-				"settings": map[string]interface{}{
-					"udp": true,
-				},
-			},
-			map[string]interface{}{
-				"tag":      "http-in",
-				"port":     httpPort,
-				"listen":   "127.0.0.1",
-				"protocol": "http",
-			},
-		},
-		"outbounds": []interface{}{
-			outbound,
-			map[string]interface{}{
-				"tag":      "direct",
-				"protocol": "freedom",
-			},
-			map[string]interface{}{
-				"tag":      "block",
-				"protocol": "blackhole",
-			},
-		},
-		"routing": map[string]interface{}{
-			"domainStrategy": "AsIs",
-			"rules": []interface{}{
-				map[string]interface{}{
-					"type":        "field",
-					"ip":          []string{"geoip:private"},
-					"outboundTag": "direct",
-				},
-			},
-		},
-	}
-
-	return json.Marshal(fullConfig)
-}
-
-// linkToOutbound parses a share link and returns an xray outbound config.
-func linkToOutbound(link string) (map[string]interface{}, error) {
-	// TODO: implement full parsing for vless://, vmess://, trojan://, ss://
-	// For now, return a placeholder that will be implemented
-	return nil, fmt.Errorf("share link parsing not yet implemented for: %s", truncate(link, 20))
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
-}
-
-// startXrayCore starts the xray-core engine with the given config.
-func startXrayCore(ctx context.Context, config []byte, dataDir string) error {
-	// TODO: Import and start xray-core programmatically
-	// This will use github.com/xtls/xray-core/core
-	//
-	// instance, err := core.StartInstance("json", config)
-	// if err != nil { return err }
-	//
-	// go func() {
-	//     <-ctx.Done()
-	//     instance.Close()
-	// }()
-
-	// For now, verify the SOCKS port is not already in use
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", socksPort))
-	if err != nil {
-		return fmt.Errorf("port %d already in use", socksPort)
-	}
-	ln.Close()
-
-	return nil
+	return []byte(cfg), nil
 }
 
 // PingServer checks if a server is reachable and returns latency in ms.
 func PingServer(profile *store.Profile) (int, error) {
-	start := time.Now()
+	cfg := cfgcrypt.Open(profile.Config)
 
-	// Extract host:port from config
-	host, port, err := extractServerAddr(profile.Config)
-	if err != nil {
-		return 0, err
+	var host string
+	var port int
+	var err error
+
+	if config.IsShareLink(cfg) {
+		parsed, e := config.Parse(cfg)
+		if e != nil {
+			return 0, e
+		}
+		host = parsed.Address
+		port = parsed.Port
+	} else {
+		host, port, err = config.ExtractServerAddr(cfg)
+		if err != nil {
+			return 0, err
+		}
 	}
 
+	start := time.Now()
 	conn, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", host, port), 5*time.Second)
 	if err != nil {
 		return 0, err
@@ -233,7 +210,55 @@ func PingServer(profile *store.Profile) (int, error) {
 	return int(time.Since(start).Milliseconds()), nil
 }
 
-func extractServerAddr(config string) (string, int, error) {
-	// TODO: parse address from config/share link
-	return "", 0, fmt.Errorf("not implemented")
+// ensureGeoFiles copies geoip.dat and geosite.dat to data dir if not present.
+func ensureGeoFiles(dataDir string) {
+	for _, name := range []string{"geoip.dat", "geosite.dat"} {
+		dst := filepath.Join(dataDir, name)
+		if _, err := os.Stat(dst); err == nil {
+			continue
+		}
+		// Try to find next to executable
+		exe, _ := os.Executable()
+		src := filepath.Join(filepath.Dir(exe), name)
+		if data, err := os.ReadFile(src); err == nil {
+			os.WriteFile(dst, data, 0644)
+		}
+	}
+	// Set xray asset dir
+	os.Setenv("XRAY_LOCATION_ASSET", dataDir)
+}
+
+func splitCSV(s string) []string {
+	var result []string
+	for _, part := range splitBy(s, ',') {
+		part = trimSpace(part)
+		if part != "" {
+			result = append(result, part)
+		}
+	}
+	return result
+}
+
+func splitBy(s string, sep byte) []string {
+	var parts []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == sep {
+			parts = append(parts, s[start:i])
+			start = i + 1
+		}
+	}
+	parts = append(parts, s[start:])
+	return parts
+}
+
+func trimSpace(s string) string {
+	i, j := 0, len(s)
+	for i < j && (s[i] == ' ' || s[i] == '\t') {
+		i++
+	}
+	for j > i && (s[j-1] == ' ' || s[j-1] == '\t') {
+		j--
+	}
+	return s[i:j]
 }

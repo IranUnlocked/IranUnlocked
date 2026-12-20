@@ -7,12 +7,17 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"os/exec"
 	"syscall"
 	"time"
 
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/activation"
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/backup"
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/cfgcrypt"
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/config"
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/engine"
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/geoip"
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/store"
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/worker"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -40,6 +45,8 @@ func (a *App) startup(ctx context.Context) {
 	a.xray = engine.NewXrayEngine()
 	a.ovpn = engine.NewOpenVPNEngine()
 	a.startTray()
+	// Background GeoIP classification
+	a.ClassifyServers()
 }
 
 func (a *App) shutdown(ctx context.Context) {
@@ -110,7 +117,7 @@ func (a *App) Connect(profileID string) VPNStatus {
 	if p.Engine == "openvpn" {
 		err = a.ovpn.Start(p, a.store.DataDir())
 	} else {
-		err = a.xray.Start(p, a.store.DataDir())
+		err = a.xray.Start(p, a.store)
 	}
 
 	if err != nil {
@@ -462,4 +469,118 @@ func (a *App) ShareApp() string {
 	text := "IranUnlocked VPN\nhttps://t.me/IranUnlocked"
 	runtime.ClipboardSetText(a.ctx, text)
 	return text
+}
+
+// ---------- Backup / Restore ----------
+
+type BackupResult struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
+	Count   int    `json:"count"` // profiles added on import
+}
+
+// ExportBackup creates an encrypted backup file.
+func (a *App) ExportBackup(password string) BackupResult {
+	if password == "" {
+		return BackupResult{OK: false, Message: "رمز عبور را وارد کنید"}
+	}
+	data, err := backup.Export(a.store, password)
+	if err != nil {
+		return BackupResult{OK: false, Message: err.Error()}
+	}
+	// Let user choose save path
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "ذخیره بکاپ",
+		DefaultFilename: "IranUnlocked-backup.iubk",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "IranUnlocked Backup", Pattern: "*.iubk"},
+		},
+	})
+	if err != nil || path == "" {
+		return BackupResult{OK: false, Message: "لغو شد"}
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		return BackupResult{OK: false, Message: err.Error()}
+	}
+	return BackupResult{OK: true, Message: "بکاپ ذخیره شد"}
+}
+
+// ImportBackup restores from an encrypted backup file.
+func (a *App) ImportBackup(password string) BackupResult {
+	if password == "" {
+		return BackupResult{OK: false, Message: "رمز عبور را وارد کنید"}
+	}
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "انتخاب فایل بکاپ",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "IranUnlocked Backup", Pattern: "*.iubk"},
+		},
+	})
+	if err != nil || path == "" {
+		return BackupResult{OK: false, Message: "لغو شد"}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return BackupResult{OK: false, Message: err.Error()}
+	}
+	count, err := backup.Import(a.store, data, password)
+	if err != nil {
+		return BackupResult{OK: false, Message: err.Error()}
+	}
+	return BackupResult{OK: true, Count: count, Message: fmt.Sprintf("%d سرور جدید اضافه شد", count)}
+}
+
+// ---------- GeoIP ----------
+
+// ClassifyServers does offline country detection for all profiles.
+func (a *App) ClassifyServers() {
+	go func() {
+		geo := geoip.Get(a.store.DataDir())
+		if geo == nil {
+			return
+		}
+		changed := false
+		for i := range a.store.Profiles {
+			p := &a.store.Profiles[i]
+			if p.Country != "" {
+				continue
+			}
+			// Extract host from config
+			host := extractHost(p)
+			if host == "" {
+				continue
+			}
+			code := geo.CountryForHost(host)
+			if code != "" {
+				p.Country = code
+				changed = true
+			}
+		}
+		if changed {
+			a.store.Save()
+			runtime.EventsEmit(a.ctx, "profiles:updated", true)
+		}
+	}()
+}
+
+func extractHost(p *store.Profile) string {
+	cfg := cfgcrypt.Open(p.Config)
+	if config.IsShareLink(cfg) {
+		parsed, err := config.Parse(cfg)
+		if err == nil {
+			return parsed.Address
+		}
+	}
+	host, _, err := config.ExtractServerAddr(cfg)
+	if err == nil {
+		return host
+	}
+	return ""
+}
+
+// ---------- CfgCrypt ----------
+
+// DecryptConfig decrypts an encrypted config string.
+func (a *App) DecryptConfig(s string) string {
+	return cfgcrypt.Open(s)
 }

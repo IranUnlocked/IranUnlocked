@@ -11,11 +11,13 @@ import (
 type Profile struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
-	Engine   string `json:"engine"` // "xray" or "openvpn"
-	Config   string `json:"config"` // raw config content
+	Engine   string `json:"engine"`   // "xray" or "openvpn"
+	Protocol string `json:"protocol"` // vless, vmess, trojan, shadowsocks, hysteria2, wireguard, openvpn
+	Config   string `json:"config"`   // raw config content (share link or JSON or .ovpn)
 	SubID    string `json:"subId"`
 	AuthUser string `json:"authUser"`
 	AuthPass string `json:"authPass"`
+	Country  string `json:"country"` // country code from GeoIP
 }
 
 type Subscription struct {

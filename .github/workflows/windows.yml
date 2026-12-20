@@ -20,6 +20,9 @@ jobs:
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
+      - name: Install garble
+        run: go install mvdan.cc/garble@latest
+
       - name: Install frontend dependencies
         working-directory: windows
         run: echo "No frontend build needed (plain HTML/CSS/JS)"
@@ -30,12 +33,12 @@ jobs:
           $date = Get-Date -Format "yyyy.MM.dd"
           echo "VERSION=$date" >> $env:GITHUB_OUTPUT
 
-      - name: Build Windows App
+      - name: Build Windows App (obfuscated)
         working-directory: windows
         run: |
           $ver = "${{ steps.version.outputs.VERSION }}-b${{ github.run_number }}"
           go mod tidy
-          wails build -platform windows/amd64 -clean -ldflags "-X main.Version=$ver"
+          wails build -platform windows/amd64 -clean -obfuscated -garbleargs "-tiny -literals -seed=random" -ldflags "-X main.Version=$ver -s -w"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
