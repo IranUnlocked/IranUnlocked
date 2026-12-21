@@ -62,13 +62,40 @@ jobs:
             "https://www.wintun.net/builds/wintun-0.14.1.zip"
           7z e wintun.zip -owindows/build/bin -r wintun.dll -y
 
+      - name: Bundle OpenVPN engine
+        shell: pwsh
+        run: |
+          # Download OpenVPN community MSI and extract openvpn.exe
+          $msiUrl = "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi"
+          Invoke-WebRequest -Uri $msiUrl -OutFile openvpn.msi
+          # Extract MSI contents to a temp folder
+          $extractDir = "openvpn_extracted"
+          Start-Process msiexec -ArgumentList "/a openvpn.msi /qn TARGETDIR=$PWD\$extractDir" -Wait -NoNewWindow
+          # Find and copy openvpn.exe
+          $ovpnExe = Get-ChildItem -Path $extractDir -Recurse -Filter "openvpn.exe" | Select-Object -First 1
+          if ($ovpnExe) {
+            Copy-Item $ovpnExe.FullName -Destination "windows/build/bin/openvpn.exe"
+            Write-Host "Bundled openvpn.exe from $($ovpnExe.FullName)"
+          } else {
+            Write-Host "WARNING: openvpn.exe not found in MSI, trying 7z extraction"
+            7z e openvpn.msi -o"$extractDir-7z" -y
+            $ovpnExe2 = Get-ChildItem -Path "$extractDir-7z" -Recurse -Filter "openvpn.exe" | Select-Object -First 1
+            if ($ovpnExe2) {
+              Copy-Item $ovpnExe2.FullName -Destination "windows/build/bin/openvpn.exe"
+              Write-Host "Bundled openvpn.exe via 7z from $($ovpnExe2.FullName)"
+            } else {
+              Write-Error "Could not extract openvpn.exe from MSI"
+              exit 1
+            }
+          }
+
       - name: Package ZIP
         shell: bash
         run: |
           cd windows/build/bin
           ls -la
           FILES="IranUnlocked.exe"
-          for f in geoip.dat geosite.dat tun2socks.exe wintun.dll; do
+          for f in geoip.dat geosite.dat tun2socks.exe wintun.dll openvpn.exe; do
             [ -f "$f" ] && FILES="$FILES $f"
           done
           7z a -tzip ../../../IranUnlocked-Windows.zip $FILES

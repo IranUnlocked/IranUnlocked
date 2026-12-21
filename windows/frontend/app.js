@@ -13,6 +13,7 @@ let currentLang = 'fa'; // 'fa' | 'en'
 let currentTheme = 'dark'; // 'dark' | 'light'
 let statsInterval = null;
 let freeSubsEnabled = false;
+let freeSubs = []; // individual free subs list
 
 // ========== i18n ==========
 const i18n = {
@@ -877,35 +878,75 @@ async function loadSubs() {
     subscriptions = [];
   }
   try {
-    freeSubsEnabled = await window.go.main.App.GetShowFreeSubs();
-  } catch (_) {}
+    freeSubs = await window.go.main.App.GetFreeSubs() || [];
+  } catch (_) {
+    freeSubs = [];
+  }
 }
 
 function renderSubs() {
   const container = document.getElementById('subsList');
-  // Update toggle state
-  const toggle = document.getElementById('freeSubsToggle');
-  if (toggle) toggle.classList.toggle('on', freeSubsEnabled);
 
-  // Filter: show hidden (default) subs only if freeSubsEnabled
-  const visible = subscriptions.filter(s => !s.hidden || freeSubsEnabled);
-  if (visible.length === 0) {
-    container.innerHTML = `<div class="empty-msg">${t('no_sub')}</div>`;
-    return;
-  }
-  container.innerHTML = visible.map(s => `
+  // User-added subs (non-hidden)
+  const userSubs = subscriptions.filter(s => !s.hidden);
+  let html = '';
+
+  // Default subs (hidden, built-in)
+  const defaultSubs = subscriptions.filter(s => s.hidden && !freeSubs.some(fs => fs.url === s.url));
+  for (const s of defaultSubs) {
+    html += `
     <div class="sub-item">
       <span class="sub-name">${escHTML(s.name)}</span>
       <button class="sub-update-btn" onclick="updateSub('${s.id}')">${t('update')}</button>
-      ${!s.hidden ? `<button class="sub-delete-btn" onclick="deleteSub('${s.id}')">${t('delete')}</button>` : ''}
-    </div>
-  `).join('');
+    </div>`;
+  }
+
+  // User subs
+  for (const s of userSubs) {
+    html += `
+    <div class="sub-item">
+      <span class="sub-name">${escHTML(s.name)}</span>
+      <button class="sub-update-btn" onclick="updateSub('${s.id}')">${t('update')}</button>
+      <button class="sub-delete-btn" onclick="deleteSub('${s.id}')">${t('delete')}</button>
+    </div>`;
+  }
+
+  // Free subs label
+  html += `<div class="free-subs-label">${t('free_subs')}</div>`;
+
+  // Individual free subs with their own toggles
+  for (const fs of freeSubs) {
+    const urlSafe = fs.url.replace(/'/g, "\\'");
+    html += `
+    <div class="sub-item free-sub-item">
+      <span class="sub-name">${escHTML(fs.name)}</span>
+      <div class="toggle-switch ${fs.enabled ? 'on' : ''}" onclick="toggleFreeSub('${urlSafe}', this)"></div>
+    </div>`;
+  }
+
+  if (html === '') {
+    html = `<div class="empty-msg">${t('no_sub')}</div>`;
+  }
+  container.innerHTML = html;
 }
 
+async function toggleFreeSub(url, el) {
+  try {
+    const enabled = await window.go.main.App.ToggleFreeSub(url);
+    el.classList.toggle('on', enabled);
+    // Reload subs and profiles after a short delay (backend fetches in background)
+    setTimeout(async () => {
+      await loadSubs();
+      await loadProfiles();
+      renderSubs();
+    }, enabled ? 3000 : 500);
+  } catch (_) {}
+}
+
+// Legacy — kept for backward compatibility
 async function toggleFreeSubs() {
   freeSubsEnabled = !freeSubsEnabled;
   renderSubs();
-  // Save state and reload profiles (free subs may add/remove servers)
   try {
     await window.go.main.App.ToggleFreeSubs();
     await loadProfiles();

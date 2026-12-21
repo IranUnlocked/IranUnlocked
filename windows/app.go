@@ -256,14 +256,45 @@ func (a *App) PingProfile(profileID string) int {
 
 // ---------- Free Subs ----------
 
-// ToggleFreeSubs toggles showing free (hidden/default) subscriptions.
+// ToggleFreeSubs toggles showing free (hidden/default) subscriptions (legacy).
 func (a *App) ToggleFreeSubs() bool {
 	return a.store.ToggleFreeSubs()
 }
 
-// GetShowFreeSubs returns whether free subs are currently visible.
+// GetShowFreeSubs returns whether free subs are currently visible (legacy).
 func (a *App) GetShowFreeSubs() bool {
 	return a.store.ShowFreeSubs
+}
+
+// GetFreeSubs returns the list of individual free subscriptions with their enabled state.
+func (a *App) GetFreeSubs() []store.FreeSub {
+	return a.store.GetFreeSubs()
+}
+
+// ToggleFreeSub toggles a specific free subscription on/off by URL.
+// Returns true if now enabled, false if now disabled.
+func (a *App) ToggleFreeSub(url string) bool {
+	enabled := a.store.ToggleFreeSub(url)
+	if enabled {
+		// Fetch profiles for the newly enabled sub in background
+		go func() {
+			for _, sub := range a.store.Subscriptions {
+				if sub.URL == url {
+					oldProfiles := a.store.SubProfiles(sub.ID)
+					profiles, err := worker.FetchSubscription(sub.URL, oldProfiles)
+					if err == nil {
+						for i := range profiles {
+							profiles[i].SubID = sub.ID
+						}
+						a.store.ReplaceSubProfiles(sub.ID, profiles)
+						a.store.Save()
+					}
+					break
+				}
+			}
+		}()
+	}
+	return enabled
 }
 
 // ---------- Profiles / Servers ----------

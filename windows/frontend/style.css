@@ -506,11 +506,19 @@ body.state-connecting .status-text { color: var(--mid); }
 }
 .toggle-switch.on::after { transform: translateX(20px); }
 
+/* ========== FREE SUBS LABEL ========== */
+.free-subs-label {
+  font-size: 13px; color: var(--text2); font-weight: 600;
+  padding: 12px 14px 6px; margin-top: 8px;
+}
 /* ========== SUB LIST ITEM ========== */
 .sub-item {
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px; background: var(--card);
   border-radius: 12px; margin-bottom: 8px;
+}
+.free-sub-item .toggle-switch {
+  flex-shrink: 0;
 }
 .sub-item .sub-name { flex: 1; font-size: 13px; font-weight: 600; }
 .sub-item button {

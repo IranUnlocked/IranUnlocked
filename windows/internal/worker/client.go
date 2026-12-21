@@ -212,15 +212,17 @@ func v2rayProfiles(parsed []config.ParsedConfig, oldProfiles []store.Profile) []
 	var profiles []store.Profile
 	for i, pc := range parsed {
 		eng := "xray"
+		country := detectCountry(pc.Name)
 		p := store.Profile{
 			ID:       fmt.Sprintf("sub_%d_%d", time.Now().UnixMilli(), i),
 			Config:   pc.Link,
 			Engine:   eng,
 			Name:     pc.Name,
 			Protocol: pc.Protocol,
+			Country:  country,
 		}
 		// Preserve country from old profile with same link
-		if old, ok := oldByLink[pc.Link]; ok {
+		if old, ok := oldByLink[pc.Link]; ok && old.Country != "" {
 			p.Country = old.Country
 		}
 		profiles = append(profiles, p)
@@ -302,7 +304,7 @@ func fetchOvpnProfiles(baseURL string, entries []string, oldProfiles []store.Pro
 	for _, body := range singleBody {
 		name := extractOvpnName(baseURL, 0)
 		proto := detectOvpnProto(body)
-		country := detectOvpnCountry(name)
+		country := detectCountry(name)
 		p := store.Profile{
 			ID:       fmt.Sprintf("ovpn_%d_0", time.Now().UnixMilli()),
 			Config:   body,
@@ -335,7 +337,7 @@ func fetchOvpnProfiles(baseURL string, entries []string, oldProfiles []store.Pro
 
 		name := extractOvpnName(entry, i)
 		proto := detectOvpnProto(body)
-		country := detectOvpnCountry(name)
+		country := detectCountry(name)
 		p := store.Profile{
 			ID:       fmt.Sprintf("ovpn_%d_%d", time.Now().UnixMilli(), i),
 			Config:   body,
@@ -389,8 +391,9 @@ func detectOvpnProto(body string) string {
 	return "openvpn-udp" // default
 }
 
-// detectOvpnCountry tries to detect country code from the profile name.
-func detectOvpnCountry(name string) string {
+// detectCountry tries to detect country code from the profile name.
+// Works for both V2Ray and OpenVPN profile names.
+func detectCountry(name string) string {
 	n := strings.ToLower(name)
 	// Try to match 2-letter country code at the start of the name
 	countryMap := map[string]string{

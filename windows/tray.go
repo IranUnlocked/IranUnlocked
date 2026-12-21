@@ -14,23 +14,27 @@ var trayIconBytes []byte
 var mConnect *systray.MenuItem
 
 // startTray initialises the system-tray icon without blocking.
+// Uses RunWithExternalLoop so the Wails event loop is not blocked.
 func (a *App) startTray() {
-	systray.SetOnClick(func(menu systray.IMenu) {
-		runtime.WindowShow(a.ctx)
-	})
-	systray.SetOnRClick(func(menu systray.IMenu) {
-		menu.ShowMenu()
-	})
-	systray.SetOnDClick(func(menu systray.IMenu) {
-		runtime.WindowShow(a.ctx)
-	})
-	systray.Register(a.onTrayReady, nil)
+	start, _ := systray.RunWithExternalLoop(a.onTrayReady, nil)
+	start()
 }
 
 func (a *App) onTrayReady() {
 	systray.SetIcon(trayIconBytes)
 	systray.SetTitle("IranUnlocked")
 	systray.SetTooltip("IranUnlocked VPN")
+
+	// Click handlers — must be set inside onReady
+	systray.SetOnClick(func() {
+		runtime.WindowShow(a.ctx)
+	})
+	systray.SetOnRClick(func(menu systray.IMenu) {
+		menu.ShowMenu()
+	})
+	systray.SetOnDClick(func() {
+		runtime.WindowShow(a.ctx)
+	})
 
 	mShow := systray.AddMenuItem("باز کردن / Open", "Show Window")
 	systray.AddSeparator()

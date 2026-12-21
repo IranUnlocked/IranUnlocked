@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -206,7 +207,76 @@ func (s *Store) ReplaceSubProfiles(subID string, newProfiles []Profile) {
 	s.Profiles = append(keep, newProfiles...)
 }
 
-// ToggleFreeSubs toggles the ShowFreeSubs flag and returns the new value.
+// FreeSub represents a built-in free subscription with its own toggle.
+type FreeSub struct {
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Enabled bool   `json:"enabled"`
+}
+
+// BuiltinFreeSubs is the hardcoded list of free subscriptions (matching Android app).
+var BuiltinFreeSubs = []FreeSub{
+	{Name: "VPN-cat", URL: "https://raw.githubusercontent.com/ShadowException/VPN/refs/heads/main/configs/VPN-cat"},
+	{Name: "پترنیها", URL: "https://raw.githubusercontent.com/patterniha/Free-Configs/main/configs.txt"},
+	{Name: "AzadNet", URL: "https://raw.githubusercontent.com/AzadNetCH/Clash/main/AzadNet.txt"},
+	{Name: "hamedp71", URL: "https://zaya.link/hamedp71"},
+	{Name: "Lantern", URL: "https://lantern.darkpx.workers.dev/sub"},
+	{Name: "مهسا", URL: "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa"},
+	{Name: "انانیموس", URL: "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt"},
+}
+
+// GetFreeSubs returns the list of free subs with their enabled state.
+func (s *Store) GetFreeSubs() []FreeSub {
+	result := make([]FreeSub, len(BuiltinFreeSubs))
+	for i, fs := range BuiltinFreeSubs {
+		result[i] = FreeSub{Name: fs.Name, URL: fs.URL, Enabled: false}
+		// Check if this free sub exists as a subscription and is not deleted
+		for _, sub := range s.Subscriptions {
+			if sub.URL == fs.URL {
+				result[i].Enabled = true
+				break
+			}
+		}
+	}
+	return result
+}
+
+// ToggleFreeSub toggles a specific free subscription on/off by URL.
+// When enabled, it creates a hidden subscription entry. When disabled, it removes it and its profiles.
+func (s *Store) ToggleFreeSub(freeSubURL string) bool {
+	// Check if already exists
+	for i, sub := range s.Subscriptions {
+		if sub.URL == freeSubURL {
+			// Remove it and its profiles
+			s.ReplaceSubProfiles(sub.ID, nil)
+			s.Subscriptions = append(s.Subscriptions[:i], s.Subscriptions[i+1:]...)
+			s.Save()
+			return false
+		}
+	}
+	// Add it
+	name := ""
+	for _, fs := range BuiltinFreeSubs {
+		if fs.URL == freeSubURL {
+			name = fs.Name
+			break
+		}
+	}
+	if name == "" {
+		name = "Free Sub"
+	}
+	newSub := Subscription{
+		ID:     fmt.Sprintf("free_%d", time.Now().UnixMilli()),
+		Name:   name,
+		URL:    freeSubURL,
+		Hidden: true,
+	}
+	s.Subscriptions = append(s.Subscriptions, newSub)
+	s.Save()
+	return true
+}
+
+// ToggleFreeSubs is kept for backward compatibility — toggles the ShowFreeSubs flag.
 func (s *Store) ToggleFreeSubs() bool {
 	s.ShowFreeSubs = !s.ShowFreeSubs
 	s.Save()
