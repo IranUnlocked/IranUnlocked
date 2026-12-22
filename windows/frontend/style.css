@@ -34,8 +34,11 @@ html, body {
 #mainPage {
   display: flex; flex-direction: column; height: 100%;
 }
-#mainPage > .activation-row {
+#mainPage > .fab-row {
   margin-top: auto;
+}
+#mainPage > .activation-row {
+  margin-top: 0;
 }
 #mainPage > .bottom-bar {
   margin-top: 0;
