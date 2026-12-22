@@ -45,33 +45,30 @@ jobs:
           wails build -platform windows/amd64 -clean -ldflags "-X main.Version=$ver"
 
       - name: Download dependencies
-        shell: bash
+        shell: pwsh
         run: |
-          mkdir -p windows/build/bin
+          New-Item -ItemType Directory -Force -Path windows/build/bin | Out-Null
           # Geo data files for xray routing rules (Loyalsoldier — includes private, ir, ads)
-          curl -L -o windows/build/bin/geoip.dat \
-            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"
-          curl -L -o windows/build/bin/geosite.dat \
-            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"
+          Invoke-WebRequest -Uri "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat" -OutFile "windows/build/bin/geoip.dat"
+          Invoke-WebRequest -Uri "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat" -OutFile "windows/build/bin/geosite.dat"
           # tun2socks for V2Ray TUN adapter
-          curl -L -o tun2socks.zip \
-            "https://github.com/xjasonlyu/tun2socks/releases/latest/download/tun2socks-windows-amd64.zip"
+          Invoke-WebRequest -Uri "https://github.com/xjasonlyu/tun2socks/releases/download/v2.7.0/tun2socks-windows-amd64.zip" -OutFile "tun2socks.zip"
           7z e tun2socks.zip -otun2socks_tmp -y
-          # The extracted file may be named tun2socks-windows-amd64.exe
-          if [ -f tun2socks_tmp/tun2socks-windows-amd64.exe ]; then
-            cp tun2socks_tmp/tun2socks-windows-amd64.exe windows/build/bin/tun2socks.exe
-          elif [ -f tun2socks_tmp/tun2socks.exe ]; then
-            cp tun2socks_tmp/tun2socks.exe windows/build/bin/tun2socks.exe
-          else
-            # Find any exe in the extracted folder
-            find tun2socks_tmp -name "*.exe" -exec cp {} windows/build/bin/tun2socks.exe \;
-          fi
-          ls -la windows/build/bin/tun2socks.exe
+          # Find and rename the extracted exe
+          $t2s = Get-ChildItem -Path tun2socks_tmp -Filter "*.exe" | Select-Object -First 1
+          if ($t2s) {
+            Copy-Item $t2s.FullName -Destination "windows/build/bin/tun2socks.exe"
+            Write-Host "Bundled tun2socks.exe from $($t2s.FullName)"
+          } else {
+            Write-Error "tun2socks.exe not found after extraction"
+            exit 1
+          }
           # wintun driver (get amd64 version specifically)
-          curl -L -o wintun.zip \
-            "https://www.wintun.net/builds/wintun-0.14.1.zip"
+          Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile "wintun.zip"
           7z x wintun.zip -owintun_tmp -y
-          cp wintun_tmp/wintun/bin/amd64/wintun.dll windows/build/bin/wintun.dll
+          Copy-Item "wintun_tmp/wintun/bin/amd64/wintun.dll" -Destination "windows/build/bin/wintun.dll"
+          # Verify all files
+          Get-ChildItem windows/build/bin | Format-Table Name, Length
 
       - name: Bundle OpenVPN engine
         shell: pwsh
