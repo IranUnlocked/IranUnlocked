@@ -99,6 +99,17 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		args = append(args, "--auth-user-pass", authPath)
 	}
 
+	// Ensure all traffic is routed through VPN — if the config doesn't
+	// already contain redirect-gateway, add it so the IP actually changes.
+	cfgLower := strings.ToLower(profile.Config)
+	if !strings.Contains(cfgLower, "redirect-gateway") {
+		args = append(args, "--redirect-gateway", "def1")
+	}
+	// Force DNS through VPN to prevent leaks
+	if !strings.Contains(cfgLower, "block-outside-dns") {
+		args = append(args, "--block-outside-dns")
+	}
+
 	// Use wintun driver if wintun.dll is present (better performance)
 	wintunPath := filepath.Join(filepath.Dir(ovpnBin), "wintun.dll")
 	if !fileExists(wintunPath) {
