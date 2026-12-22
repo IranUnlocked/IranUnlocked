@@ -239,10 +239,9 @@ abstract class BaseActivity : Activity() {
         pool.shutdown()
     }
 
-    /** Xray: real delay through the server. OpenVPN TCP: connect time to the server. OpenVPN UDP: unknown (-1). */
+    /** Xray: real delay through the server. OpenVPN: TCP connect time to the server. */
     fun measure(p: Profile, url: String): Long {
         if (!p.isOpenVpn) return XrayCore.measureDelay(this, p, url)
-        if (p.network != "tcp") return -1
         return try {
             val t0 = System.nanoTime()
             java.net.Socket().use { it.connect(java.net.InetSocketAddress(p.address, p.port), 4000) }
