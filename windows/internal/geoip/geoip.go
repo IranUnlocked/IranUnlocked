@@ -255,7 +255,7 @@ func build(datFile string) (result *GeoIP, retErr error) {
 	sort.Slice(ranges, func(i, j int) bool { return ranges[i].start < ranges[j].start })
 	sort.Slice(cdnRanges, func(i, j int) bool { return cdnRanges[i].start < cdnRanges[j].start })
 
-	result := &GeoIP{
+	result = &GeoIP{
 		codeNames: codeNames,
 		ranges:    make([]range32, len(ranges)),
 		cdnRanges: make([]range32, len(cdnRanges)),
