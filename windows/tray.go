@@ -28,7 +28,7 @@ func (a *App) onTrayReady() {
 	systray.SetTitle("IranUnlocked")
 	systray.SetTooltip("IranUnlocked VPN")
 
-	// Add menu items FIRST
+	// Menu items
 	mShow := systray.AddMenuItem("باز کردن / Open", "Show Window")
 	systray.AddSeparator()
 	mConnect = systray.AddMenuItem("اتصال / Connect", "Connect VPN")
@@ -38,17 +38,12 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("خروج / Quit", "Quit Application")
 
-	// Click handlers — set after menu items are added
-	systray.SetOnClick(func(menu systray.IMenu) {
-		menu.ShowMenu()
-	})
-	systray.SetOnRClick(func(menu systray.IMenu) {
-		menu.ShowMenu()
-	})
-	systray.SetOnDClick(func(menu systray.IMenu) {
-		runtime.WindowShow(a.ctx)
-	})
+	// Do NOT set SetOnClick or SetOnRClick at all.
+	// energye/systray default: left click shows menu, right click shows menu.
+	// Setting any of them overrides the default and ShowMenu() doesn't work
+	// reliably with RunWithExternalLoop.
 
+	// Menu item click handlers
 	mShow.Click(func() {
 		runtime.WindowShow(a.ctx)
 	})
@@ -75,7 +70,6 @@ func (a *App) trayToggleConnect() {
 		a.Disconnect()
 		a.updateTrayConnectLabel(false)
 	} else {
-		// Auto-select first available server
 		if a.store.SelectedID != "" {
 			a.Connect(a.store.SelectedID)
 		} else if len(a.store.Profiles) > 0 {
