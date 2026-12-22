@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"os"
 
 	"github.com/getlantern/systray"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -49,11 +50,11 @@ func (a *App) onTrayReady() {
 				a.trayToggleConnect()
 			case <-mAbout.ClickedCh:
 				runtime.WindowShow(a.ctx)
-				runtime.EventsEmit(a.ctx, "navigate", "activationPage")
+				runtime.EventsEmit(a.ctx, "navigate", "aboutPage")
 			case <-mQuit.ClickedCh:
 				a.Disconnect()
 				systray.Quit()
-				runtime.Quit(a.ctx)
+				os.Exit(0)
 			}
 		}
 	}()
