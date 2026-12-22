@@ -666,21 +666,17 @@ async function pollStats() {
 
 function updateActiveFlag() {
   const p = profiles.find(p => p.id === selectedServerID);
-  const row = document.getElementById('activeFlagRow');
-  if (p && row) {
+  const card = document.getElementById('serverCard');
+  if (p && card) {
     const cc = getCountryCode(p.name, p.country);
-    document.getElementById('activeFlagEmoji').innerHTML = getFlagHTML(p.name, 24, p.country);
-    document.getElementById('activeFlagLabel').textContent = '';
-    // Country-colored background
     const colors = cc ? (countryColors[cc] || ['#333','#555']) : ['#333','#555'];
-    row.style.background = `linear-gradient(135deg, ${colors[0]}44, ${colors[1] || colors[0]}44)`;
-    row.style.display = 'flex';
+    card.style.background = `linear-gradient(135deg, ${colors[0]}cc, ${colors[1] || colors[0]}cc)`;
   }
 }
 
 function hideActiveFlag() {
-  const row = document.getElementById('activeFlagRow');
-  if (row) row.style.display = 'none';
+  const card = document.getElementById('serverCard');
+  if (card) card.style.background = '';
 }
 
 function formatBytes(bytes) {
@@ -877,9 +873,14 @@ function updateServerCard() {
   if (p) {
     document.getElementById('serverFlag').innerHTML = getFlagHTML(p.name, 36, p.country);
     document.getElementById('serverDetail').textContent = p.name;
+    // Color server card with country flag colors
+    const cc = getCountryCode(p.name, p.country);
+    const colors = cc ? (countryColors[cc] || ['#333','#555']) : ['#333','#555'];
+    document.getElementById('serverCard').style.background = `linear-gradient(135deg, ${colors[0]}cc, ${colors[1] || colors[0]}cc)`;
   } else {
     document.getElementById('serverFlag').innerHTML = getFlagHTML(null, 36, null);
     document.getElementById('serverDetail').textContent = t('no_server');
+    document.getElementById('serverCard').style.background = '';
   }
 }
 
