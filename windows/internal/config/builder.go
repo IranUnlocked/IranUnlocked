@@ -197,42 +197,82 @@ func outbound(p ParsedConfig) (map[string]interface{}, error) {
 		return wireguardOutbound(p, out), nil
 	}
 
-	settings := map[string]interface{}{"address": p.Address, "port": p.Port}
+	var settings map[string]interface{}
 
 	switch p.Protocol {
 	case "vless":
 		out["protocol"] = "vless"
-		settings["id"] = p.Secret
+		user := map[string]interface{}{
+			"id":    p.Secret,
+			"level": 8,
+		}
 		enc := p.Method
 		if enc == "" {
 			enc = "none"
 		}
-		settings["encryption"] = enc
-		settings["level"] = 8
+		user["encryption"] = enc
 		if p.Flow != "" {
-			settings["flow"] = p.Flow
+			user["flow"] = p.Flow
+		}
+		settings = map[string]interface{}{
+			"vnext": []interface{}{
+				map[string]interface{}{
+					"address": p.Address,
+					"port":    p.Port,
+					"users":   []interface{}{user},
+				},
+			},
 		}
 	case "vmess":
 		out["protocol"] = "vmess"
-		settings["id"] = p.Secret
+		user := map[string]interface{}{
+			"id":    p.Secret,
+			"level": 8,
+		}
 		sec := p.Method
 		if sec == "" {
 			sec = "auto"
 		}
-		settings["security"] = sec
-		settings["level"] = 8
+		user["security"] = sec
+		settings = map[string]interface{}{
+			"vnext": []interface{}{
+				map[string]interface{}{
+					"address": p.Address,
+					"port":    p.Port,
+					"users":   []interface{}{user},
+				},
+			},
+		}
 	case "trojan":
 		out["protocol"] = "trojan"
-		settings["password"] = p.Secret
-		settings["level"] = 8
+		settings = map[string]interface{}{
+			"servers": []interface{}{
+				map[string]interface{}{
+					"address":  p.Address,
+					"port":     p.Port,
+					"password": p.Secret,
+					"level":    8,
+				},
+			},
+		}
 	case "shadowsocks":
 		out["protocol"] = "shadowsocks"
-		settings["method"] = p.Method
-		settings["password"] = p.Secret
-		settings["level"] = 8
+		settings = map[string]interface{}{
+			"servers": []interface{}{
+				map[string]interface{}{
+					"address":  p.Address,
+					"port":     p.Port,
+					"method":   p.Method,
+					"password": p.Secret,
+					"level":    8,
+				},
+			},
+		}
 	case "hysteria2":
 		out["protocol"] = "hysteria"
-		settings["version"] = 2
+		settings = map[string]interface{}{
+			"version": 2,
+		}
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", p.Protocol)
 	}
