@@ -1091,29 +1091,52 @@ function getBestPing(servers) {
 function showServerMenu(id) {
   const p = profiles.find(x => x.id === id);
   if (!p) return;
-  // Simple confirm dialog for delete
-  if (confirm(t('delete_server') + ': ' + (p.name || id) + '?')) {
-    window.go.main.App.DeleteProfile(id).then(() => {
-      profiles = profiles.filter(x => x.id !== id);
-      delete pingCache[id];
-      loadServersList();
-    });
-  }
+  closeDrop();
+  const menu = document.createElement('div');
+  menu.id = 'srvDropMenu';
+  menu.className = 'drop-menu srv-ctx';
+  menu.innerHTML = `
+    <div class="drop-item bad" onclick="closeDrop();deleteServer('${id}')">
+      🗑 ${t('delete_server')}
+    </div>
+  `;
+  const row = document.querySelector(`[onclick="selectServer('${id}')"]`);
+  if (row) row.appendChild(menu); else document.body.appendChild(menu);
+  setTimeout(() => document.addEventListener('click', closeDrop, { once: true }), 10);
+}
+function deleteServer(id) {
+  window.go.main.App.DeleteProfile(id).then(() => {
+    profiles = profiles.filter(x => x.id !== id);
+    delete pingCache[id];
+    loadServersList();
+  });
 }
 
 // Servers page more menu
 function showServersMenu() {
-  const items = [
-    sortByPing ? t('sort_default') : t('sort_by_ping'),
-    t('refresh_servers'),
-    t('delete_failed'),
-  ];
-  const choice = prompt(items.map((s,i) => (i+1)+'. '+s).join('\n'));
-  if (!choice) return;
-  const n = parseInt(choice);
-  if (n === 1) { sortByPing = !sortByPing; loadServersList(); }
-  else if (n === 2) { refreshAllServers(); }
-  else if (n === 3) { deleteFailedServers(); }
+  const old = document.getElementById('srvDropMenu');
+  if (old) { old.remove(); return; }
+  const menu = document.createElement('div');
+  menu.id = 'srvDropMenu';
+  menu.className = 'drop-menu';
+  menu.innerHTML = `
+    <div class="drop-item" onclick="closeDrop();sortByPing=!sortByPing;loadServersList()">
+      ${sortByPing ? t('sort_default') : t('sort_by_ping')}
+    </div>
+    <div class="drop-item" onclick="closeDrop();refreshAllServers()">
+      ${t('refresh_servers')}
+    </div>
+    <div class="drop-item bad" onclick="closeDrop();deleteFailedServers()">
+      ${t('delete_failed')}
+    </div>
+  `;
+  const hdr = document.querySelector('.srv-header');
+  if (hdr) hdr.appendChild(menu); else document.getElementById('serversList').prepend(menu);
+  setTimeout(() => document.addEventListener('click', closeDrop, { once: true }), 10);
+}
+function closeDrop() {
+  const m = document.getElementById('srvDropMenu');
+  if (m) m.remove();
 }
 
 async function refreshAllServers() {

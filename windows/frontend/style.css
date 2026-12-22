@@ -795,3 +795,20 @@ body.theme-light .proto-btn { background: rgba(200,100,100,0.1); }
 .failed-group { border: 1px solid var(--bad)44; }
 .failed-header { background: var(--bad)11 !important; }
 .server-item.failed { opacity: 0.6; }
+
+/* ========== DROPDOWN MENU ========== */
+.drop-menu {
+  position: absolute; left: 8px; top: 40px; z-index: 200;
+  background: var(--card2); border: 1px solid #333;
+  border-radius: 10px; padding: 6px 0;
+  min-width: 180px; box-shadow: 0 8px 24px #0008;
+}
+.srv-header { position: relative; }
+.drop-item {
+  padding: 10px 18px; font-size: 13px; cursor: pointer;
+  color: var(--text); font-family: inherit;
+}
+.drop-item:hover { background: #ffffff11; }
+.drop-item.bad { color: var(--bad); }
+.srv-ctx { left: auto; right: 0; top: auto; bottom: 100%; }
+.server-item { position: relative; }
