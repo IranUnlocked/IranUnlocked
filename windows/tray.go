@@ -16,10 +16,10 @@ var (
 	mDisconnect *systray.MenuItem
 )
 
-// startTray initialises the system-tray icon in a goroutine.
-// getlantern/systray.Run blocks, so we run it in its own goroutine.
+// startTray initialises the system-tray icon without blocking.
+// Uses Register so the Wails event loop stays on the main thread.
 func (a *App) startTray() {
-	go systray.Run(a.onTrayReady, nil)
+	systray.Register(a.onTrayReady, nil)
 }
 
 func (a *App) onTrayReady() {
