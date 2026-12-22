@@ -852,9 +852,41 @@ function openPage(pageId) {
   if (pageId === 'settingsPage') loadSettingsPage();
   if (pageId === 'downloadsPage') loadDownloads();
   if (pageId === 'tgProxyPage') loadTgProxies();
+  if (pageId === 'aboutPage') loadAboutPage();
 }
 function closePage(pageId) {
   document.getElementById(pageId).classList.remove('open');
+}
+
+async function loadAboutPage() {
+  try {
+    const v = await window.go.main.App.GetVersion();
+    document.getElementById('aboutVersion').textContent = 'نسخه: ' + (v || 'dev');
+  } catch (_) {}
+  document.getElementById('aboutUpdateResult').textContent = '';
+}
+
+async function checkUpdateFromAbout() {
+  const btn = document.getElementById('aboutUpdateBtn');
+  const result = document.getElementById('aboutUpdateResult');
+  btn.disabled = true;
+  btn.textContent = 'در حال بررسی...';
+  result.textContent = '';
+  try {
+    const r = await window.go.main.App.CheckForUpdate();
+    if (r.has_update) {
+      result.innerHTML = '✅ نسخه جدید: <b>' + r.latest + '</b>';
+      if (r.download_url) {
+        result.innerHTML += '<br><a href="#" onclick="window.runtime.BrowserOpenURL(appCtx,\'' + r.download_url + '\');return false;" style="color:#29b6f6;">دانلود</a>';
+      }
+    } else {
+      result.textContent = '✅ شما آخرین نسخه را دارید.';
+    }
+  } catch (_) {
+    result.textContent = '❌ خطا در بررسی به‌روزرسانی';
+  }
+  btn.disabled = false;
+  btn.textContent = 'بررسی به‌روزرسانی';
 }
 
 // ========== Servers Page ==========
