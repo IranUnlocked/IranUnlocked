@@ -1941,10 +1941,21 @@ function getFlagHTML(name, size, country) {
   const colors = countryColors[cc] || ['#666','#999'];
   const r = size / 2;
   const cid = 'fc' + (++_flagId);
+  // Flags with vertical stripes (most are horizontal)
+  const verticalFlags = new Set(['fr','it','ie','be','ad','ro','md','ci','cm','ml','td','gn','sn','mg','mx','gt','pe','ca','ng']);
+  const isVertical = verticalFlags.has(cc);
   let svg;
-  if (colors.length === 3) {
-    const w3 = (size/3).toFixed(1);
-    svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><clipPath id="${cid}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs><g clip-path="url(#${cid})"><rect x="0" width="${w3}" height="${size}" fill="${colors[0]}"/><rect x="${w3}" width="${w3}" height="${size}" fill="${colors[1]}"/><rect x="${(size*2/3).toFixed(1)}" width="${w3}" height="${size}" fill="${colors[2]}"/></g><circle cx="${r}" cy="${r}" r="${r-0.5}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/></svg>`;
+  if (colors.length >= 3) {
+    const n = Math.min(colors.length, 3);
+    let rects;
+    if (isVertical) {
+      const w = (size/n).toFixed(1);
+      rects = colors.slice(0,n).map((c,i) => `<rect x="${(size*i/n).toFixed(1)}" width="${w}" height="${size}" fill="${c}"/>`).join('');
+    } else {
+      const h = (size/n).toFixed(1);
+      rects = colors.slice(0,n).map((c,i) => `<rect y="${(size*i/n).toFixed(1)}" width="${size}" height="${h}" fill="${c}"/>`).join('');
+    }
+    svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><clipPath id="${cid}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs><g clip-path="url(#${cid})">${rects}</g><circle cx="${r}" cy="${r}" r="${r-0.5}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/></svg>`;
   } else {
     svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><clipPath id="${cid}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs><g clip-path="url(#${cid})"><rect width="${size}" height="${r}" fill="${colors[0]}"/><rect y="${r}" width="${size}" height="${r}" fill="${colors[1]}"/></g><circle cx="${r}" cy="${r}" r="${r-0.5}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/></svg>`;
   }
