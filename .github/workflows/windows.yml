@@ -56,7 +56,17 @@ jobs:
           # tun2socks for V2Ray TUN adapter
           curl -L -o tun2socks.zip \
             "https://github.com/xjasonlyu/tun2socks/releases/latest/download/tun2socks-windows-amd64.zip"
-          7z e tun2socks.zip -owindows/build/bin -y
+          7z e tun2socks.zip -otun2socks_tmp -y
+          # The extracted file may be named tun2socks-windows-amd64.exe
+          if [ -f tun2socks_tmp/tun2socks-windows-amd64.exe ]; then
+            cp tun2socks_tmp/tun2socks-windows-amd64.exe windows/build/bin/tun2socks.exe
+          elif [ -f tun2socks_tmp/tun2socks.exe ]; then
+            cp tun2socks_tmp/tun2socks.exe windows/build/bin/tun2socks.exe
+          else
+            # Find any exe in the extracted folder
+            find tun2socks_tmp -name "*.exe" -exec cp {} windows/build/bin/tun2socks.exe \;
+          fi
+          ls -la windows/build/bin/tun2socks.exe
           # wintun driver (get amd64 version specifically)
           curl -L -o wintun.zip \
             "https://www.wintun.net/builds/wintun-0.14.1.zip"
