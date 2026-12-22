@@ -1036,8 +1036,7 @@ function loadServersList() {
 
     sorted.forEach(p => {
       html += `
-        <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}"
-             onclick="selectServer('${p.id}')" oncontextmenu="event.preventDefault();showServerMenu('${p.id}')">
+        <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
           <div class="si-info">
             <div class="si-name">${escHTML(p.name)}</div>
             <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
@@ -1045,6 +1044,7 @@ function loadServersList() {
           <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">
             <span class="ping-loading"></span>
           </span>
+          <button class="si-menu-btn" onclick="event.stopPropagation();showServerMenu('${p.id}')">⋮</button>
         </div>`;
     });
 
@@ -1063,12 +1063,13 @@ function loadServersList() {
       <div class="country-servers" id="cs-__failed" style="display:none;">`;
     failedServers.forEach(p => {
       html += `
-        <div class="server-item failed" onclick="selectServer('${p.id}')" oncontextmenu="event.preventDefault();showServerMenu('${p.id}')">
+        <div class="server-item failed" onclick="selectServer('${p.id}')">
           <div class="si-info">
             <div class="si-name">${escHTML(p.name)}</div>
             <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
           </div>
           <span class="si-ping timeout">✕</span>
+          <button class="si-menu-btn" onclick="event.stopPropagation();showServerMenu('${p.id}')">⋮</button>
         </div>`;
     });
     html += '</div></div>';
@@ -1680,30 +1681,52 @@ function escAttr(str) {
 
 // Country code → flag SVG circle (Windows WebView2 doesn't render flag emojis)
 const countryColors = {
-  us: ['#002868','#BF0A30'], uk: ['#00247D','#CF142B'], de: ['#000','#DD0000','#FFCC00'],
-  fr: ['#002395','#ED2939'], nl: ['#AE1C28','#21468B'], ca: ['#FF0000','#FFF'],
+  us: ['#002868','#BF0A30'], gb: ['#00247D','#CF142B'], uk: ['#00247D','#CF142B'],
+  de: ['#000','#DD0000','#FFCC00'], fr: ['#002395','#FFF','#ED2939'],
+  nl: ['#AE1C28','#FFF','#21468B'], ca: ['#FF0000','#FFF'],
   jp: ['#FFF','#BC002D'], sg: ['#ED2939','#FFF'], au: ['#00008B','#FFF'],
   se: ['#004B87','#FECC00'], fi: ['#002F6C','#FFF'], tr: ['#E30A17','#FFF'],
-  ir: ['#239F40','#DA0000'], ru: ['#FFF','#0039A6','#D52B1E'], 'in': ['#FF9933','#138808'],
-  kr: ['#003478','#C60C30'], hk: ['#DE2910','#FFF'], it: ['#009246','#CE2B37'],
+  ir: ['#239F40','#FFF','#DA0000'], ru: ['#FFF','#0039A6','#D52B1E'],
+  'in': ['#FF9933','#FFF','#138808'], kr: ['#003478','#C60C30'],
+  hk: ['#DE2910','#FFF'], it: ['#009246','#FFF','#CE2B37'],
   es: ['#AA151B','#F1BF00'], br: ['#009B3A','#FFDF00'], ch: ['#FF0000','#FFF'],
-  at: ['#ED2939','#FFF'], pl: ['#FFF','#DC143C'], ie: ['#009A49','#FF7900'],
-  ae: ['#00732F','#FF0000'], md: ['#003DA5','#FCD116','#CC092F'],
+  at: ['#ED2939','#FFF'], pl: ['#FFF','#DC143C'], ie: ['#009A49','#FFF','#FF7900'],
+  ae: ['#00732F','#FFF','#FF0000'], md: ['#003DA5','#FCD116','#CC092F'],
   ro: ['#002B7F','#FCD116','#CE1126'], bg: ['#FFF','#00966E','#D62612'],
+  no: ['#BA0C2F','#00205B'], dk: ['#C8102E','#FFF'],
+  be: ['#000','#FAE042','#ED2939'], hu: ['#CE2939','#FFF','#477050'],
+  hr: ['#FF0000','#FFF','#171796'], rs: ['#C6363C','#0C4076'],
+  ua: ['#005BBB','#FFD500'], cz: ['#11457E','#D7141A'],
+  sk: ['#FFF','#0B4EA2','#EE1C25'], si: ['#005DA4','#FFF','#ED1C24'],
+  is: ['#003897','#D72828'], lu: ['#ED2939','#FFF','#00A1DE'],
+  al: ['#E41E20','#000'], kz: ['#00AEC7','#FFC61E'],
+  za: ['#007749','#FFB81C','#DE3831'], th: ['#A51931','#F4F5F8','#2D2A4A'],
+  vn: ['#DA251D','#FFCD00'], ee: ['#0072CE','#000','#FFF'],
+  lt: ['#FDB913','#006A44','#C1272D'], lv: ['#9E3039','#FFF'],
+  pt: ['#006600','#FF0000'],
 };
 
 const countryNames = {
-  us:'US', 'united states':'US', america:'US', uk:'UK', 'united kingdom':'UK', england:'UK',
+  us:'US', 'united states':'US', america:'US', gb:'GB', uk:'GB', 'united kingdom':'GB', england:'GB',
   de:'DE', germany:'DE', fr:'FR', france:'FR', nl:'NL', netherlands:'NL', ca:'CA', canada:'CA',
   jp:'JP', japan:'JP', sg:'SG', singapore:'SG', au:'AU', australia:'AU', se:'SE', sweden:'SE',
   fi:'FI', finland:'FI', tr:'TR', turkey:'TR', 'türkiye':'TR', ir:'IR', iran:'IR',
   ru:'RU', russia:'RU', 'in':'IN', india:'IN', kr:'KR', korea:'KR', hk:'HK', 'hong kong':'HK',
   it:'IT', italy:'IT', es:'ES', spain:'ES', br:'BR', brazil:'BR', ch:'CH', switzerland:'CH',
   at:'AT', austria:'AT', pl:'PL', poland:'PL', ie:'IE', ireland:'IE',
-  ae:'AE', uae:'AE', emirates:'AE', md:'MD', moldova:'MD', 'مولداوی':'MD',
-  ro:'RO', romania:'RO', 'رومانی':'RO', bg:'BG', bulgaria:'BG',
+  ae:'AE', uae:'AE', emirates:'AE', md:'MD', moldova:'MD',
+  ro:'RO', romania:'RO', bg:'BG', bulgaria:'BG',
+  no:'NO', norway:'NO', dk:'DK', denmark:'DK', be:'BE', belgium:'BE',
+  hu:'HU', hungary:'HU', hr:'HR', croatia:'HR', rs:'RS', serbia:'RS',
+  ua:'UA', ukraine:'UA', cz:'CZ', czech:'CZ', sk:'SK', slovakia:'SK',
+  si:'SI', slovenia:'SI', is:'IS', iceland:'IS', lu:'LU', luxembourg:'LU',
+  al:'AL', albania:'AL', kz:'KZ', kazakhstan:'KZ', za:'ZA', 'south africa':'ZA',
+  th:'TH', thailand:'TH', vn:'VN', vietnam:'VN', ee:'EE', estonia:'EE',
+  lt:'LT', lithuania:'LT', lv:'LV', latvia:'LV', pt:'PT', portugal:'PT',
   'آلمان':'DE', 'فرانسه':'FR', 'هلند':'NL', 'ترکیه':'TR', 'ایران':'IR',
-  'آمریکا':'US', 'ژاپن':'JP', 'کانادا':'CA', 'انگلیس':'UK',
+  'آمریکا':'US', 'ژاپن':'JP', 'کانادا':'CA', 'انگلیس':'GB', 'مولداوی':'MD',
+  'رومانی':'RO', 'نروژ':'NO', 'دانمارک':'DK', 'بلژیک':'BE', 'مجارستان':'HU',
+  'اوکراین':'UA', 'صربستان':'RS', 'سوئد':'SE', 'سوئیس':'CH', 'ایتالیا':'IT',
 };
 
 function getCountryCode(name, country) {
