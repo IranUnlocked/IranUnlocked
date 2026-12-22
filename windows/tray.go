@@ -3,7 +3,7 @@ package main
 import (
 	_ "embed"
 
-	"github.com/energye/systray"
+	"github.com/getlantern/systray"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -16,11 +16,10 @@ var (
 	mDisconnect *systray.MenuItem
 )
 
-// startTray initialises the system-tray icon without blocking.
-// Uses RunWithExternalLoop so the Wails event loop is not blocked.
+// startTray initialises the system-tray icon in a goroutine.
+// getlantern/systray.Run blocks, so we run it in its own goroutine.
 func (a *App) startTray() {
-	start, _ := systray.RunWithExternalLoop(a.onTrayReady, nil)
-	start()
+	go systray.Run(a.onTrayReady, nil)
 }
 
 func (a *App) onTrayReady() {
@@ -38,30 +37,26 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("خروج / Quit", "Quit Application")
 
-	// Do NOT set SetOnClick or SetOnRClick at all.
-	// energye/systray default: left click shows menu, right click shows menu.
-	// Setting any of them overrides the default and ShowMenu() doesn't work
-	// reliably with RunWithExternalLoop.
-
-	// Menu item click handlers
-	mShow.Click(func() {
-		runtime.WindowShow(a.ctx)
-	})
-	mConnect.Click(func() {
-		a.trayToggleConnect()
-	})
-	mDisconnect.Click(func() {
-		a.trayToggleConnect()
-	})
-	mAbout.Click(func() {
-		runtime.WindowShow(a.ctx)
-		runtime.EventsEmit(a.ctx, "navigate", "activationPage")
-	})
-	mQuit.Click(func() {
-		a.Disconnect()
-		systray.Quit()
-		runtime.Quit(a.ctx)
-	})
+	// goroutine-based click handlers (getlantern/systray uses channels)
+	go func() {
+		for {
+			select {
+			case <-mShow.ClickedCh:
+				runtime.WindowShow(a.ctx)
+			case <-mConnect.ClickedCh:
+				a.trayToggleConnect()
+			case <-mDisconnect.ClickedCh:
+				a.trayToggleConnect()
+			case <-mAbout.ClickedCh:
+				runtime.WindowShow(a.ctx)
+				runtime.EventsEmit(a.ctx, "navigate", "activationPage")
+			case <-mQuit.ClickedCh:
+				a.Disconnect()
+				systray.Quit()
+				runtime.Quit(a.ctx)
+			}
+		}
+	}()
 }
 
 // trayToggleConnect connects or disconnects from tray menu.
