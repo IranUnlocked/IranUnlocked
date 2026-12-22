@@ -11,7 +11,10 @@ import (
 var trayIconBytes []byte
 
 // tray menu items (kept so we can update labels)
-var mConnect *systray.MenuItem
+var (
+	mConnect    *systray.MenuItem
+	mDisconnect *systray.MenuItem
+)
 
 // startTray initialises the system-tray icon without blocking.
 // Uses RunWithExternalLoop so the Wails event loop is not blocked.
@@ -25,7 +28,17 @@ func (a *App) onTrayReady() {
 	systray.SetTitle("IranUnlocked")
 	systray.SetTooltip("IranUnlocked VPN")
 
-	// Click handlers — must be set inside onReady
+	// Add menu items FIRST
+	mShow := systray.AddMenuItem("باز کردن / Open", "Show Window")
+	systray.AddSeparator()
+	mConnect = systray.AddMenuItem("اتصال / Connect", "Connect VPN")
+	mDisconnect = systray.AddMenuItem("قطع / Disconnect", "Disconnect VPN")
+	mDisconnect.Hide()
+	mAbout := systray.AddMenuItem("درباره / About", "About IranUnlocked")
+	systray.AddSeparator()
+	mQuit := systray.AddMenuItem("خروج / Quit", "Quit Application")
+
+	// Click handlers — set after menu items are added
 	systray.SetOnClick(func(menu systray.IMenu) {
 		runtime.WindowShow(a.ctx)
 	})
@@ -36,17 +49,13 @@ func (a *App) onTrayReady() {
 		runtime.WindowShow(a.ctx)
 	})
 
-	mShow := systray.AddMenuItem("باز کردن / Open", "Show Window")
-	systray.AddSeparator()
-	mConnect = systray.AddMenuItem("اتصال / Connect", "Connect VPN")
-	mAbout := systray.AddMenuItem("درباره / About", "About IranUnlocked")
-	systray.AddSeparator()
-	mQuit := systray.AddMenuItem("خروج / Quit", "Quit Application")
-
 	mShow.Click(func() {
 		runtime.WindowShow(a.ctx)
 	})
 	mConnect.Click(func() {
+		a.trayToggleConnect()
+	})
+	mDisconnect.Click(func() {
 		a.trayToggleConnect()
 	})
 	mAbout.Click(func() {
@@ -78,14 +87,14 @@ func (a *App) trayToggleConnect() {
 
 // updateTrayConnectLabel updates the tray connect/disconnect label.
 func (a *App) updateTrayConnectLabel(connected bool) {
-	if mConnect == nil {
+	if mConnect == nil || mDisconnect == nil {
 		return
 	}
 	if connected {
-		mConnect.SetTitle("قطع / Disconnect")
-		mConnect.SetTooltip("Disconnect VPN")
+		mConnect.Hide()
+		mDisconnect.Show()
 	} else {
-		mConnect.SetTitle("اتصال / Connect")
-		mConnect.SetTooltip("Connect VPN")
+		mDisconnect.Hide()
+		mConnect.Show()
 	}
 }

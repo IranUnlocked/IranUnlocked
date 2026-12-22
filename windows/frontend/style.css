@@ -237,8 +237,8 @@ body.state-connecting .status-text { color: var(--mid); }
 .flag-circle { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; flex-shrink: 0; }
 .flag-circle svg { display: block; }
 .flag-globe { background: #333; }
-.server-info { flex: 1; }
-.server-detail { font-size: 13px; color: var(--text); direction: ltr; unicode-bidi: plaintext; }
+.server-info { flex: 1; min-width: 0; overflow: hidden; }
+.server-detail { font-size: 13px; color: var(--text); direction: ltr; unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .change-btn {
   font-family: inherit; font-size: 12px; font-weight: 600;
   background: var(--primary); color: #fff;
