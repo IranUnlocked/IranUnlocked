@@ -125,8 +125,11 @@ func (x *XrayEngine) Start(profile *store.Profile, st *store.Store) error {
 	x.instance = instance
 	x.cancel = cancel
 
+	// Extract server address for route bypass
+	serverAddr := extractServerAddress(profile)
+
 	// Start TUN (wintun) to capture all traffic
-	if err := startTUN(ctx, socksPort); err != nil {
+	if err := startTUN(ctx, socksPort, serverAddr); err != nil {
 		instance.Close()
 		cancel()
 		return fmt.Errorf("TUN error: %w", err)
@@ -209,6 +212,28 @@ func buildXrayConfig(profile *store.Profile, st *store.Store) ([]byte, error) {
 		return nil, fmt.Errorf("invalid JSON config: %w", err)
 	}
 	return []byte(cfg), nil
+}
+
+// extractServerAddress gets the VPN server host from a profile config.
+func extractServerAddress(profile *store.Profile) string {
+	cfg := cfgcrypt.Open(profile.Config)
+	if config.IsShareLink(cfg) {
+		parsed, err := config.Parse(cfg)
+		if err == nil {
+			return parsed.Address
+		}
+	}
+	if config.LooksLikeWireGuard(cfg) {
+		parsed, err := config.ParseWireGuardConf(cfg, profile.Name)
+		if err == nil {
+			return parsed.Address
+		}
+	}
+	host, _, err := config.ExtractServerAddr(cfg)
+	if err == nil {
+		return host
+	}
+	return ""
 }
 
 // PingServer checks if a server is reachable and returns latency in ms.

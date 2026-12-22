@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
+	"syscall"
 )
 
 func findTun2Socks() string {
@@ -30,10 +33,12 @@ func findTun2Socks() string {
 var tunMu sync.Mutex
 var tunProcess *exec.Cmd
 var tunCancel context.CancelFunc
+var tunServerIP string // VPN server IP to bypass
 
 // startTUN creates a TUN adapter using wintun and starts tun2socks
 // to route all system traffic through the xray SOCKS5 proxy.
-func startTUN(ctx context.Context, socksPort int) error {
+// serverAddr is the VPN server's address (host or IP) to bypass routing.
+func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 	tunMu.Lock()
 	defer tunMu.Unlock()
 
@@ -48,12 +53,27 @@ func startTUN(ctx context.Context, socksPort int) error {
 		return fmt.Errorf("tun2socks.exe not found — it should be in the same folder as IranUnlocked.exe")
 	}
 
+	// Resolve server address to IP for route bypass
+	tunServerIP = ""
+	if serverAddr != "" {
+		if ip := net.ParseIP(serverAddr); ip != nil {
+			tunServerIP = ip.String()
+		} else if ips, err := net.LookupIP(serverAddr); err == nil && len(ips) > 0 {
+			tunServerIP = ips[0].String()
+		}
+		log.Printf("VPN server address: %s → IP: %s", serverAddr, tunServerIP)
+	}
+
 	cmd := exec.CommandContext(tunCtx, tun2socksPath,
 		"-device", "tun://IranUnlocked",
 		"-proxy", fmt.Sprintf("socks5://127.0.0.1:%d", socksPort),
 		"-interface", "auto",
 		"-loglevel", "warn",
 	)
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
+	}
 
 	if err := cmd.Start(); err != nil {
 		cancel()
@@ -98,26 +118,56 @@ func stopTUN() {
 	log.Println("TUN stopped")
 }
 
+// getDefaultGateway finds the current default gateway IP.
+func getDefaultGateway() string {
+	cmd := exec.Command("route", "print", "0.0.0.0")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	// Parse "route print 0.0.0.0" output to find default gateway
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		// Look for lines like: 0.0.0.0  0.0.0.0  192.168.1.1  192.168.1.100  25
+		fields := strings.Fields(line)
+		if len(fields) >= 4 && fields[0] == "0.0.0.0" && fields[1] == "0.0.0.0" {
+			gw := fields[2]
+			if net.ParseIP(gw) != nil && gw != "0.0.0.0" {
+				return gw
+			}
+		}
+	}
+	return ""
+}
+
+var origGateway string
+
 // configureRoutes sets up Windows routing table to send traffic through TUN.
 func configureRoutes() error {
-	// Add routes via netsh:
-	// 1. Route the VPN server IP directly through the original gateway (bypass)
-	// 2. Set TUN adapter as default gateway for everything else
-
-	// Get original default gateway
-	// netsh interface ip show route | find "0.0.0.0/0"
-	// Then add:
-	// route add <vpn-server-ip> mask 255.255.255.255 <original-gw>
-	// netsh interface ip add route 0.0.0.0/1 "IranUnlocked" 10.0.0.1
-	// netsh interface ip add route 128.0.0.0/1 "IranUnlocked" 10.0.0.1
+	// Get original default gateway BEFORE adding TUN routes
+	origGateway = getDefaultGateway()
+	log.Printf("original gateway: %s", origGateway)
 
 	cmds := [][]string{
+		// Set IP address on TUN adapter
 		{"netsh", "interface", "ip", "set", "address", "IranUnlocked", "static", "10.0.0.2", "255.255.255.0", "10.0.0.1"},
-		{"route", "add", "0.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "5"},
-		{"route", "add", "128.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "5"},
 	}
+
+	// Bypass VPN server through original gateway (CRITICAL — prevents routing loop)
+	if tunServerIP != "" && origGateway != "" {
+		cmds = append(cmds, []string{"route", "add", tunServerIP, "mask", "255.255.255.255", origGateway, "metric", "5"})
+	}
+
+	// Route all traffic through TUN (split into two /1 routes to override default)
+	cmds = append(cmds,
+		[]string{"route", "add", "0.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "5"},
+		[]string{"route", "add", "128.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "5"},
+	)
+
 	for _, args := range cmds {
 		cmd := exec.Command(args[0], args[1:]...)
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 		if out, err := cmd.CombinedOutput(); err != nil {
 			log.Printf("route cmd %v failed: %s %v", args, string(out), err)
 		}
@@ -130,7 +180,14 @@ func restoreRoutes() {
 		{"route", "delete", "0.0.0.0", "mask", "128.0.0.0"},
 		{"route", "delete", "128.0.0.0", "mask", "128.0.0.0"},
 	}
-	for _, args := range cmds {
-		exec.Command(args[0], args[1:]...).Run()
+	// Remove VPN server bypass route
+	if tunServerIP != "" {
+		cmds = append(cmds, []string{"route", "delete", tunServerIP, "mask", "255.255.255.255"})
 	}
+	for _, args := range cmds {
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+		cmd.Run()
+	}
+	tunServerIP = ""
 }

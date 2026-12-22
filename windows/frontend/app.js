@@ -106,6 +106,8 @@ const i18n = {
     clipboard_error: 'دسترسی به کلیپبورد ممکن نشد',
     no_v2ray: 'سرور V2Ray موجود نیست',
     no_openvpn: 'سرور OpenVPN موجود نیست',
+    all: 'همه',
+    n_servers: 'سرور',
     error: 'خطا',
     servers_updated: ' سرور بروزرسانی شد',
     no_sub_added: 'سابی اضافه نشده',
@@ -235,6 +237,8 @@ const i18n = {
     clipboard_error: 'Clipboard access denied',
     no_v2ray: 'No V2Ray servers',
     no_openvpn: 'No OpenVPN servers',
+    all: 'All',
+    n_servers: 'servers',
     error: 'Error',
     servers_updated: ' servers updated',
     no_sub_added: 'No subscriptions added',
@@ -786,6 +790,8 @@ function updateServerCard() {
   }
 }
 
+let serversProtoFilter = 'all'; // 'all' | 'tcp' | 'udp'
+
 function loadServersList() {
   const container = document.getElementById('serversList');
   if (profiles.length === 0) {
@@ -793,53 +799,146 @@ function loadServersList() {
     return;
   }
   const engine = currentProtocol === 'openvpn' ? 'openvpn' : 'xray';
-  const filtered = profiles.filter(p => p.engine === engine);
-  if (filtered.length === 0) {
+  const allEngineProfiles = profiles.filter(p => p.engine === engine);
+  if (allEngineProfiles.length === 0) {
     container.innerHTML = `<div class="empty-msg">${engine === 'openvpn' ? t('no_openvpn') : t('no_v2ray')}</div>`;
     return;
   }
 
-  // Group by protocol — OpenVPN uses openvpn-tcp / openvpn-udp
-  const groups = {};
+  // Count TCP/UDP for OpenVPN tabs
+  let tcpCount = 0, udpCount = 0;
+  if (engine === 'openvpn') {
+    allEngineProfiles.forEach(p => {
+      const pr = (p.protocol || '').toLowerCase();
+      if (pr === 'openvpn-tcp') tcpCount++;
+      else if (pr === 'openvpn-udp') udpCount++;
+      else tcpCount++; // default to TCP
+    });
+  }
+
+  // Filter by selected tab
+  let filtered = allEngineProfiles;
+  if (engine === 'openvpn' && serversProtoFilter !== 'all') {
+    filtered = allEngineProfiles.filter(p => {
+      const pr = (p.protocol || '').toLowerCase();
+      if (serversProtoFilter === 'tcp') return pr === 'openvpn-tcp' || pr === 'openvpn' || pr === '';
+      return pr === 'openvpn-udp';
+    });
+  }
+
+  // Build protocol filter tabs (like Android: All | TCP | UDP)
+  let tabsHtml = '';
+  if (engine === 'openvpn') {
+    const allActive = serversProtoFilter === 'all' ? 'active' : '';
+    const tcpActive = serversProtoFilter === 'tcp' ? 'active' : '';
+    const udpActive = serversProtoFilter === 'udp' ? 'active' : '';
+    tabsHtml = `<div class="srv-tabs">
+      <div class="srv-tab ${allActive}" onclick="setProtoFilter('all')">${t('all')} (${allEngineProfiles.length})</div>
+      <div class="srv-tab ${tcpActive}" onclick="setProtoFilter('tcp')">TCP (${tcpCount})</div>
+      <div class="srv-tab ${udpActive}" onclick="setProtoFilter('udp')">UDP (${udpCount})</div>
+    </div>`;
+  }
+
+  // Group by country
+  const countryGroups = {};
   filtered.forEach(p => {
-    let proto = (p.protocol || engine).toUpperCase();
-    // Format group labels
-    if (proto === 'OPENVPN-TCP') proto = 'OpenVPN TCP';
-    else if (proto === 'OPENVPN-UDP') proto = 'OpenVPN UDP';
-    else if (proto === 'OPENVPN') proto = 'OpenVPN';
-    if (!groups[proto]) groups[proto] = [];
-    groups[proto].push(p);
+    const cc = getCountryCode(p.name, p.country) || 'unknown';
+    if (!countryGroups[cc]) countryGroups[cc] = [];
+    countryGroups[cc].push(p);
   });
 
-  let html = '';
-  for (const [proto, servers] of Object.entries(groups)) {
-    html += `<div class="srv-group">
-      <div class="srv-group-header">
-        <span class="srv-group-name">${proto}</span>
-        <span class="srv-group-count">${servers.length}</span>
-      </div>`;
-    html += servers.map(p => {
-      const cc = getCountryCode(p.name, p.country);
-      const colors = cc ? (countryColors[cc] || ['#333','#555']) : null;
-      const bgStyle = colors ? `background:linear-gradient(135deg,${colors[0]}22,${colors[1]||colors[0]}22);` : '';
-      return `
-      <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')" style="${bgStyle}">
-        <span class="si-flag">${getFlagHTML(p.name, 28, p.country)}</span>
-        <div class="si-info">
-          <div class="si-name">${escHTML(p.name)}</div>
-          <div class="si-detail">${proto}</div>
+  // Country display names
+  const countryDisplayNames = {
+    de: 'آلمان', fr: 'فرانسه', nl: 'هلند', gb: 'بریتانیا', us: 'آمریکا',
+    ca: 'کانادا', se: 'سوئد', fi: 'فنلاند', no: 'نروژ', dk: 'دانمارک',
+    at: 'اتریش', ch: 'سوئیس', be: 'بلژیک', ie: 'ایرلند', es: 'اسپانیا',
+    it: 'ایتالیا', pt: 'پرتغال', pl: 'لهستان', ro: 'رومانی', cz: 'چک',
+    bg: 'بلغارستان', hr: 'کرواسی', hu: 'مجارستان', rs: 'صربستان', ua: 'اوکراین',
+    ru: 'روسیه', tr: 'ترکیه', jp: 'ژاپن', kr: 'کره جنوبی', sg: 'سنگاپور',
+    hk: 'هنگ‌کنگ', in: 'هند', au: 'استرالیا', br: 'برزیل', za: 'آفریقای جنوبی',
+    md: 'مولداوی', lt: 'لیتوانی', lv: 'لتونی', ee: 'استونی', sk: 'اسلواکی',
+    si: 'اسلوونی', is: 'ایسلند', lu: 'لوکزامبورگ', al: 'آلبانی', kz: 'قزاقستان',
+    unknown: 'نامشخص'
+  };
+  const countryDisplayNamesEn = {
+    de: 'Germany', fr: 'France', nl: 'Netherlands', gb: 'United Kingdom', us: 'United States',
+    ca: 'Canada', se: 'Sweden', fi: 'Finland', no: 'Norway', dk: 'Denmark',
+    at: 'Austria', ch: 'Switzerland', be: 'Belgium', ie: 'Ireland', es: 'Spain',
+    it: 'Italy', pt: 'Portugal', pl: 'Poland', ro: 'Romania', cz: 'Czech Republic',
+    bg: 'Bulgaria', hr: 'Croatia', hu: 'Hungary', rs: 'Serbia', ua: 'Ukraine',
+    ru: 'Russia', tr: 'Turkey', jp: 'Japan', kr: 'South Korea', sg: 'Singapore',
+    hk: 'Hong Kong', in: 'India', au: 'Australia', br: 'Brazil', za: 'South Africa',
+    md: 'Moldova', lt: 'Lithuania', lv: 'Latvia', ee: 'Estonia', sk: 'Slovakia',
+    si: 'Slovenia', is: 'Iceland', lu: 'Luxembourg', al: 'Albania', kz: 'Kazakhstan',
+    unknown: 'Unknown'
+  };
+
+  // Sort countries by server count (descending)
+  const sortedCountries = Object.keys(countryGroups).sort((a, b) =>
+    countryGroups[b].length - countryGroups[a].length
+  );
+
+  // Build country groups HTML
+  let html = tabsHtml;
+  html += `<div class="srv-total">${currentLang === 'fa' ? 'مجموع سرورها' : 'Total servers'}: ${filtered.length}</div>`;
+
+  sortedCountries.forEach(cc => {
+    const servers = countryGroups[cc];
+    const countryName = currentLang === 'fa'
+      ? (countryDisplayNames[cc] || cc.toUpperCase())
+      : (countryDisplayNamesEn[cc] || cc.toUpperCase());
+    const colors = countryColors[cc] || ['#444', '#666'];
+    const bgGrad = `background:linear-gradient(135deg,${colors[0]}33,${colors[1]||colors[0]}33);`;
+
+    html += `<div class="country-group" id="cg-${cc}">
+      <div class="country-header" onclick="toggleCountryGroup('${cc}')" style="${bgGrad}">
+        <span class="ch-expand">▸</span>
+        <span class="ch-flag">${getFlagHTML('', 36, cc)}</span>
+        <div class="ch-info">
+          <div class="ch-name">${countryName}</div>
+          <div class="ch-count">${servers.length} ${t('n_servers')}</div>
         </div>
-        <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">
-          <span class="ping-loading"></span>
-        </span>
-      </div>`;
-    }).join('');
-    html += '</div>';
-  }
+        <span class="ch-ping" id="cpng-${cc}">—</span>
+      </div>
+      <div class="country-servers" id="cs-${cc}" style="display:none;">`;
+
+    servers.forEach(p => {
+      html += `
+        <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
+          <div class="si-info">
+            <div class="si-name">${escHTML(p.name)}</div>
+            <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
+          </div>
+          <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">
+            <span class="ping-loading"></span>
+          </span>
+        </div>`;
+    });
+
+    html += '</div></div>';
+  });
+
   container.innerHTML = html;
 
   // Ping all servers
   pingAllServers(filtered);
+}
+
+function setProtoFilter(filter) {
+  serversProtoFilter = filter;
+  loadServersList();
+}
+
+function toggleCountryGroup(cc) {
+  const el = document.getElementById('cs-' + cc);
+  const header = document.querySelector('#cg-' + cc + ' .ch-expand');
+  if (el.style.display === 'none') {
+    el.style.display = 'block';
+    if (header) header.textContent = '▾';
+  } else {
+    el.style.display = 'none';
+    if (header) header.textContent = '▸';
+  }
 }
 
 function selectServer(id) {

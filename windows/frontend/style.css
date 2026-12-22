@@ -447,8 +447,24 @@ body.state-connecting .status-text { color: var(--mid); }
 .toggle input:checked + .slider { background: var(--good); }
 .toggle input:checked + .slider::before { transform: translateX(20px); background: #fff; }
 
-/* ========== SERVER LIST ITEM ========== */
-/* Server Groups */
+/* ========== SERVER LIST ========== */
+/* Protocol filter tabs (All | TCP | UDP) */
+.srv-tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+.srv-tab { padding: 6px 16px; border-radius: 20px; font-size: 13px; cursor: pointer; background: var(--card); color: var(--text2); transition: all 0.2s; }
+.srv-tab.active { background: var(--accent); color: #fff; }
+.srv-total { text-align: center; font-size: 12px; color: var(--text2); margin-bottom: 12px; direction: rtl; }
+/* Country group */
+.country-group { margin-bottom: 8px; border-radius: 12px; overflow: hidden; }
+.country-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; border-radius: 12px; transition: background 0.2s; direction: rtl; }
+.country-header:hover { filter: brightness(1.1); }
+.ch-expand { font-size: 14px; color: var(--text2); transition: transform 0.2s; min-width: 16px; }
+.ch-flag { flex-shrink: 0; }
+.ch-info { flex: 1; text-align: right; }
+.ch-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.ch-count { font-size: 11px; color: var(--text2); }
+.ch-ping { font-size: 11px; color: var(--good); direction: ltr; min-width: 50px; text-align: left; }
+.country-servers { padding: 0 8px 8px; }
+/* Legacy server groups */
 .srv-group { margin-bottom: 14px; }
 .srv-group-header {
   display: flex; align-items: center; gap: 8px;

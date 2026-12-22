@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/IranUnlocked/IranUnlocked/windows/internal/cfgcrypt"
 	"github.com/IranUnlocked/IranUnlocked/windows/internal/store"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -60,11 +61,14 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		return fmt.Errorf("already connected")
 	}
 
+	// Decrypt config if needed
+	configText := cfgcrypt.Open(profile.Config)
+
 	// Write config to temp file
 	configDir := filepath.Join(dataDir, "configs")
 	os.MkdirAll(configDir, 0755)
 	configPath := filepath.Join(configDir, profile.ID+".ovpn")
-	if err := os.WriteFile(configPath, []byte(profile.Config), 0644); err != nil {
+	if err := os.WriteFile(configPath, []byte(configText), 0644); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
 	}
 
@@ -101,7 +105,7 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 
 	// Ensure all traffic is routed through VPN — if the config doesn't
 	// already contain redirect-gateway, add it so the IP actually changes.
-	cfgLower := strings.ToLower(profile.Config)
+	cfgLower := strings.ToLower(configText)
 	if !strings.Contains(cfgLower, "redirect-gateway") {
 		args = append(args, "--redirect-gateway", "def1")
 	}
