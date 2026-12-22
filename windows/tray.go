@@ -17,9 +17,9 @@ var (
 )
 
 // startTray initialises the system-tray icon without blocking.
-// Uses Register so the Wails event loop stays on the main thread.
+// Run systray.Run in a goroutine so it doesn't block Wails main thread.
 func (a *App) startTray() {
-	systray.Register(a.onTrayReady, nil)
+	go systray.Run(a.onTrayReady, func() {})
 }
 
 func (a *App) onTrayReady() {
