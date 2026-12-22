@@ -17,16 +17,31 @@ import (
 var assets embed.FS
 
 func main() {
-	// Setup log file next to executable
+	// Setup log file — try next to exe first, fallback to AppData
 	exe, _ := os.Executable()
 	logPath := filepath.Join(filepath.Dir(exe), "log.txt")
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		// Fallback: write to AppData
+		appData := os.Getenv("APPDATA")
+		if appData == "" {
+			appData = os.Getenv("TEMP")
+		}
+		if appData != "" {
+			logDir := filepath.Join(appData, "IranUnlocked")
+			os.MkdirAll(logDir, 0755)
+			logPath = filepath.Join(logDir, "log.txt")
+			logFile, err = os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+		}
+	}
 	if err == nil {
 		log.SetOutput(io.MultiWriter(os.Stderr, logFile))
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 		defer logFile.Close()
+		log.Printf("IranUnlocked starting... (log at %s)", logPath)
+	} else {
+		log.Printf("IranUnlocked starting... (log file failed: %v)", err)
 	}
-	log.Println("IranUnlocked starting...")
 
 	app := NewApp()
 
