@@ -2,6 +2,10 @@ package main
 
 import (
 	"embed"
+	"io"
+	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -13,6 +17,17 @@ import (
 var assets embed.FS
 
 func main() {
+	// Setup log file next to executable
+	exe, _ := os.Executable()
+	logPath := filepath.Join(filepath.Dir(exe), "log.txt")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err == nil {
+		log.SetOutput(io.MultiWriter(os.Stderr, logFile))
+		log.SetFlags(log.LstdFlags | log.Lshortfile)
+		defer logFile.Close()
+	}
+	log.Println("IranUnlocked starting...")
+
 	app := NewApp()
 
 	err := wails.Run(&options.App{

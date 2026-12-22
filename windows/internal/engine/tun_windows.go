@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 )
 
 func findTun2Socks() string {
@@ -88,6 +89,27 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 			log.Printf("tun2socks exited: %v", err)
 		}
 	}()
+
+	// Wait for TUN adapter to be created by tun2socks
+	log.Println("waiting for TUN adapter to come up...")
+	adapterReady := false
+	for i := 0; i < 30; i++ { // up to 6 seconds
+		time.Sleep(200 * time.Millisecond)
+		ifaces, _ := net.Interfaces()
+		for _, iface := range ifaces {
+			if strings.Contains(strings.ToLower(iface.Name), "iranunlocked") || strings.Contains(strings.ToLower(iface.Name), "tun") {
+				log.Printf("TUN adapter found: %s", iface.Name)
+				adapterReady = true
+				break
+			}
+		}
+		if adapterReady {
+			break
+		}
+	}
+	if !adapterReady {
+		log.Println("WARNING: TUN adapter not detected yet, proceeding anyway")
+	}
 
 	// Configure routing: set the TUN adapter as default gateway
 	if err := configureRoutes(); err != nil {
