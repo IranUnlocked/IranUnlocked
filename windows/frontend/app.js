@@ -1938,28 +1938,11 @@ function getFlagHTML(name, size, country) {
   size = size || 32;
   const cc = getCountryCode(name, country);
   if (!cc) return `<span class="flag-circle flag-globe" style="width:${size}px;height:${size}px;font-size:${size*0.6}px">🌐</span>`;
-  const colors = countryColors[cc] || ['#666','#999'];
-  const r = size / 2;
-  const cid = 'fc' + (++_flagId);
-  // Flags with vertical stripes (most are horizontal)
-  const verticalFlags = new Set(['fr','it','ie','be','ad','ro','md','ci','cm','ml','td','gn','sn','mg','mx','gt','pe','ca','ng']);
-  const isVertical = verticalFlags.has(cc);
-  let svg;
-  if (colors.length >= 3) {
-    const n = Math.min(colors.length, 3);
-    let rects;
-    if (isVertical) {
-      const w = (size/n).toFixed(1);
-      rects = colors.slice(0,n).map((c,i) => `<rect x="${(size*i/n).toFixed(1)}" width="${w}" height="${size}" fill="${c}"/>`).join('');
-    } else {
-      const h = (size/n).toFixed(1);
-      rects = colors.slice(0,n).map((c,i) => `<rect y="${(size*i/n).toFixed(1)}" width="${size}" height="${h}" fill="${c}"/>`).join('');
-    }
-    svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><clipPath id="${cid}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs><g clip-path="url(#${cid})">${rects}</g><circle cx="${r}" cy="${r}" r="${r-0.5}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/></svg>`;
-  } else {
-    svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><clipPath id="${cid}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs><g clip-path="url(#${cid})"><rect width="${size}" height="${r}" fill="${colors[0]}"/><rect y="${r}" width="${size}" height="${r}" fill="${colors[1]}"/></g><circle cx="${r}" cy="${r}" r="${r-0.5}" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/></svg>`;
-  }
-  return `<span class="flag-circle" style="width:${size}px;height:${size}px">${svg}</span>`;
+  // Use real flag images from flagcdn.com (w80 = 80px wide, good quality for our sizes)
+  const imgSize = size <= 24 ? 40 : 80;
+  const imgUrl = `https://flagcdn.com/w${imgSize}/${cc}.png`;
+  const img2x = `https://flagcdn.com/w${imgSize*2}/${cc}.png`;
+  return `<span class="flag-circle" style="width:${size}px;height:${size}px;overflow:hidden;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#222"><img src="${imgUrl}" srcset="${img2x} 2x" alt="${cc}" style="width:${size*1.4}px;height:auto;min-height:${size}px;object-fit:cover" onerror="this.style.display='none';this.parentElement.innerHTML='🌐'"/></span>`;
 }
 
 // Kept for backward compat but prefer getFlagHTML
