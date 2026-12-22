@@ -39,12 +39,12 @@ func (a *App) onTrayReady() {
 	mQuit := systray.AddMenuItem("خروج / Quit", "Quit Application")
 
 	// Click handlers — set after menu items are added
-	// Left click: show window. Right click: default behavior shows menu automatically.
 	systray.SetOnClick(func(menu systray.IMenu) {
-		runtime.WindowShow(a.ctx)
+		menu.ShowMenu()
 	})
-	// Do NOT set SetOnRClick — the default right-click behavior shows the menu.
-	// Setting it overrides the default and menu.ShowMenu() has issues with RunWithExternalLoop.
+	systray.SetOnRClick(func(menu systray.IMenu) {
+		menu.ShowMenu()
+	})
 	systray.SetOnDClick(func(menu systray.IMenu) {
 		runtime.WindowShow(a.ctx)
 	})
