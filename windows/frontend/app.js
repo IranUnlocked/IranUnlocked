@@ -1378,17 +1378,19 @@ function renderSubs() {
   const userSubs = subscriptions.filter(s => !s.hidden);
   let html = '';
 
-  // Default subs (hidden, built-in)
+  // Default subs (hidden, built-in) — update + enable/disable toggle, NO delete
   const defaultSubs = subscriptions.filter(s => s.hidden && !freeSubs.some(fs => fs.url === s.url));
   for (const s of defaultSubs) {
+    const isEnabled = s.enabled !== false;
     html += `
     <div class="sub-item">
       <span class="sub-name">${escHTML(s.name)}</span>
       <button class="sub-update-btn" onclick="updateSub('${s.id}')">${t('update')}</button>
+      <div class="toggle-switch ${isEnabled ? 'on' : ''}" onclick="toggleDefaultSub('${s.id}', this)"></div>
     </div>`;
   }
 
-  // User subs
+  // User subs — update + delete, NO toggle (always enabled)
   for (const s of userSubs) {
     html += `
     <div class="sub-item">
@@ -1422,6 +1424,18 @@ async function toggleFreeSub(url, el) {
     const enabled = await window.go.main.App.ToggleFreeSub(url);
     el.classList.toggle('on', enabled);
     // Reload subs and profiles after a short delay (backend fetches in background)
+    setTimeout(async () => {
+      await loadSubs();
+      await loadProfiles();
+      renderSubs();
+    }, enabled ? 3000 : 500);
+  } catch (_) {}
+}
+
+async function toggleDefaultSub(id, el) {
+  try {
+    const enabled = await window.go.main.App.ToggleSubscription(id);
+    el.classList.toggle('on', enabled);
     setTimeout(async () => {
       await loadSubs();
       await loadProfiles();

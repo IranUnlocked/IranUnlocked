@@ -384,6 +384,18 @@ func (a *App) DeleteSubscription(subID string) bool {
 	return a.store.DeleteSubscription(subID)
 }
 
+// ToggleSubscription toggles a default subscription on/off. Returns new enabled state.
+func (a *App) ToggleSubscription(subID string) bool {
+	enabled := a.store.ToggleSubscription(subID)
+	if enabled {
+		// Re-fetch profiles in background
+		go func() {
+			a.refreshAllSubs()
+		}()
+	}
+	return enabled
+}
+
 // ---------- Settings ----------
 
 type Settings struct {

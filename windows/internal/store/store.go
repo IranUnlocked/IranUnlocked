@@ -22,10 +22,11 @@ type Profile struct {
 }
 
 type Subscription struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	URL    string `json:"url"`
-	Hidden bool   `json:"hidden"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Hidden  bool   `json:"hidden"`
+	Enabled *bool  `json:"enabled,omitempty"` // nil or true = enabled, false = disabled
 }
 
 type Store struct {
@@ -167,6 +168,24 @@ func (s *Store) DeleteSubscription(id string) bool {
 			s.ReplaceSubProfiles(id, nil)
 			s.Save()
 			return true
+		}
+	}
+	return false
+}
+
+// ToggleSubscription toggles a subscription's enabled state. Returns the new enabled state.
+func (s *Store) ToggleSubscription(id string) bool {
+	for i, sub := range s.Subscriptions {
+		if sub.ID == id {
+			wasEnabled := sub.Enabled == nil || *sub.Enabled
+			newEnabled := !wasEnabled
+			s.Subscriptions[i].Enabled = &newEnabled
+			if !newEnabled {
+				// Remove profiles when disabled
+				s.ReplaceSubProfiles(id, nil)
+			}
+			s.Save()
+			return newEnabled
 		}
 	}
 	return false

@@ -280,7 +280,7 @@ func streamSettings(p ParsedConfig) map[string]interface{} {
 	s := map[string]interface{}{}
 
 	if p.Protocol == "shadowsocks" {
-		s["network"] = "raw"
+		s["network"] = "tcp"
 		return s
 	}
 
@@ -304,7 +304,7 @@ func streamSettings(p ParsedConfig) map[string]interface{} {
 
 	switch p.Network {
 	case "tcp":
-		s["network"] = "raw"
+		s["network"] = "tcp"
 		if p.HeaderType == "http" {
 			headers := map[string]interface{}{}
 			if p.Host != "" {
@@ -314,7 +314,7 @@ func streamSettings(p ParsedConfig) map[string]interface{} {
 			if path == "" {
 				path = "/"
 			}
-			s["rawSettings"] = map[string]interface{}{
+			s["tcpSettings"] = map[string]interface{}{
 				"header": map[string]interface{}{
 					"type": "http",
 					"request": map[string]interface{}{
