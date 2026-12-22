@@ -16,6 +16,9 @@ let freeSubsEnabled = false;
 let freeSubs = []; // individual free subs list
 const pingCache = {}; // { serverID: { ms: number, time: timestamp } }
 const PING_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+let sortByPing = false;
+let autoConnectMode = 'first'; // 'first' | 'best'
+let isPingingAll = false;
 
 // ========== i18n ==========
 const i18n = {
@@ -150,6 +153,22 @@ const i18n = {
     cred_save: 'ذخیره و اتصال',
     cred_cancel: 'لغو',
     auth_failed: 'خطای احراز هویت — لطفاً نام کاربری و رمز عبور را بررسی کنید',
+    first_responder: 'اولین پاسخ',
+    best_ping: 'بهترین پینگ',
+    ping_all: 'پینگ همه',
+    sort_by_ping: 'مرتب‌سازی بر اساس پینگ',
+    sort_default: 'ترتیب پیش‌فرض',
+    refresh_servers: 'بروزرسانی سرورها',
+    delete_failed: 'حذف سرورهای خراب',
+    delete_all_servers: 'حذف همه سرورها',
+    delete_server: 'حذف سرور',
+    no_failed: 'سرور خرابی یافت نشد',
+    deleted_n: '{0} سرور حذف شد',
+    pinging: 'در حال پینگ...',
+    auto_first: 'اولین سرور پاسخ‌دهنده',
+    auto_best: 'بهترین پینگ',
+    connecting_auto: 'اتصال خودکار...',
+    no_responding: 'هیچ سروری پاسخ نداد',
   },
   en: {
     disconnected: 'Disconnected',
@@ -280,6 +299,22 @@ const i18n = {
     cred_save: 'Save & Connect',
     cred_cancel: 'Cancel',
     auth_failed: 'Authentication failed — please check your credentials',
+    first_responder: 'First Responder',
+    best_ping: 'Best Ping',
+    ping_all: 'Ping All',
+    sort_by_ping: 'Sort by Ping',
+    sort_default: 'Default Order',
+    refresh_servers: 'Refresh Servers',
+    delete_failed: 'Delete Failed',
+    delete_all_servers: 'Delete All',
+    delete_server: 'Delete Server',
+    no_failed: 'No failed servers found',
+    deleted_n: '{0} servers deleted',
+    pinging: 'Pinging...',
+    auto_first: 'First responding server',
+    auto_best: 'Best ping server',
+    connecting_auto: 'Auto connecting...',
+    no_responding: 'No servers responded',
   }
 };
 
@@ -870,7 +905,7 @@ function loadServersList() {
       const pr = (p.protocol || '').toLowerCase();
       if (pr === 'openvpn-tcp') tcpCount++;
       else if (pr === 'openvpn-udp') udpCount++;
-      else tcpCount++; // default to TCP
+      else tcpCount++;
     });
   }
 
@@ -884,13 +919,33 @@ function loadServersList() {
     });
   }
 
-  // Build protocol filter tabs (like Android: All | TCP | UDP)
-  let tabsHtml = '';
+  // --- Header: Ping ⚡ + More ⋮ buttons ---
+  let html = `<div class="srv-header">
+    <button class="srv-hdr-btn" onclick="pingAllBtn()" title="${t('ping_all')}" id="pingAllBtn">
+      ${isPingingAll ? '<span class="ping-loading"></span>' : '⚡'}
+    </button>
+    <button class="srv-hdr-btn" onclick="showServersMenu()" title="${t('settings')}">⋮</button>
+  </div>`;
+
+  // --- Auto-connect card ---
+  html += `<div class="auto-connect-card">
+    <div class="ac-title">${t('auto_connect')}</div>
+    <div class="ac-chips">
+      <button class="ac-chip ${autoConnectMode === 'first' ? 'active' : ''}" onclick="doAutoConnect('first')">
+        🚀 ${t('first_responder')}
+      </button>
+      <button class="ac-chip ${autoConnectMode === 'best' ? 'active' : ''}" onclick="doAutoConnect('best')">
+        📡 ${t('best_ping')}
+      </button>
+    </div>
+  </div>`;
+
+  // --- Protocol filter tabs ---
   if (engine === 'openvpn') {
     const allActive = serversProtoFilter === 'all' ? 'active' : '';
     const tcpActive = serversProtoFilter === 'tcp' ? 'active' : '';
     const udpActive = serversProtoFilter === 'udp' ? 'active' : '';
-    tabsHtml = `<div class="srv-tabs">
+    html += `<div class="srv-tabs">
       <div class="srv-tab ${allActive}" onclick="setProtoFilter('all')">${t('all')} (${allEngineProfiles.length})</div>
       <div class="srv-tab ${tcpActive}" onclick="setProtoFilter('tcp')">TCP (${tcpCount})</div>
       <div class="srv-tab ${udpActive}" onclick="setProtoFilter('udp')">UDP (${udpCount})</div>
@@ -899,7 +954,13 @@ function loadServersList() {
 
   // Group by country
   const countryGroups = {};
+  const failedServers = [];
   filtered.forEach(p => {
+    const cached = pingCache[p.id];
+    if (cached && cached.ms === -1) {
+      failedServers.push(p);
+      return;
+    }
     const cc = getCountryCode(p.name, p.country) || 'unknown';
     if (!countryGroups[cc]) countryGroups[cc] = [];
     countryGroups[cc].push(p);
@@ -931,13 +992,18 @@ function loadServersList() {
     unknown: 'Unknown'
   };
 
-  // Sort countries by server count (descending)
-  const sortedCountries = Object.keys(countryGroups).sort((a, b) =>
-    countryGroups[b].length - countryGroups[a].length
-  );
+  // Sort countries: by best ping if sortByPing, else by server count
+  const sortedCountries = Object.keys(countryGroups).sort((a, b) => {
+    if (a === 'unknown') return 1;
+    if (b === 'unknown') return -1;
+    if (sortByPing) {
+      const bestA = getBestPing(countryGroups[a]);
+      const bestB = getBestPing(countryGroups[b]);
+      return bestA - bestB;
+    }
+    return countryGroups[b].length - countryGroups[a].length;
+  });
 
-  // Build country groups HTML
-  let html = tabsHtml;
   html += `<div class="srv-total">${currentLang === 'fa' ? 'مجموع سرورها' : 'Total servers'}: ${filtered.length}</div>`;
 
   sortedCountries.forEach(cc => {
@@ -947,6 +1013,8 @@ function loadServersList() {
       : (countryDisplayNamesEn[cc] || cc.toUpperCase());
     const colors = countryColors[cc] || ['#444', '#666'];
     const bgGrad = `background:linear-gradient(135deg,${colors[0]}33,${colors[1]||colors[0]}33);`;
+    const bestMs = getBestPing(servers);
+    const bestPingStr = bestMs < 99999 ? `${bestMs} ms` : '—';
 
     html += `<div class="country-group" id="cg-${cc}">
       <div class="country-header" onclick="toggleCountryGroup('${cc}')" style="${bgGrad}">
@@ -954,15 +1022,22 @@ function loadServersList() {
         <span class="ch-flag">${getFlagHTML('', 36, cc)}</span>
         <div class="ch-info">
           <div class="ch-name">${countryName}</div>
-          <div class="ch-count">${servers.length} ${t('n_servers')}</div>
+          <div class="ch-count">${servers.length} ${t('n_servers')}${bestMs < 99999 ? '  ·  ' + bestPingStr : ''}</div>
         </div>
-        <span class="ch-ping" id="cpng-${cc}">—</span>
       </div>
       <div class="country-servers" id="cs-${cc}" style="display:none;">`;
 
-    servers.forEach(p => {
+    // Sort servers within country by ping if enabled
+    const sorted = sortByPing ? [...servers].sort((a, b) => {
+      const pa = (pingCache[a.id] && pingCache[a.id].ms > 0) ? pingCache[a.id].ms : 99999;
+      const pb = (pingCache[b.id] && pingCache[b.id].ms > 0) ? pingCache[b.id].ms : 99999;
+      return pa - pb;
+    }) : servers;
+
+    sorted.forEach(p => {
       html += `
-        <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
+        <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}"
+             onclick="selectServer('${p.id}')" oncontextmenu="event.preventDefault();showServerMenu('${p.id}')">
           <div class="si-info">
             <div class="si-name">${escHTML(p.name)}</div>
             <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
@@ -976,10 +1051,166 @@ function loadServersList() {
     html += '</div></div>';
   });
 
-  container.innerHTML = html;
+  // Failed servers section
+  if (failedServers.length > 0) {
+    html += `<div class="country-group failed-group">
+      <div class="country-header failed-header" onclick="toggleCountryGroup('__failed')">
+        <span class="ch-expand" id="cg-__failed-arrow">▸</span>
+        <div class="ch-info">
+          <div class="ch-name" style="color:var(--bad)">⚠ ${currentLang === 'fa' ? 'سرورهای ناموفق' : 'Failed Servers'} (${failedServers.length})</div>
+        </div>
+      </div>
+      <div class="country-servers" id="cs-__failed" style="display:none;">`;
+    failedServers.forEach(p => {
+      html += `
+        <div class="server-item failed" onclick="selectServer('${p.id}')" oncontextmenu="event.preventDefault();showServerMenu('${p.id}')">
+          <div class="si-info">
+            <div class="si-name">${escHTML(p.name)}</div>
+            <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
+          </div>
+          <span class="si-ping timeout">✕</span>
+        </div>`;
+    });
+    html += '</div></div>';
+  }
 
-  // Ping all servers
+  container.innerHTML = html;
   pingAllServers(filtered);
+}
+
+function getBestPing(servers) {
+  let best = 99999;
+  for (const s of servers) {
+    const c = pingCache[s.id];
+    if (c && c.ms > 0 && c.ms < best) best = c.ms;
+  }
+  return best;
+}
+
+// Server context menu (right-click)
+function showServerMenu(id) {
+  const p = profiles.find(x => x.id === id);
+  if (!p) return;
+  // Simple confirm dialog for delete
+  if (confirm(t('delete_server') + ': ' + (p.name || id) + '?')) {
+    window.go.main.App.DeleteProfile(id).then(() => {
+      profiles = profiles.filter(x => x.id !== id);
+      delete pingCache[id];
+      loadServersList();
+    });
+  }
+}
+
+// Servers page more menu
+function showServersMenu() {
+  const items = [
+    sortByPing ? t('sort_default') : t('sort_by_ping'),
+    t('refresh_servers'),
+    t('delete_failed'),
+  ];
+  const choice = prompt(items.map((s,i) => (i+1)+'. '+s).join('\n'));
+  if (!choice) return;
+  const n = parseInt(choice);
+  if (n === 1) { sortByPing = !sortByPing; loadServersList(); }
+  else if (n === 2) { refreshAllServers(); }
+  else if (n === 3) { deleteFailedServers(); }
+}
+
+async function refreshAllServers() {
+  showToast(t('updating'));
+  try {
+    await window.go.main.App.RefreshAllSubscriptions();
+    profiles = await window.go.main.App.GetProfiles() || [];
+    // Clear ping cache so fresh pings happen
+    Object.keys(pingCache).forEach(k => delete pingCache[k]);
+    loadServersList();
+    showToast(t('servers_updated'));
+  } catch (e) {
+    showToast(t('update_error'));
+  }
+}
+
+async function deleteFailedServers() {
+  const failedIDs = [];
+  for (const p of profiles) {
+    const c = pingCache[p.id];
+    if (c && c.ms === -1) failedIDs.push(p.id);
+  }
+  if (failedIDs.length === 0) {
+    showToast(t('no_failed'));
+    return;
+  }
+  const count = await window.go.main.App.DeleteFailedProfiles(failedIDs);
+  profiles = await window.go.main.App.GetProfiles() || [];
+  failedIDs.forEach(id => delete pingCache[id]);
+  loadServersList();
+  showToast(t('deleted_n').replace('{0}', count));
+}
+
+// Ping all button
+async function pingAllBtn() {
+  if (isPingingAll) return;
+  isPingingAll = true;
+  const btn = document.getElementById('pingAllBtn');
+  if (btn) btn.innerHTML = '<span class="ping-loading"></span>';
+  // Clear cache to force re-ping
+  Object.keys(pingCache).forEach(k => delete pingCache[k]);
+  const engine = currentProtocol === 'openvpn' ? 'openvpn' : 'xray';
+  const engineProfiles = profiles.filter(p => p.engine === engine);
+  await pingAllServers(engineProfiles);
+  isPingingAll = false;
+  if (btn) btn.textContent = '⚡';
+  // Rebuild to update best ping in country headers
+  loadServersList();
+}
+
+// Auto-connect: first responder or best ping
+async function doAutoConnect(mode) {
+  autoConnectMode = mode;
+  const engine = currentProtocol === 'openvpn' ? 'openvpn' : 'xray';
+  const engineProfiles = profiles.filter(p => p.engine === engine);
+  if (engineProfiles.length === 0) { showToast(t('no_server_to_connect')); return; }
+
+  showToast(t('connecting_auto'));
+  closePage('serversPage');
+
+  if (mode === 'first') {
+    // First responder: ping one by one, connect to first that responds
+    for (const p of engineProfiles) {
+      try {
+        const ms = await window.go.main.App.PingProfile(p.id);
+        pingCache[p.id] = { ms, time: Date.now() };
+        if (ms > 0) {
+          selectedServerID = p.id;
+          updateServerCard();
+          toggleConnect();
+          return;
+        }
+      } catch (_) {
+        pingCache[p.id] = { ms: -1, time: Date.now() };
+      }
+    }
+    showToast(t('no_responding'));
+  } else {
+    // Best ping: ping all, pick lowest
+    Object.keys(pingCache).forEach(k => delete pingCache[k]);
+    await pingAllServers(engineProfiles);
+    let bestID = null, bestMs = 99999;
+    for (const p of engineProfiles) {
+      const c = pingCache[p.id];
+      if (c && c.ms > 0 && c.ms < bestMs) {
+        bestMs = c.ms;
+        bestID = p.id;
+      }
+    }
+    if (bestID) {
+      selectedServerID = bestID;
+      updateServerCard();
+      toggleConnect();
+    } else {
+      showToast(t('no_responding'));
+    }
+  }
 }
 
 function setProtoFilter(filter) {

@@ -312,6 +312,27 @@ func (a *App) DeleteProfile(id string) bool {
 	return a.store.DeleteProfile(id)
 }
 
+// DeleteFailedProfiles removes all profiles that had a failed ping (-2 delay).
+func (a *App) DeleteFailedProfiles(failedIDs []string) int {
+	count := 0
+	for _, id := range failedIDs {
+		if a.store.DeleteProfile(id) {
+			count++
+		}
+	}
+	if count > 0 {
+		runtime.EventsEmit(a.ctx, "profiles:updated", true)
+	}
+	return count
+}
+
+// RefreshAllSubscriptions re-fetches all subscriptions and classifies servers.
+func (a *App) RefreshAllSubscriptions() SubResult {
+	a.refreshAllSubs()
+	a.ClassifyServers()
+	return SubResult{OK: true, Message: "بروزرسانی انجام شد"}
+}
+
 // ---------- Subscriptions ----------
 
 type SubResult struct {

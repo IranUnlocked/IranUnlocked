@@ -755,3 +755,43 @@ body.theme-light .proto-btn { background: rgba(200,100,100,0.1); }
   transition: opacity 0.3s; z-index: 500;
 }
 .toast.show { opacity: 1; }
+
+/* ========== SERVER PAGE HEADER ========== */
+.srv-header {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 4px 8px 8px;
+}
+.srv-hdr-btn {
+  background: var(--card2); border: none; color: var(--text);
+  width: 36px; height: 36px; border-radius: 50%;
+  font-size: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.srv-hdr-btn:hover { background: var(--card); }
+
+/* ========== AUTO-CONNECT CARD ========== */
+.auto-connect-card {
+  background: linear-gradient(135deg, var(--primary)22, var(--accent)22);
+  border: 1px solid var(--primary)44;
+  border-radius: 14px; padding: 14px 16px; margin: 0 0 10px;
+}
+.ac-title {
+  font-size: 13px; font-weight: 700; color: var(--text);
+  margin-bottom: 10px;
+}
+.ac-chips { display: flex; gap: 8px; }
+.ac-chip {
+  flex: 1; padding: 10px 8px; border-radius: 10px;
+  background: var(--card); border: 1.5px solid transparent;
+  color: var(--text); font-size: 12px; font-weight: 700;
+  cursor: pointer; text-align: center;
+  font-family: inherit;
+  transition: border-color 0.2s, background 0.2s;
+}
+.ac-chip:hover { border-color: var(--primary)88; }
+.ac-chip.active { border-color: var(--primary); background: var(--primary)22; }
+
+/* ========== FAILED SERVERS ========== */
+.failed-group { border: 1px solid var(--bad)44; }
+.failed-header { background: var(--bad)11 !important; }
+.server-item.failed { opacity: 0.6; }
