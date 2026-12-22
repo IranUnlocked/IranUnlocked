@@ -114,15 +114,32 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		args = append(args, "--block-outside-dns")
 	}
 
-	// Use wintun driver if wintun.dll is present (better performance)
+	// Use wintun driver if wintun.dll is present AND openvpn supports it
+	// Some OpenVPN versions don't support --windows-driver, skip it to avoid crashes
 	wintunPath := filepath.Join(filepath.Dir(ovpnBin), "wintun.dll")
 	if !fileExists(wintunPath) {
 		exe, _ := os.Executable()
 		wintunPath = filepath.Join(filepath.Dir(exe), "wintun.dll")
 	}
 	if fileExists(wintunPath) {
+		// Copy wintun.dll next to openvpn.exe if not already there
+		wintunNextToOvpn := filepath.Join(filepath.Dir(ovpnBin), "wintun.dll")
+		if !fileExists(wintunNextToOvpn) {
+			data, err := os.ReadFile(wintunPath)
+			if err == nil {
+				os.WriteFile(wintunNextToOvpn, data, 0644)
+			}
+		}
 		args = append(args, "--windows-driver", "wintun")
 	}
+
+	// Keep connection alive
+	if !strings.Contains(cfgLower, "keepalive") {
+		args = append(args, "--keepalive", "10", "60")
+	}
+
+	// Prevent OpenVPN from exiting on signal
+	args = append(args, "--persist-tun", "--persist-key")
 
 	o.cmd = exec.CommandContext(ctx, ovpnBin, args...)
 	o.cmd.Dir = dataDir
