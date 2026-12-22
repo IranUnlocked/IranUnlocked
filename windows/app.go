@@ -537,10 +537,16 @@ func (a *App) FetchWorkerURL() string {
 
 // ---------- Tray / Window ----------
 
-// beforeClose intercepts the window close button — hides to tray instead of quitting.
+// beforeClose intercepts the window close button — asks user what to do.
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
+	// Emit event so frontend shows a dialog
+	runtime.EventsEmit(a.ctx, "close-requested")
+	return true // always prevent — frontend decides
+}
+
+// HideToTray hides the window to system tray
+func (a *App) HideToTray() {
 	runtime.WindowHide(a.ctx)
-	return true // prevent actual close
 }
 
 // ShowWindow is called from systray "Show" action or from JS

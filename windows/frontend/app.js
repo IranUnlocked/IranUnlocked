@@ -438,6 +438,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         showCredDialog(data.profileId);
       }
     });
+    window.runtime.EventsOn('close-requested', () => {
+      showCloseDialog();
+    });
   }
 });
 
@@ -1409,12 +1412,13 @@ async function loadSubs() {
 function renderSubs() {
   const container = document.getElementById('subsList');
 
-  // User-added subs (non-hidden)
-  const userSubs = subscriptions.filter(s => !s.hidden);
+  const isDefault = s => s.hidden || s.id === 'default_v2ray' || s.id === 'default_ovpn';
+  // User-added subs (non-default)
+  const userSubs = subscriptions.filter(s => !isDefault(s));
   let html = '';
 
-  // Default subs (hidden, built-in) — update + enable/disable toggle, NO delete
-  const defaultSubs = subscriptions.filter(s => s.hidden && !freeSubs.some(fs => fs.url === s.url));
+  // Default subs (built-in) — update + enable/disable toggle, NO delete
+  const defaultSubs = subscriptions.filter(s => isDefault(s) && !freeSubs.some(fs => fs.url === s.url));
   for (const s of defaultSubs) {
     const isEnabled = s.enabled !== false;
     html += `
@@ -1768,6 +1772,33 @@ async function sendFeedback() {
 }
 
 // ========== Helpers ==========
+function showCloseDialog() {
+  // Show overlay dialog asking minimize to tray or exit
+  const overlay = document.createElement('div');
+  overlay.id = 'closeDialogOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;';
+  overlay.innerHTML = `
+    <div style="background:#1e1e2e;border-radius:16px;padding:24px;width:300px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.5);">
+      <div style="font-size:18px;font-weight:bold;color:#fff;margin-bottom:16px;">بستن برنامه</div>
+      <div style="font-size:14px;color:#aaa;margin-bottom:20px;">برنامه بسته شود یا به سینی سیستم برود؟</div>
+      <button onclick="closeDialogAction('tray')" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#29b6f6;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">رفتن به سینی سیستم</button>
+      <button onclick="closeDialogAction('exit')" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#f44336;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">خروج کامل</button>
+      <button onclick="closeDialogAction('cancel')" style="width:100%;padding:10px;border:none;border-radius:10px;background:#333;color:#aaa;font-size:14px;cursor:pointer;">انصراف</button>
+    </div>`;
+  document.body.appendChild(overlay);
+}
+
+function closeDialogAction(action) {
+  const overlay = document.getElementById('closeDialogOverlay');
+  if (overlay) overlay.remove();
+  if (action === 'tray') {
+    window.go.main.App.HideToTray();
+  } else if (action === 'exit') {
+    window.go.main.App.QuitApp();
+  }
+  // 'cancel' just closes the dialog
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
