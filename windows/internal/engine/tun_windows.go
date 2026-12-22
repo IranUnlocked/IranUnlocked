@@ -174,6 +174,9 @@ func configureRoutes() error {
 	cmds := [][]string{
 		// Set IP address on TUN adapter
 		{"netsh", "interface", "ip", "set", "address", "IranUnlocked", "static", "10.0.0.2", "255.255.255.0", "10.0.0.1"},
+		// Set DNS on TUN adapter so DNS queries go through the tunnel
+		{"netsh", "interface", "ip", "set", "dns", "IranUnlocked", "static", "1.1.1.1"},
+		{"netsh", "interface", "ip", "add", "dns", "IranUnlocked", "8.8.8.8", "index=2"},
 	}
 
 	// Bypass VPN server through original gateway (CRITICAL — prevents routing loop)
@@ -186,6 +189,9 @@ func configureRoutes() error {
 		[]string{"route", "add", "0.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "5"},
 		[]string{"route", "add", "128.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "5"},
 	)
+
+	// Flush DNS cache so system uses new DNS through tunnel
+	cmds = append(cmds, []string{"ipconfig", "/flushdns"})
 
 	for _, args := range cmds {
 		cmd := exec.Command(args[0], args[1:]...)

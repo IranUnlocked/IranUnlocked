@@ -904,9 +904,12 @@ function updateServerCard() {
   const p = profiles.find(p => p.id === selectedServerID);
   if (p) {
     document.getElementById('serverFlag').innerHTML = getFlagHTML(p.name, 36, p.country);
-    document.getElementById('serverDetail').textContent = p.name;
-    // Color server card with country flag colors
+    // Show only country + protocol, not server name
     const cc = getCountryCode(p.name, p.country);
+    const countryName = cc ? (countryNames[cc] || p.country || '') : '';
+    const proto = (p.protocol || p.engine || '').toUpperCase();
+    document.getElementById('serverDetail').textContent = countryName + (proto ? ' · ' + proto : '');
+    // Color server card with country flag colors
     const colors = cc ? (countryColors[cc] || ['#333','#555']) : ['#333','#555'];
     document.getElementById('serverCard').style.background = `linear-gradient(135deg, ${colors[0]}cc, ${colors[1] || colors[0]}cc)`;
   } else {
@@ -1124,11 +1127,11 @@ function loadServersList() {
     }) : servers;
 
     sorted.forEach(p => {
+      const proto = (p.protocol || engine).replace('openvpn-','').toUpperCase();
       html += `
         <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
           <div class="si-info">
-            <div class="si-name">${escHTML(p.name)}</div>
-            <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
+            <div class="si-name">${proto}</div>
           </div>
           <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">
             <span class="ping-loading"></span>
@@ -1151,11 +1154,11 @@ function loadServersList() {
       </div>
       <div class="country-servers" id="cs-__failed" style="display:none;">`;
     failedServers.forEach(p => {
+      const fProto = (p.protocol || engine).replace('openvpn-','').toUpperCase();
       html += `
         <div class="server-item failed" onclick="selectServer('${p.id}')">
           <div class="si-info">
-            <div class="si-name">${escHTML(p.name)}</div>
-            <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
+            <div class="si-name">${fProto}</div>
           </div>
           <span class="si-ping timeout">✕</span>
           <button class="si-menu-btn" onclick="event.stopPropagation();showServerMenu('${p.id}')">⋮</button>
