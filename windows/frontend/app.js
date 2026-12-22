@@ -14,6 +14,8 @@ let currentTheme = 'dark'; // 'dark' | 'light'
 let statsInterval = null;
 let freeSubsEnabled = false;
 let freeSubs = []; // individual free subs list
+const pingCache = {}; // { serverID: { ms: number, time: timestamp } }
+const PING_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 // ========== i18n ==========
 const i18n = {
@@ -531,22 +533,78 @@ function updateTimer() {
   document.getElementById('timer').textContent = `· ${h}:${m}:${s}`;
 }
 
-// ========== Traffic Stats ==========
+// ========== Traffic Stats (Animated Water + Bars) ==========
+const waterState = { dl: { level: 0, target: 0, phase: 0 }, ul: { level: 0, target: 0, phase: Math.PI }, ping: { phase: 0, envelope: 0.18, color: '#888' } };
+let statsAnimFrame = null;
+
 function updateStats(dl, ul, ping) {
   document.getElementById('dlValue').textContent = formatBytes(dl);
   document.getElementById('ulValue').textContent = formatBytes(ul);
   document.getElementById('pingValue').textContent = ping > 0 ? ping + ' ms' : '— ms';
+  waterState.dl.target = Math.min(dl / 10000000, 1);
+  waterState.ul.target = Math.min(ul / 5000000, 1);
+  waterState.ping.envelope = ping <= 0 ? 0.18 : Math.min(Math.max(ping / 1500, 0.18), 1);
+  waterState.ping.color = ping <= 0 ? '#888' : ping < 400 ? '#1D9E75' : ping < 1000 ? '#EF9F27' : '#E24B4A';
+  if (!statsAnimFrame) statsAnimFrame = requestAnimationFrame(drawStatsFrame);
+}
 
-  const dlWave = document.querySelector('.wave-dl .wave-inner');
-  const ulWave = document.querySelector('.wave-ul .wave-inner');
-  if (dlWave) dlWave.style.width = Math.min(dl / 10000000 * 100, 100) + '%';
-  if (ulWave) ulWave.style.width = Math.min(ul / 5000000 * 100, 100) + '%';
+function drawStatsFrame() {
+  drawWaterCanvas('dlWater', waterState.dl, '#2E7DD1');
+  drawWaterCanvas('ulWater', waterState.ul, '#9C27B0');
+  drawPingCanvas('pingCanvas', waterState.ping);
+  statsAnimFrame = requestAnimationFrame(drawStatsFrame);
+}
 
-  const bars = document.querySelectorAll('#pingBars span');
-  const level = ping <= 0 ? 0 : ping < 50 ? 5 : ping < 100 ? 4 : ping < 200 ? 3 : ping < 400 ? 2 : 1;
-  bars.forEach((bar, i) => {
-    bar.style.background = i < level ? 'var(--ping-color)' : '#333';
-  });
+function drawWaterCanvas(id, ws, baseColor) {
+  const c = document.getElementById(id);
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.offsetWidth; const h = c.offsetHeight;
+  c.width = w * devicePixelRatio; c.height = h * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  ctx.clearRect(0, 0, w, h);
+  ws.level += (ws.target - ws.level) * 0.08;
+  ws.phase += 0.06;
+  const surfaceY = h * (1 - ws.level);
+  const amp = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, surfaceY);
+  for (let x = 0; x <= w; x += 4) {
+    ctx.lineTo(x, surfaceY + amp * Math.sin((x / w) * 4 * Math.PI + ws.phase));
+  }
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+  ctx.fillStyle = baseColor + '55';
+  ctx.fill();
+  // Brighter surface line
+  ctx.beginPath();
+  ctx.moveTo(0, surfaceY);
+  for (let x = 0; x <= w; x += 4) {
+    ctx.lineTo(x, surfaceY + amp * Math.sin((x / w) * 4 * Math.PI + ws.phase));
+  }
+  ctx.strokeStyle = baseColor + 'AA';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function drawPingCanvas(id, ps) {
+  const c = document.getElementById(id);
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.offsetWidth; const h = c.offsetHeight;
+  c.width = w * devicePixelRatio; c.height = h * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  ctx.clearRect(0, 0, w, h);
+  ps.phase += 0.12;
+  const n = 5; const gap = 3; const bw = (w - gap * (n - 1)) / n;
+  ctx.fillStyle = ps.color;
+  for (let i = 0; i < n; i++) {
+    const a = 0.5 + 0.5 * Math.sin(ps.phase + i * 0.9);
+    const bh = Math.max(h * ps.envelope * (0.45 + 0.55 * a), 3);
+    const x = i * (bw + gap);
+    ctx.beginPath();
+    ctx.roundRect(x, h - bh, bw, bh, 2);
+    ctx.fill();
+  }
 }
 
 function resetStats() { updateStats(0, 0, 0); }
@@ -949,9 +1007,26 @@ function selectServer(id) {
 }
 
 async function pingAllServers(serverList) {
+  const now = Date.now();
   for (const p of serverList) {
+    // Use cached ping if fresh (< 5 min)
+    const cached = pingCache[p.id];
+    if (cached && (now - cached.time) < PING_CACHE_TTL) {
+      const el = document.getElementById('ping-' + p.id);
+      if (el) {
+        if (cached.ms > 0) {
+          el.textContent = cached.ms + ' ms';
+          el.className = cached.ms < 200 ? 'si-ping' : cached.ms < 500 ? 'si-ping slow' : 'si-ping timeout';
+        } else {
+          el.textContent = '✕';
+          el.className = 'si-ping timeout';
+        }
+      }
+      continue;
+    }
     try {
       const ms = await window.go.main.App.PingProfile(p.id);
+      pingCache[p.id] = { ms, time: Date.now() };
       const el = document.getElementById('ping-' + p.id);
       if (el) {
         if (ms > 0) {
@@ -963,6 +1038,7 @@ async function pingAllServers(serverList) {
         }
       }
     } catch (_) {
+      pingCache[p.id] = { ms: -1, time: Date.now() };
       const el = document.getElementById('ping-' + p.id);
       if (el) { el.textContent = '✕'; el.className = 'si-ping timeout'; }
     }
@@ -1554,3 +1630,63 @@ async function openTgProxy(tgLink, webLink) {
     if (window.runtime && webLink) window.runtime.BrowserOpenURL(webLink);
   }
 }
+
+// ========== Connect Button Particle Animation ==========
+const connectParticles = [];
+let particleFrame = null;
+
+function startParticleAnimation() {
+  if (particleFrame) return;
+  function loop() {
+    drawParticles();
+    particleFrame = requestAnimationFrame(loop);
+  }
+  particleFrame = requestAnimationFrame(loop);
+}
+
+function drawParticles() {
+  const c = document.getElementById('particleCanvas');
+  if (!c) return;
+  const size = 200;
+  c.width = size * devicePixelRatio;
+  c.height = size * devicePixelRatio;
+  const ctx = c.getContext('2d');
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  ctx.clearRect(0, 0, size, size);
+  const cx = size / 2, cy = size / 2;
+  const core = size * 0.21; // inner button radius
+
+  if (vpnState === 'connecting') {
+    // Spawn particles at edge moving inward
+    for (let i = 0; i < 2; i++) {
+      if (Math.random() < 0.8) {
+        const angle = Math.random() * Math.PI * 2;
+        connectParticles.push({
+          a: angle, r: size * 0.47,
+          v: size * (0.18 + Math.random() * 0.12),
+          s: 1.2 + Math.random() * 1.5,
+          life: 1
+        });
+      }
+    }
+  }
+
+  for (let i = connectParticles.length - 1; i >= 0; i--) {
+    const p = connectParticles[i];
+    p.r -= p.v * 0.016;
+    p.a += 0.035;
+    if (p.r < core) { connectParticles.splice(i, 1); continue; }
+    const x = cx + Math.cos(p.a) * p.r;
+    const y = cy + Math.sin(p.a) * p.r;
+    const alpha = Math.min(1, (p.r - core) / (size * 0.1));
+    ctx.beginPath();
+    ctx.arc(x, y, p.s, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, ${70 + Math.random() * 100 | 0}, 90, ${alpha * 0.7})`;
+    ctx.fill();
+  }
+}
+
+// Auto-start particle animation
+startParticleAnimation();
+// Also kick off water/ping animation on load
+requestAnimationFrame(drawStatsFrame);

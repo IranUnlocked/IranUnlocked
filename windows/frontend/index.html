@@ -19,6 +19,7 @@
 
   <!-- Connect Button Area -->
   <div class="connect-area">
+    <canvas class="connect-particles" id="particleCanvas" width="200" height="200"></canvas>
     <div class="connect-bloom"></div>
     <svg class="connect-ticks" viewBox="0 0 200 200">
       <g transform="translate(100,100)">
@@ -71,21 +72,25 @@
   <!-- Traffic Stats -->
   <div class="stats-row" id="statsRow">
     <div class="stat-card">
-      <span class="stat-value" id="dlValue">0 B</span>
-      <div class="stat-wave wave-dl"><div class="wave-inner"></div></div>
-      <span class="stat-label">دانلود</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-value" id="ulValue">0 B</span>
-      <div class="stat-wave wave-ul"><div class="wave-inner"></div></div>
-      <span class="stat-label">آپلود</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-value" id="pingValue">— ms</span>
-      <div class="stat-bars" id="pingBars">
-        <span></span><span></span><span></span><span></span><span></span>
+      <canvas class="water-canvas" id="dlWater" width="200" height="68"></canvas>
+      <div class="stat-overlay">
+        <span class="stat-value" id="dlValue">0 B</span>
+        <span class="stat-label">دانلود</span>
       </div>
-      <span class="stat-label">پینگ</span>
+    </div>
+    <div class="stat-card">
+      <canvas class="water-canvas" id="ulWater" width="200" height="68"></canvas>
+      <div class="stat-overlay">
+        <span class="stat-value" id="ulValue">0 B</span>
+        <span class="stat-label">آپلود</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <canvas class="water-canvas" id="pingCanvas" width="200" height="68"></canvas>
+      <div class="stat-overlay">
+        <span class="stat-value" id="pingValue">— ms</span>
+        <span class="stat-label">پینگ</span>
+      </div>
     </div>
   </div>
 

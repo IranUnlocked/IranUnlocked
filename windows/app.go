@@ -354,6 +354,7 @@ func (a *App) UpdateSubscription(subID string) SubResult {
 	// remove old profiles from this sub, add new ones
 	a.store.ReplaceSubProfiles(subID, profiles)
 	a.store.Save()
+	a.ClassifyServers() // detect country for new servers
 	return SubResult{OK: true, Count: len(profiles)}
 }
 
