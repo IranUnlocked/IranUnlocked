@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 	"time"
 
@@ -819,6 +820,18 @@ func extractHost(p *store.Profile) string {
 	host, _, err := config.ExtractServerAddr(cfg)
 	if err == nil {
 		return host
+	}
+	// OpenVPN: parse "remote <host> <port>" line
+	if p.Engine == "openvpn" || strings.Contains(strings.ToLower(cfg), "remote ") {
+		for _, line := range strings.Split(cfg, "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "remote ") {
+				parts := strings.Fields(line)
+				if len(parts) >= 2 {
+					return parts[1]
+				}
+			}
+		}
 	}
 	return ""
 }
