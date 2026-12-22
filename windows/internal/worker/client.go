@@ -397,7 +397,7 @@ func detectCountry(name string) string {
 	n := strings.ToLower(name)
 	// Try to match 2-letter country code at the start of the name
 	countryMap := map[string]string{
-		"us": "US", "uk": "UK", "gb": "UK", "nl": "NL", "de": "DE", "fr": "FR",
+		"us": "US", "uk": "GB", "gb": "GB", "nl": "NL", "de": "DE", "fr": "FR",
 		"ca": "CA", "jp": "JP", "sg": "SG", "au": "AU", "se": "SE", "ch": "CH",
 		"fi": "FI", "no": "NO", "dk": "DK", "it": "IT", "es": "ES", "br": "BR",
 		"in": "IN", "kr": "KR", "hk": "HK", "tr": "TR", "ru": "RU", "pl": "PL",
@@ -424,7 +424,7 @@ func detectCountry(name string) string {
 		"canada": "CA", "america": "US", "turkey": "TR", "russia": "RU",
 		"poland": "PL", "austria": "AT", "belgium": "BE", "ireland": "IE",
 		"portugal": "PT", "mexico": "MX", "israel": "IL", "ukraine": "UA",
-		"amsterdam": "NL", "frankfurt": "DE", "london": "UK", "paris": "FR",
+		"amsterdam": "NL", "frankfurt": "DE", "london": "GB", "paris": "FR",
 		"tokyo": "JP", "sydney": "AU", "stockholm": "SE", "zurich": "CH",
 		"helsinki": "FI", "oslo": "NO", "copenhagen": "DK", "milan": "IT",
 		"madrid": "ES", "mumbai": "IN", "toronto": "CA", "istanbul": "TR",
