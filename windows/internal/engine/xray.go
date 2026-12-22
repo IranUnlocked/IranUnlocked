@@ -272,11 +272,21 @@ func extractOvpnRemote(cfg string) (string, int, error) {
 // Downloads them from GitHub if not found next to executable.
 func ensureGeoFiles(dataDir string) {
 	os.MkdirAll(dataDir, 0755)
+	// Marker file to track if we've switched to Loyalsoldier geo files
+	marker := filepath.Join(dataDir, ".loyalsoldier")
+	needReplace := false
+	if _, err := os.Stat(marker); err != nil {
+		needReplace = true
+	}
 	for _, name := range []string{"geoip.dat", "geosite.dat"} {
 		dst := filepath.Join(dataDir, name)
-		if _, err := os.Stat(dst); err == nil {
-			continue
+		if !needReplace {
+			if _, err := os.Stat(dst); err == nil {
+				continue
+			}
 		}
+		// Remove old file if replacing
+		os.Remove(dst)
 		// Try to find next to executable
 		exe, _ := os.Executable()
 		src := filepath.Join(filepath.Dir(exe), name)
@@ -284,15 +294,16 @@ func ensureGeoFiles(dataDir string) {
 			os.WriteFile(dst, data, 0644)
 			continue
 		}
-		// Download from xray upstream release
-		dlURL := "https://github.com/v2fly/domain-list-community/releases/latest/download/" + name
-		if name == "geoip.dat" {
-			dlURL = "https://github.com/v2fly/geoip/releases/latest/download/" + name
-		}
+		// Download from Loyalsoldier (includes private, ir, and ads categories)
+		dlURL := "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/" + name
 		log.Printf("downloading %s from %s", name, dlURL)
 		if err := downloadFile(dst, dlURL); err != nil {
 			log.Printf("failed to download %s: %v", name, err)
 		}
+	}
+	// Mark that we've switched to Loyalsoldier geo files
+	if needReplace {
+		os.WriteFile(marker, []byte("1"), 0644)
 	}
 	// Set xray asset dir
 	os.Setenv("XRAY_LOCATION_ASSET", dataDir)

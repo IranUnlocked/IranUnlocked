@@ -120,9 +120,6 @@ func Build(p ParsedConfig, o CoreOptions) ([]byte, error) {
 		rules = append(rules, map[string]interface{}{
 			"type": "field", "ip": []string{"geoip:private"}, "outboundTag": "direct",
 		})
-		rules = append(rules, map[string]interface{}{
-			"type": "field", "domain": []string{"geosite:private"}, "outboundTag": "direct",
-		})
 	}
 	// Always bypass private IPs via plain CIDR (no geo file needed)
 	rules = append(rules, map[string]interface{}{
