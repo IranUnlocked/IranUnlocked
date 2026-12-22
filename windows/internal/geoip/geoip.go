@@ -145,7 +145,7 @@ type pbReader struct {
 func (r *pbReader) varint() uint64 {
 	var v uint64
 	var shift uint
-	for r.pos < r.end {
+	for r.pos < r.end && r.pos < len(r.b) {
 		c := r.b[r.pos]
 		r.pos++
 		v |= uint64(c&0x7F) << shift
@@ -173,7 +173,13 @@ func (r *pbReader) skip(wire int) {
 	}
 }
 
-func build(datFile string) (*GeoIP, error) {
+func build(datFile string) (result *GeoIP, retErr error) {
+	defer func() {
+		if r := recover(); r != nil {
+			result = nil
+			retErr = fmt.Errorf("geoip.dat parse panic: %v", r)
+		}
+	}()
 	data, err := os.ReadFile(datFile)
 	if err != nil {
 		return nil, fmt.Errorf("read geoip.dat: %w", err)
@@ -198,6 +204,9 @@ func build(datFile string) (*GeoIP, error) {
 		}
 		entryLen := int(top.varint())
 		entryEnd := top.pos + entryLen
+		if entryEnd > len(data) {
+			break
+		}
 		e := &pbReader{b: data, pos: top.pos, end: entryEnd}
 
 		var code string
@@ -209,6 +218,9 @@ func build(datFile string) (*GeoIP, error) {
 			wire := k & 7
 			if wire == 2 {
 				l := int(e.varint())
+				if e.pos+l > len(data) {
+					break
+				}
 				if field == 1 {
 					code = strings.ToUpper(string(data[e.pos : e.pos+l]))
 				} else if field == 2 {
@@ -277,7 +289,7 @@ func parseCIDR(b []byte, from, to int) []uint32 {
 		switch {
 		case field == 1 && wire == 2:
 			l := int(r.varint())
-			if l == 4 {
+			if l == 4 && r.pos+4 <= len(b) {
 				ip = binary.BigEndian.Uint32(b[r.pos : r.pos+4])
 				hasIP = true
 			}
