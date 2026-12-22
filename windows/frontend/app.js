@@ -978,6 +978,14 @@ function loadServersList() {
     hk: 'هنگ‌کنگ', in: 'هند', au: 'استرالیا', br: 'برزیل', za: 'آفریقای جنوبی',
     md: 'مولداوی', lt: 'لیتوانی', lv: 'لتونی', ee: 'استونی', sk: 'اسلواکی',
     si: 'اسلوونی', is: 'ایسلند', lu: 'لوکزامبورگ', al: 'آلبانی', kz: 'قزاقستان',
+    ae: 'امارات', ir: 'ایران', cy: 'قبرس', gr: 'یونان', ar: 'آرژانتین', mx: 'مکزیک',
+    my: 'مالزی', id: 'اندونزی', ph: 'فیلیپین', il: 'اسرائیل', sa: 'عربستان',
+    qa: 'قطر', om: 'عمان', tw: 'تایوان', am: 'ارمنستان', az: 'آذربایجان', ge: 'گرجستان',
+    th: 'تایلند', vn: 'ویتنام', gt: 'گواتمالا', pe: 'پرو',
+    co: 'کلمبیا', cl: 'شیلی', ec: 'اکوادور', ba: 'بوسنی', cn: 'چین',
+    me: 'مونته‌نگرو', lk: 'سریلانکا', gl: 'گرینلند', pa: 'پاناما',
+    uy: 'اروگوئه', cr: 'کاستاریکا', ve: 'ونزوئلا', ng: 'نیجریه',
+    ke: 'کنیا', eg: 'مصر', pk: 'پاکستان', bd: 'بنگلادش', np: 'نپال', mm: 'میانمار',
     unknown: 'نامشخص'
   };
   const countryDisplayNamesEn = {
@@ -990,6 +998,14 @@ function loadServersList() {
     hk: 'Hong Kong', in: 'India', au: 'Australia', br: 'Brazil', za: 'South Africa',
     md: 'Moldova', lt: 'Lithuania', lv: 'Latvia', ee: 'Estonia', sk: 'Slovakia',
     si: 'Slovenia', is: 'Iceland', lu: 'Luxembourg', al: 'Albania', kz: 'Kazakhstan',
+    ae: 'UAE', ir: 'Iran', cy: 'Cyprus', gr: 'Greece', ar: 'Argentina', mx: 'Mexico',
+    my: 'Malaysia', id: 'Indonesia', ph: 'Philippines', il: 'Israel', sa: 'Saudi Arabia',
+    qa: 'Qatar', om: 'Oman', tw: 'Taiwan', am: 'Armenia', az: 'Azerbaijan', ge: 'Georgia',
+    th: 'Thailand', vn: 'Vietnam', gt: 'Guatemala', pe: 'Peru',
+    co: 'Colombia', cl: 'Chile', ec: 'Ecuador', ba: 'Bosnia', cn: 'China',
+    me: 'Montenegro', lk: 'Sri Lanka', gl: 'Greenland', pa: 'Panama',
+    uy: 'Uruguay', cr: 'Costa Rica', ve: 'Venezuela', ng: 'Nigeria',
+    ke: 'Kenya', eg: 'Egypt', pk: 'Pakistan', bd: 'Bangladesh', np: 'Nepal', mm: 'Myanmar',
     unknown: 'Unknown'
   };
 
@@ -1716,6 +1732,16 @@ const countryColors = {
   am: ['#0033A0','#F0F0F0','#D90012'], az: ['#00B5E2','#F0F0F0','#E4002B'],
   ge: ['#F0F0F0','#CE1126'], tw: ['#000095','#FE0000'],
   mx: ['#006847','#F0F0F0','#CE1126'],
+  co: ['#FCD116','#003893','#CE1126'], cl: ['#D52B1E','#F0F0F0','#0039A6'],
+  ec: ['#FFD100','#034EA2','#E8112D'], ba: ['#002395','#FECB00'],
+  cn: ['#DE2910','#FFDE00'], me: ['#C40308','#D4AF37'],
+  lk: ['#8D153A','#EB7400','#00534E'], gl: ['#F0F0F0','#D00C33'],
+  pa: ['#005293','#D21034','#F0F0F0'], uy: ['#001489','#F0F0F0'],
+  cr: ['#002B7F','#F0F0F0','#CE1126'], ve: ['#FCE300','#003DA5','#EF3340'],
+  ng: ['#008751','#F0F0F0','#008751'], ke: ['#111','#BB0000','#006600'],
+  eg: ['#CE1126','#F0F0F0','#111'], pk: ['#01411C','#F0F0F0'],
+  bd: ['#006A4E','#F42A41'], np: ['#DC143C','#003893'],
+  mm: ['#FECB00','#34B233','#EA2839'],
 };
 
 const countryNames = {
@@ -1741,6 +1767,13 @@ const countryNames = {
   il:'IL', israel:'IL', sa:'SA', 'saudi arabia':'SA', qa:'QA', qatar:'QA',
   om:'OM', oman:'OM', tw:'TW', taiwan:'TW', am:'AM', armenia:'AM',
   az:'AZ', azerbaijan:'AZ', ge:'GE', georgia:'GE',
+  co:'CO', colombia:'CO', cl:'CL', chile:'CL', ec:'EC', ecuador:'EC',
+  ba:'BA', bosnia:'BA', cn:'CN', china:'CN', me:'ME', montenegro:'ME',
+  lk:'LK', 'sri lanka':'LK', gl:'GL', greenland:'GL',
+  pa:'PA', panama:'PA', uy:'UY', uruguay:'UY', cr:'CR', 'costa rica':'CR',
+  ve:'VE', venezuela:'VE', ng:'NG', nigeria:'NG', ke:'KE', kenya:'KE',
+  eg:'EG', egypt:'EG', pk:'PK', pakistan:'PK', bd:'BD', bangladesh:'BD',
+  np:'NP', nepal:'NP', mm:'MM', myanmar:'MM',
   // Persian names
   'آلمان':'DE', 'فرانسه':'FR', 'هلند':'NL', 'ترکیه':'TR', 'ایران':'IR',
   'آمریکا':'US', 'ژاپن':'JP', 'کانادا':'CA', 'انگلیس':'GB', 'مولداوی':'MD',
@@ -1756,6 +1789,10 @@ const countryNames = {
   'عربستان':'SA', 'قطر':'QA', 'عمان':'OM', 'تایوان':'TW',
   'ارمنستان':'AM', 'آذربایجان':'AZ', 'گرجستان':'GE', 'سنگاپور':'SG',
   'استرالیا':'AU', 'فنلاند':'FI', 'چک':'CZ', 'اسلواکی':'SK',
+  'کلمبیا':'CO', 'شیلی':'CL', 'اکوادور':'EC', 'بوسنی':'BA', 'چین':'CN',
+  'مونته‌نگرو':'ME', 'سریلانکا':'LK', 'گرینلند':'GL', 'پاناما':'PA',
+  'اروگوئه':'UY', 'کاستاریکا':'CR', 'ونزوئلا':'VE', 'نیجریه':'NG',
+  'کنیا':'KE', 'مصر':'EG', 'پاکستان':'PK', 'بنگلادش':'BD', 'نپال':'NP', 'میانمار':'MM',
 };
 
 function getCountryCode(name, country) {
