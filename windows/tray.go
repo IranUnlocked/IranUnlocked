@@ -50,7 +50,7 @@ func (a *App) onTrayReady() {
 				a.trayToggleConnect()
 			case <-mAbout.ClickedCh:
 				runtime.WindowShow(a.ctx)
-				runtime.EventsEmit(a.ctx, "navigate", "aboutPage")
+				runtime.EventsEmit(a.ctx, "navigate", "helpPage")
 			case <-mQuit.ClickedCh:
 				a.Disconnect()
 				systray.Quit()
