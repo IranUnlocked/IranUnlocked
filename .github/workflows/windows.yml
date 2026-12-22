@@ -57,10 +57,11 @@ jobs:
           curl -L -o tun2socks.zip \
             "https://github.com/xjasonlyu/tun2socks/releases/latest/download/tun2socks-windows-amd64.zip"
           7z e tun2socks.zip -owindows/build/bin -y
-          # wintun driver
+          # wintun driver (get amd64 version specifically)
           curl -L -o wintun.zip \
             "https://www.wintun.net/builds/wintun-0.14.1.zip"
-          7z e wintun.zip -owindows/build/bin -r wintun.dll -y
+          7z x wintun.zip -owintun_tmp -y
+          cp wintun_tmp/wintun/bin/amd64/wintun.dll windows/build/bin/wintun.dll
 
       - name: Bundle OpenVPN engine
         shell: pwsh
