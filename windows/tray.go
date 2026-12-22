@@ -26,13 +26,13 @@ func (a *App) onTrayReady() {
 	systray.SetTooltip("IranUnlocked VPN")
 
 	// Click handlers — must be set inside onReady
-	systray.SetOnClick(func() {
+	systray.SetOnClick(func(menu systray.IMenu) {
 		runtime.WindowShow(a.ctx)
 	})
 	systray.SetOnRClick(func(menu systray.IMenu) {
 		menu.ShowMenu()
 	})
-	systray.SetOnDClick(func() {
+	systray.SetOnDClick(func(menu systray.IMenu) {
 		runtime.WindowShow(a.ctx)
 	})
 
