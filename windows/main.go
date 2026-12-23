@@ -32,9 +32,12 @@ func main() {
 	exe, _ := os.Executable()
 	exeDir := filepath.Dir(exe)
 
-	// Log file next to exe only
+	// Log file: try next to exe first, fallback to AppData
+	appDataDir := filepath.Join(os.Getenv("LOCALAPPDATA"), "IranUnlocked")
+	os.MkdirAll(appDataDir, 0755)
 	paths := []string{
 		filepath.Join(exeDir, "log.txt"),
+		filepath.Join(appDataDir, "log.txt"),
 	}
 
 	var files []*os.File
