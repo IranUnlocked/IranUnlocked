@@ -64,6 +64,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	// Decrypt config if needed
 	configText := cfgcrypt.Open(profile.Config)
 
+	// Strip deprecated/removed directives that cause fatal errors in OpenVPN 2.6+
+	configText = stripDeprecatedDirectives(configText)
+
 	// Write config to temp file
 	configDir := filepath.Join(dataDir, "configs")
 	os.MkdirAll(configDir, 0755)
@@ -545,4 +548,31 @@ func ensureTAPAdapter() {
 	}
 
 	log.Println("[openvpn] WARNING: no TAP adapter found and cannot create one — OpenVPN may not work")
+}
+
+// stripDeprecatedDirectives removes directives that were removed in OpenVPN 2.6+
+// and cause fatal errors. These are common in older .ovpn configs.
+func stripDeprecatedDirectives(config string) string {
+	deprecated := []string{
+		"client-cert-not-required",
+		"ns-cert-type",
+		"ncp-disable",
+		"key-method",
+	}
+	var lines []string
+	for _, line := range strings.Split(config, "\n") {
+		trimmed := strings.TrimSpace(line)
+		skip := false
+		for _, d := range deprecated {
+			if strings.HasPrefix(trimmed, d) {
+				log.Printf("[openvpn] stripped deprecated directive: %s", trimmed)
+				skip = true
+				break
+			}
+		}
+		if !skip {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines, "\n")
 }
