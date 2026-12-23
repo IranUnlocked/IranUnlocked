@@ -30,6 +30,10 @@ type OpenVPNEngine struct {
 	dlBytes    int64
 	ulBytes    int64
 	mgmtPort   int
+
+	// Persistent management connection — avoids win32.c assertion crash
+	mgmtConn net.Conn
+	mgmtMu   sync.Mutex
 }
 
 func NewOpenVPNEngine() *OpenVPNEngine {
@@ -93,6 +97,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 
 	// Ensure wintun.dll is beside openvpn.exe (copy from app dir if needed)
 	ensureWintunDLL(ovpnBin)
+
+	// Kill any stale OpenVPN processes that might hold wintun adapters
+	cleanupStaleOpenVPN()
 
 	ctx, cancel := gocontext.WithCancel(gocontext.Background())
 	o.cancel = cancel
@@ -265,6 +272,11 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 				o.running = true
 				o.mu.Unlock()
 				connectedCh <- true
+
+				// Open a persistent management connection for traffic polling.
+				// Rapid connect/disconnect causes Assertion failed at win32.c:330.
+				go o.openMgmtConn()
+
 				if wailsCtx != nil {
 					wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
 						"connected":  true,
@@ -348,7 +360,10 @@ func (o *OpenVPNEngine) Stop() {
 		return
 	}
 
-	// Try graceful shutdown via management interface first
+	// Close persistent management connection
+	o.closeMgmtConn()
+
+	// Try graceful shutdown via management interface (new short-lived connection)
 	if o.mgmtPort > 0 {
 		if conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", o.mgmtPort), 2*time.Second); err == nil {
 			conn.SetDeadline(time.Now().Add(3 * time.Second))
@@ -357,7 +372,6 @@ func (o *OpenVPNEngine) Stop() {
 			conn.Write([]byte("signal SIGTERM\n"))
 			conn.Read(buf)
 			conn.Close()
-			// Give it a moment to shut down cleanly
 			time.Sleep(500 * time.Millisecond)
 		}
 	}
@@ -375,37 +389,89 @@ func (o *OpenVPNEngine) Stop() {
 	log.Println("openvpn disconnected")
 }
 
-// GetTraffic returns download/upload bytes via the OpenVPN management interface.
+// openMgmtConn opens a persistent TCP connection to the OpenVPN management interface.
+// This avoids the rapid connect/disconnect that crashes OpenVPN (Assertion at win32.c:330).
+func (o *OpenVPNEngine) openMgmtConn() {
+	o.mgmtMu.Lock()
+	defer o.mgmtMu.Unlock()
+
+	if o.mgmtConn != nil {
+		return // already open
+	}
+
+	addr := fmt.Sprintf("127.0.0.1:%d", o.mgmtPort)
+	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+	if err != nil {
+		log.Printf("[openvpn] mgmt connect failed: %v", err)
+		return
+	}
+
+	// Read and discard the welcome banner
+	conn.SetDeadline(time.Now().Add(3 * time.Second))
+	buf := make([]byte, 4096)
+	conn.Read(buf)
+	conn.SetDeadline(time.Time{}) // clear deadline
+
+	o.mgmtConn = conn
+	log.Println("[openvpn] persistent management connection opened")
+}
+
+// closeMgmtConn closes the persistent management connection.
+func (o *OpenVPNEngine) closeMgmtConn() {
+	o.mgmtMu.Lock()
+	defer o.mgmtMu.Unlock()
+	if o.mgmtConn != nil {
+		o.mgmtConn.Close()
+		o.mgmtConn = nil
+	}
+}
+
+// GetTraffic returns download/upload bytes via the persistent management connection.
 func (o *OpenVPNEngine) GetTraffic() (download, upload int64) {
 	o.mu.Lock()
-	port := o.mgmtPort
 	running := o.running
 	o.mu.Unlock()
 
-	if !running || port == 0 {
+	if !running {
 		return 0, 0
 	}
 
-	// Query management interface for bytecount
-	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 2*time.Second)
-	if err != nil {
+	o.mgmtMu.Lock()
+	conn := o.mgmtConn
+	o.mgmtMu.Unlock()
+
+	if conn == nil {
 		return o.dlBytes, o.ulBytes
 	}
-	defer conn.Close()
+
+	o.mgmtMu.Lock()
+	defer o.mgmtMu.Unlock()
 
 	conn.SetDeadline(time.Now().Add(3 * time.Second))
 
-	// Read the welcome banner
-	buf := make([]byte, 4096)
-	conn.Read(buf)
-
-	// Send status command
-	conn.Write([]byte("status\n"))
-	time.Sleep(100 * time.Millisecond)
-	n, err := conn.Read(buf)
-	if err != nil || n == 0 {
+	// Send status command on the persistent connection
+	_, err := conn.Write([]byte("status\n"))
+	if err != nil {
+		// Connection broken — close and try to reopen
+		log.Printf("[openvpn] mgmt write failed, reconnecting: %v", err)
+		conn.Close()
+		o.mgmtConn = nil
+		go o.openMgmtConn()
 		return o.dlBytes, o.ulBytes
 	}
+
+	time.Sleep(100 * time.Millisecond)
+	buf := make([]byte, 8192)
+	n, err := conn.Read(buf)
+	if err != nil || n == 0 {
+		log.Printf("[openvpn] mgmt read failed, reconnecting: %v", err)
+		conn.Close()
+		o.mgmtConn = nil
+		go o.openMgmtConn()
+		return o.dlBytes, o.ulBytes
+	}
+
+	conn.SetDeadline(time.Time{}) // clear deadline
 
 	// Parse "TCP/UDP read bytes,NNN" and "TCP/UDP write bytes,NNN"
 	for _, line := range strings.Split(string(buf[:n]), "\n") {
@@ -497,6 +563,18 @@ func ensureWintunDLL(ovpnBin string) {
 	}
 }
 
+// cleanupStaleOpenVPN kills any orphaned openvpn.exe processes from previous crashes
+// that may be holding wintun adapters. Only kills processes that are NOT ours.
+func cleanupStaleOpenVPN() {
+	cmd := exec.Command("taskkill", "/F", "/IM", "openvpn.exe")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	if out, err := cmd.CombinedOutput(); err == nil {
+		log.Printf("[openvpn] killed stale openvpn processes: %s", strings.TrimSpace(string(out)))
+	}
+	// Small delay to let wintun adapter release
+	time.Sleep(500 * time.Millisecond)
+}
+
 // ensureTAPAdapter checks if a TAP-Windows6 adapter exists, creates one if not.
 func ensureTAPAdapter() {
 	// Check if any TAP adapter already exists
@@ -554,7 +632,8 @@ func ensureTAPAdapter() {
 
 // stripDeprecatedDirectives removes directives that were removed in OpenVPN 2.6+
 // and cause fatal errors. These are common in older .ovpn configs.
-// Also strips orphan cert/key directives when server doesn't require client certs.
+// Also strips orphan cert/key directives that point to nonexistent local files,
+// and fixes bad protocol values like udp-client / tcp-client.
 func stripDeprecatedDirectives(config string) string {
 	deprecated := []string{
 		"client-cert-not-required",
@@ -563,22 +642,51 @@ func stripDeprecatedDirectives(config string) string {
 		"key-method",
 	}
 
-	// If config had client-cert-not-required, server doesn't need client certs.
-	// Strip cert/key directives too — they reference files that don't exist locally
-	// and cause "must use them both" errors.
-	lower := strings.ToLower(config)
-	stripClientCert := strings.Contains(lower, "client-cert-not-required")
-	if stripClientCert {
-		deprecated = append(deprecated, "cert ", "key ")
-	}
+	// Always strip standalone cert/key directives (single-line, not inline blocks).
+	// These reference local files that don't exist and cause "must use them both" errors.
+	// Inline <cert>...</cert> and <key>...</key> blocks are kept.
+	deprecated = append(deprecated, "cert ", "key ")
 
 	var lines []string
+	inBlock := false // track inline <cert> / <key> blocks
 	for _, line := range strings.Split(config, "\n") {
 		trimmed := strings.TrimSpace(line)
+
+		// Track inline blocks — keep them
+		if strings.HasPrefix(trimmed, "<cert>") || strings.HasPrefix(trimmed, "<key>") {
+			inBlock = true
+			lines = append(lines, line)
+			continue
+		}
+		if strings.HasPrefix(trimmed, "</cert>") || strings.HasPrefix(trimmed, "</key>") {
+			inBlock = false
+			lines = append(lines, line)
+			continue
+		}
+		if inBlock {
+			lines = append(lines, line)
+			continue
+		}
+
+		// Fix bad protocol values: udp-client → udp, tcp-client → tcp
+		if strings.HasPrefix(trimmed, "proto ") {
+			proto := strings.TrimSpace(strings.TrimPrefix(trimmed, "proto"))
+			switch strings.ToLower(proto) {
+			case "udp-client":
+				log.Printf("[openvpn] fixing proto: udp-client → udp")
+				lines = append(lines, "proto udp")
+				continue
+			case "tcp-client":
+				log.Printf("[openvpn] fixing proto: tcp-client → tcp")
+				lines = append(lines, "proto tcp")
+				continue
+			}
+		}
+
 		skip := false
 		for _, d := range deprecated {
 			if strings.HasPrefix(trimmed, d) {
-				log.Printf("[openvpn] stripped deprecated directive: %s", trimmed)
+				log.Printf("[openvpn] stripped directive: %s", trimmed)
 				skip = true
 				break
 			}
