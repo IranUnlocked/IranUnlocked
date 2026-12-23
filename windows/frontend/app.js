@@ -1924,20 +1924,58 @@ async function sendFeedback() {
 function showCloseDialog() {
   const overlay = document.createElement('div');
   overlay.id = 'closeDialogOverlay';
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:9999;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 0.2s ease;';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:9999;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 0.3s ease;';
   overlay.innerHTML = `
-    <div style="background:linear-gradient(145deg,#1a1a2e,#16213e);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:28px 24px;width:280px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,0.6);transform:scale(0.92);transition:transform 0.25s cubic-bezier(.34,1.56,.64,1);" id="closeDialogBox">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:14px;opacity:0.85;"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-      <div style="font-size:17px;font-weight:700;color:#eee;margin-bottom:8px;">بستن برنامه</div>
-      <div style="font-size:13px;color:rgba(255,255,255,0.45);margin-bottom:22px;line-height:1.6;">برنامه بسته شود یا در پس‌زمینه اجرا شود؟</div>
-      <button onclick="closeDialogAction('tray')" style="width:100%;padding:13px;margin-bottom:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#29b6f6,#0288d1);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;box-shadow:0 4px 15px rgba(41,182,246,0.3);" onmouseover="this.style.transform='scale(1.03)';this.style.boxShadow='0 6px 20px rgba(41,182,246,0.45)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 4px 15px rgba(41,182,246,0.3)'">اجرا در پس‌زمینه</button>
-      <button onclick="closeDialogAction('exit')" style="width:100%;padding:13px;margin-bottom:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;box-shadow:0 4px 15px rgba(231,76,60,0.3);" onmouseover="this.style.transform='scale(1.03)';this.style.boxShadow='0 6px 20px rgba(231,76,60,0.45)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 4px 15px rgba(231,76,60,0.3)'">خروج کامل</button>
-      <button onclick="closeDialogAction('cancel')" style="width:100%;padding:12px;border:none;border-radius:12px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.5);font-size:13px;cursor:pointer;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">انصراف</button>
+    <div id="closeDialogBox" style="
+      background: rgba(18,18,30,0.92);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 24px;
+      padding: 32px 28px 24px;
+      width: 300px;
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04);
+      transform: scale(0.88) translateY(12px);
+      transition: transform 0.35s cubic-bezier(.34,1.56,.64,1);
+    ">
+      <div style="width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:rgba(255,255,255,0.04);display:flex;align-items:center;justify-content:center;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </div>
+      <div style="font-size:16px;font-weight:600;color:rgba(255,255,255,0.9);margin-bottom:6px;letter-spacing:-0.3px;">بستن برنامه</div>
+      <div style="font-size:12.5px;color:rgba(255,255,255,0.35);margin-bottom:24px;line-height:1.7;">برنامه بسته شود یا در پس‌زمینه اجرا شود؟</div>
+
+      <button onclick="closeDialogAction('tray')" style="
+        width:100%;padding:13px 0;margin-bottom:8px;border:none;border-radius:14px;
+        background:rgba(255,255,255,0.07);
+        color:rgba(255,255,255,0.85);font-size:13.5px;font-weight:500;
+        cursor:pointer;transition:all 0.2s ease;letter-spacing:-0.2px;
+        border:1px solid rgba(255,255,255,0.06);
+      " onmouseover="this.style.background='rgba(130,177,255,0.12)';this.style.borderColor='rgba(130,177,255,0.2)';this.style.color='#9ec5ff'"
+        onmouseout="this.style.background='rgba(255,255,255,0.07)';this.style.borderColor='rgba(255,255,255,0.06)';this.style.color='rgba(255,255,255,0.85)'"
+      >اجرا در پس‌زمینه</button>
+
+      <button onclick="closeDialogAction('exit')" style="
+        width:100%;padding:13px 0;margin-bottom:8px;border:none;border-radius:14px;
+        background:rgba(255,255,255,0.07);
+        color:rgba(255,120,120,0.85);font-size:13.5px;font-weight:500;
+        cursor:pointer;transition:all 0.2s ease;letter-spacing:-0.2px;
+        border:1px solid rgba(255,255,255,0.06);
+      " onmouseover="this.style.background='rgba(255,100,100,0.1)';this.style.borderColor='rgba(255,100,100,0.18)';this.style.color='#ff9b9b'"
+        onmouseout="this.style.background='rgba(255,255,255,0.07)';this.style.borderColor='rgba(255,255,255,0.06)';this.style.color='rgba(255,120,120,0.85)'"
+      >خروج کامل</button>
+
+      <button onclick="closeDialogAction('cancel')" style="
+        width:100%;padding:11px 0;border:none;border-radius:14px;
+        background:transparent;
+        color:rgba(255,255,255,0.3);font-size:12.5px;font-weight:400;
+        cursor:pointer;transition:color 0.15s;
+      " onmouseover="this.style.color='rgba(255,255,255,0.5)'"
+        onmouseout="this.style.color='rgba(255,255,255,0.3)'"
+      >انصراف</button>
     </div>`;
   document.body.appendChild(overlay);
   requestAnimationFrame(() => {
     overlay.style.opacity = '1';
-    document.getElementById('closeDialogBox').style.transform = 'scale(1)';
+    document.getElementById('closeDialogBox').style.transform = 'scale(1) translateY(0)';
   });
 }
 
