@@ -129,7 +129,19 @@ type VPNStatus struct {
 	Error      string `json:"error"`
 }
 
-func (a *App) Connect(profileID string) VPNStatus {
+func (a *App) Connect(profileID string) (result VPNStatus) {
+	// Recover from any panic in xray-core (e.g. unsupported protocol like hysteria2)
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[PANIC] Connect recovered: %v", r)
+			errMsg := fmt.Sprintf("خطای داخلی: %v", r)
+			result = VPNStatus{Error: errMsg, ServerName: "", Engine: ""}
+			if a.ctx != nil {
+				runtime.EventsEmit(a.ctx, "vpn:status", result)
+			}
+		}
+	}()
+
 	if !a.IsActivated() {
 		return VPNStatus{Error: "لطفاً ابتدا برنامه را فعال کنید"}
 	}
