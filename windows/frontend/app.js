@@ -82,6 +82,10 @@ const i18n = {
     sub_url: 'لینک ساب',
     add: 'افزودن',
     update: 'بروزرسانی',
+    update_v2ray: 'بروزرسانی V2Ray',
+    update_ovpn: 'بروزرسانی OpenVPN',
+    v2ray_subs: 'ساب‌های V2Ray',
+    ovpn_subs: 'ساب‌های OpenVPN',
     delete: 'حذف',
     no_server_added: 'سروری اضافه نشده',
     add_sub_first: 'ابتدا ساب اضافه کنید',
@@ -236,6 +240,10 @@ const i18n = {
     sub_url: 'Sub link',
     add: 'Add',
     update: 'Update',
+    update_v2ray: 'Update V2Ray',
+    update_ovpn: 'Update OpenVPN',
+    v2ray_subs: 'V2Ray Subs',
+    ovpn_subs: 'OpenVPN Subs',
     delete: 'Delete',
     no_server_added: 'No servers added',
     add_sub_first: 'Add a subscription first',
@@ -758,15 +766,14 @@ async function refreshSubs() {
   const fab = document.getElementById('refreshSubFab');
   fab.style.animation = 'spin-ring 1s linear infinite';
   try {
-    const subs = await window.go.main.App.GetSubscriptions();
-    let total = 0;
-    for (const sub of subs) {
-      try {
-        const r = await window.go.main.App.UpdateSubscription(sub.id);
-        if (r.ok) total += r.count;
-      } catch (e) { }
+    // Update only the current engine's subs (like Android app)
+    const engine = currentProtocol === 'openvpn' ? 'openvpn' : 'v2ray';
+    const r = await window.go.main.App.UpdateEngineSubs(engine);
+    if (r.ok) {
+      showToast(r.count > 0 ? r.count + t('servers_updated') : t('no_sub_added'));
+    } else {
+      showToast(r.message);
     }
-    showToast(total > 0 ? total + t('servers_updated') : t('no_sub_added'));
     await loadProfiles();
   } catch (e) {
     showToast(t('update_error'));
@@ -1567,17 +1574,27 @@ async function loadSubs() {
   }
 }
 
+function isOvpnSub(s) {
+  return s.id === 'default_ovpn' || s.url === 'https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt';
+}
+
 function renderSubs() {
   const container = document.getElementById('subsList');
 
   const isDefault = s => s.hidden || s.id === 'default_v2ray' || s.id === 'default_ovpn';
-  // User-added subs (non-default)
+  const allDefault = subscriptions.filter(s => isDefault(s) && !freeSubs.some(fs => fs.url === s.url));
   const userSubs = subscriptions.filter(s => !isDefault(s));
+
   let html = '';
 
-  // Default subs (built-in) — update + enable/disable toggle, NO delete
-  const defaultSubs = subscriptions.filter(s => isDefault(s) && !freeSubs.some(fs => fs.url === s.url));
-  for (const s of defaultSubs) {
+  // ── V2Ray Section ──
+  html += `<div class="sub-section-header">
+    <span>${t('v2ray_subs')}</span>
+    <button class="sub-engine-update-btn" onclick="updateEngineSubs('v2ray')">${t('update_v2ray')}</button>
+  </div>`;
+
+  const v2rayDefaults = allDefault.filter(s => !isOvpnSub(s));
+  for (const s of v2rayDefaults) {
     const isEnabled = s.enabled !== false;
     html += `
     <div class="sub-item">
@@ -1586,9 +1603,8 @@ function renderSubs() {
       <div class="toggle-switch ${isEnabled ? 'on' : ''}" onclick="toggleDefaultSub('${s.id}', this)"></div>
     </div>`;
   }
-
-  // User subs — update + delete, NO toggle (always enabled)
-  for (const s of userSubs) {
+  // User V2Ray subs (non-OpenVPN user subs)
+  for (const s of userSubs.filter(s => !isOvpnSub(s))) {
     html += `
     <div class="sub-item">
       <span class="sub-name">${escHTML(s.name)}</span>
@@ -1597,10 +1613,34 @@ function renderSubs() {
     </div>`;
   }
 
-  // Free subs label
-  html += `<div class="free-subs-label">${t('free_subs')}</div>`;
+  // ── OpenVPN Section ──
+  html += `<div class="sub-section-header" style="margin-top:16px">
+    <span>${t('ovpn_subs')}</span>
+    <button class="sub-engine-update-btn" onclick="updateEngineSubs('openvpn')">${t('update_ovpn')}</button>
+  </div>`;
 
-  // Individual free subs with their own toggles
+  const ovpnDefaults = allDefault.filter(s => isOvpnSub(s));
+  for (const s of ovpnDefaults) {
+    const isEnabled = s.enabled !== false;
+    html += `
+    <div class="sub-item">
+      <span class="sub-name">${escHTML(s.name)}</span>
+      <button class="sub-update-btn" onclick="updateSub('${s.id}')">${t('update')}</button>
+      <div class="toggle-switch ${isEnabled ? 'on' : ''}" onclick="toggleDefaultSub('${s.id}', this)"></div>
+    </div>`;
+  }
+  // User OpenVPN subs
+  for (const s of userSubs.filter(s => isOvpnSub(s))) {
+    html += `
+    <div class="sub-item">
+      <span class="sub-name">${escHTML(s.name)}</span>
+      <button class="sub-update-btn" onclick="updateSub('${s.id}')">${t('update')}</button>
+      <button class="sub-delete-btn" onclick="deleteSub('${s.id}')">${t('delete')}</button>
+    </div>`;
+  }
+
+  // ── Free Subs ──
+  html += `<div class="free-subs-label">${t('free_subs')}</div>`;
   for (const fs of freeSubs) {
     const urlSafe = fs.url.replace(/'/g, "\\'");
     html += `
@@ -1693,6 +1733,17 @@ async function updateSub(id) {
   showToast(t('updating'));
   try {
     const r = await window.go.main.App.UpdateSubscription(id);
+    if (r.ok) {
+      showToast(r.count + t('servers_updated'));
+      await loadProfiles();
+    } else { showToast(r.message); }
+  } catch (e) { showToast(t('error')); }
+}
+
+async function updateEngineSubs(engine) {
+  showToast(t('updating'));
+  try {
+    const r = await window.go.main.App.UpdateEngineSubs(engine);
     if (r.ok) {
       showToast(r.count + t('servers_updated'));
       await loadProfiles();

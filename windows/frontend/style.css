@@ -513,6 +513,21 @@ body.state-connecting .status-text { color: var(--mid); }
 }
 .toggle-switch.on::after { transform: translateX(20px); }
 
+/* ========== SUB SECTION HEADER ========== */
+.sub-section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px 6px; margin-bottom: 4px;
+}
+.sub-section-header span {
+  font-size: 14px; font-weight: 700; color: var(--text1);
+}
+.sub-engine-update-btn {
+  font-family: inherit; font-size: 11px; font-weight: 600;
+  border: none; border-radius: 8px;
+  padding: 6px 14px; cursor: pointer;
+  background: var(--accent); color: #fff;
+}
+.sub-engine-update-btn:hover { opacity: 0.85; }
 /* ========== FREE SUBS LABEL ========== */
 .free-subs-label {
   font-size: 13px; color: var(--text2); font-weight: 600;

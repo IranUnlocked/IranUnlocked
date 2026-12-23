@@ -325,6 +325,51 @@ func (a *App) RefreshAllSubscriptions() SubResult {
 	return SubResult{OK: true, Message: "بروزرسانی انجام شد"}
 }
 
+// defaultOvpnSubURL is the built-in OpenVPN subscription URL.
+const defaultOvpnSubURL = "https://raw.githubusercontent.com/IranUnlocked/Sub/refs/heads/main/ovpn/index.txt"
+
+// engineOf determines whether a subscription is "openvpn" or "v2ray".
+func (a *App) engineOf(sub store.Subscription) string {
+	if sub.URL == defaultOvpnSubURL || sub.ID == "default_ovpn" {
+		return "openvpn"
+	}
+	for _, p := range a.store.SubProfiles(sub.ID) {
+		if p.Engine == "openvpn" {
+			return "openvpn"
+		}
+	}
+	return "v2ray"
+}
+
+// UpdateEngineSubs updates only subscriptions belonging to the given engine ("v2ray" or "openvpn").
+func (a *App) UpdateEngineSubs(eng string) SubResult {
+	total := 0
+	for _, sub := range a.store.Subscriptions {
+		if (sub.Enabled != nil && !*sub.Enabled) || sub.URL == "" {
+			continue
+		}
+		if a.engineOf(sub) != eng {
+			continue
+		}
+		oldProfiles := a.store.SubProfiles(sub.ID)
+		profiles, err := worker.FetchSubscription(sub.URL, oldProfiles)
+		if err != nil {
+			continue
+		}
+		for i := range profiles {
+			profiles[i].SubID = sub.ID
+		}
+		a.store.ReplaceSubProfiles(sub.ID, profiles)
+		total += len(profiles)
+	}
+	a.store.Save()
+	a.ClassifyServers()
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "profiles:updated", true)
+	}
+	return SubResult{OK: true, Count: total}
+}
+
 // ---------- Subscriptions ----------
 
 type SubResult struct {
