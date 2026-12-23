@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bufio"
 	gocontext "context"
 	"fmt"
 	"io"
