@@ -333,8 +333,11 @@ class MainActivity : BaseActivity() {
     }
 
     private fun renderProtocol() {
-        val ovpn = store.engine == "openvpn"
-        protocolText?.text = if (ovpn) "OpenVPN" else "V2Ray"
+        protocolText?.text = when (store.engine) {
+            "openvpn" -> "OpenVPN"
+            "psiphon" -> "Psiphon"
+            else -> "V2Ray"
+        }
     }
 
     /** Bottom-sheet protocol chooser. */
@@ -342,6 +345,7 @@ class MainActivity : BaseActivity() {
         bottomSheet(getString(R.string.protocol), listOf(
             SheetItem(R.drawable.ic_shield_check, 0xFF5BA6EE.toInt(), "V2Ray", null) { switchEngine("v2ray") },
             SheetItem(R.drawable.ic_shield_check, 0xFF43C49E.toInt(), "OpenVPN", null) { switchEngine("openvpn") },
+            SheetItem(R.drawable.ic_shield_check, 0xFFE0A23A.toInt(), "Psiphon", null) { switchEngine("psiphon") },
         ))
     }
 
@@ -353,6 +357,7 @@ class MainActivity : BaseActivity() {
             SheetItem(R.drawable.ic_apps, 0xFF9D96E8.toInt(), getString(R.string.per_app), null) { startActivity(Intent(this, AppsActivity::class.java)) },
             SheetItem(R.drawable.ic_shield_check, 0xFFE0A23A.toInt(), getString(R.string.activation), null) { startActivity(Intent(this, ActivationActivity::class.java)) },
             SheetItem(R.drawable.ic_menu, 0xFFB6B6B6.toInt(), getString(R.string.settings), null) { startActivity(Intent(this, SettingsActivity::class.java)) },
+            SheetItem(R.drawable.ic_shield_check, 0xFFE0A23A.toInt(), getString(R.string.psiphon_settings_title), null) { startActivity(Intent(this, PsiphonSettingsActivity::class.java)) },
             SheetItem(R.drawable.ic_help, 0xFF43C49E.toInt(), getString(R.string.help_title), null) { startActivity(Intent(this, HelpActivity::class.java)) },
             SheetItem(R.drawable.ic_send, 0xFF39B0E5.toInt(), getString(R.string.telegram_channel), null) { Ui.openTelegram(this, "IranUnlocked") },
             SheetItem(R.drawable.ic_send, 0xFF9D96E8.toInt(), getString(R.string.telegram_proxy), null) { startActivity(Intent(this, TelegramProxyActivity::class.java)) },

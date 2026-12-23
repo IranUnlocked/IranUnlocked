@@ -50,7 +50,11 @@ class ServersActivity : BaseActivity() {
         header.setPadding(dp(8f), dp(12f), dp(8f), dp(8f))
         header.addView(iconButton(R.drawable.ic_back) { finish() })
         val title = TextView(this)
-        title.setText(if (store.engine == "openvpn") R.string.servers_title_ovpn else R.string.servers_title)
+        title.setText(when (store.engine) {
+            "openvpn" -> R.string.servers_title_ovpn
+            "psiphon" -> R.string.servers_title_psiphon
+            else -> R.string.servers_title
+        })
         title.textSize = 19f
         title.setTextColor(getColor(R.color.text))
         title.gravity = Gravity.CENTER
@@ -234,7 +238,7 @@ class ServersActivity : BaseActivity() {
 
     private fun rebuild() {
         val all = store.engineProfiles()
-        val subs = if (store.engine == "openvpn") emptyList() else store.subscriptions()
+        val subs = if (store.engine == "openvpn" || store.engine == "psiphon") emptyList() else store.subscriptions()
         if (group !in setOf(GROUP_ALL, GROUP_MANUAL, GROUP_TCP, GROUP_UDP) && subs.none { it.id == group }) group = GROUP_ALL
 
         // chips
@@ -282,7 +286,11 @@ class ServersActivity : BaseActivity() {
         pingViews.clear()
         if (visible.isEmpty()) {
             val empty = TextView(this)
-            empty.setText(if (store.engine == "openvpn") R.string.empty_list_ovpn else R.string.empty_list)
+            empty.setText(when (store.engine) {
+                "openvpn" -> R.string.empty_list_ovpn
+                "psiphon" -> R.string.empty_list_psiphon
+                else -> R.string.empty_list
+            })
             empty.gravity = Gravity.CENTER
             empty.textSize = 13f
             empty.typeface = Ui.regular(this)

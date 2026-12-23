@@ -103,14 +103,26 @@ class Store private constructor(private val ctx: Context) {
 
     /** Selected server of the current engine (each engine remembers its own). */
     var selectedId: String?
-        get() = prefs.getString(if (engine == "openvpn") "selected_ovpn" else "selected", null)
-        set(v) = prefs.edit().putString(if (engine == "openvpn") "selected_ovpn" else "selected", v).apply()
+        get() = prefs.getString(selectedKey(engine), null)
+        set(v) = prefs.edit().putString(selectedKey(engine), v).apply()
 
     fun selectedIdFor(engine: String): String? =
-        prefs.getString(if (engine == "openvpn") "selected_ovpn" else "selected", null)
+        prefs.getString(selectedKey(engine), null)
+
+    private fun selectedKey(e: String) = when (e) {
+        "openvpn" -> "selected_ovpn"
+        "psiphon" -> "selected_psiphon"
+        else -> "selected"
+    }
 
     /** Profiles of the current engine only. */
-    fun engineProfiles(): List<Profile> = profiles().filter { it.isOpenVpn == (engine == "openvpn") }
+    fun engineProfiles(): List<Profile> = profiles().filter {
+        when (engine) {
+            "openvpn" -> it.isOpenVpn
+            "psiphon" -> it.protocol == "psiphon"
+            else -> !it.isOpenVpn && it.protocol != "psiphon"
+        }
+    }
 
     // ------------------------------------------------------------ subscriptions
 
@@ -306,6 +318,37 @@ class Store private constructor(private val ctx: Context) {
     var fakeDns: Boolean
         get() = prefs.getBoolean("fake_dns", false)
         set(v) = prefs.edit().putBoolean("fake_dns", v).apply()
+
+    // ------------------------------------------------------------ Psiphon settings
+
+    /** "auto", "direct", "cdn_fronting", "conduit" */
+    var psiphonProtocol: String
+        get() = prefs.getString("psiphon_protocol", "auto") ?: "auto"
+        set(v) = prefs.edit().putString("psiphon_protocol", v).apply()
+
+    var psiphonBeastMode: Boolean
+        get() = prefs.getBoolean("psiphon_beast", false)
+        set(v) = prefs.edit().putBoolean("psiphon_beast", v).apply()
+
+    /** Comma/newline-separated CDN edge IPs or CIDRs */
+    var psiphonCdnEdgeIps: String
+        get() = prefs.getString("psiphon_cdn_edges", "") ?: ""
+        set(v) = prefs.edit().putString("psiphon_cdn_edges", v).apply()
+
+    /** Comma/newline-separated CDN SNI hostnames */
+    var psiphonCdnSniHostnames: String
+        get() = prefs.getString("psiphon_cdn_sni", "") ?: ""
+        set(v) = prefs.edit().putString("psiphon_cdn_sni", v).apply()
+
+    /** Share proxy on local network (HTTP + SOCKS5) */
+    var psiphonNetworkShare: Boolean
+        get() = prefs.getBoolean("psiphon_net_share", false)
+        set(v) = prefs.edit().putBoolean("psiphon_net_share", v).apply()
+
+    /** Enable NFC bump for sharing connection data */
+    var psiphonNfcBump: Boolean
+        get() = prefs.getBoolean("psiphon_nfc_bump", false)
+        set(v) = prefs.edit().putBoolean("psiphon_nfc_bump", v).apply()
 
     fun coreOptions() = CoreOptions(
         bypassIran = bypassIran,

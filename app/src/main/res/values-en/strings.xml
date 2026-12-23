@@ -169,7 +169,9 @@
     <string name="username">Username</string>
     <string name="password">Password</string>
     <string name="servers_title_ovpn">OpenVPN servers</string>
+    <string name="servers_title_psiphon">Psiphon servers</string>
     <string name="empty_list_ovpn">No OpenVPN configs yet.\nShare a .ovpn file to the app from Telegram, or import it with +.</string>
+    <string name="empty_list_psiphon">Psiphon servers are not available yet.\nThe Psiphon engine will be activated in future versions.</string>
     <string name="edit_credentials">Edit username and password</string>
     <string name="udp_no_ping">UDP</string>
     <string name="default_ovpn_sub_title">Free IranUnlocked OpenVPN servers</string>
@@ -229,4 +231,44 @@
     <string name="mux_udp_reject">Reject</string>
     <string name="mux_udp_allow">Allow</string>
     <string name="mux_udp_skip">Skip</string>
+
+    <!-- Psiphon Settings -->
+    <string name="psiphon_settings_title">Psiphon Settings</string>
+    <string name="psiphon_protocol_section">Connection Protocol</string>
+    <string name="psiphon_connection_protocol">Connection Protocol</string>
+    <string name="psiphon_proto_auto">Auto (Recommended)</string>
+    <string name="psiphon_proto_direct">Direct Connection</string>
+    <string name="psiphon_proto_cdn">CDN Fronting</string>
+    <string name="psiphon_proto_conduit">Conduit Relays</string>
+    <string name="psiphon_beast_mode">Beast Mode</string>
+    <string name="psiphon_beast_mode_desc">Aggressive connection: tries all protocols on every server</string>
+    <string name="psiphon_cdn_fronting">CDN Fronting</string>
+    <string name="psiphon_cdn_fronting_desc">Optional expert overrides for CDN fronting. These settings are used in Auto, Direct, and CDN Fronting modes.</string>
+    <string name="psiphon_cdn_edge_ips">CDN Edge IPs</string>
+    <string name="psiphon_cdn_edge_ips_desc">Optional extra CDN edge IPs or CIDRs separated by commas, spaces, or new lines</string>
+    <string name="psiphon_cdn_sni_hostnames">CDN SNI Hostnames</string>
+    <string name="psiphon_cdn_sni_hostnames_desc">Optional extra SNI hostnames separated by commas, spaces, or new lines. No-SNI variants are also tested.</string>
+    <string name="psiphon_network_sharing">Network Sharing</string>
+    <string name="psiphon_network_sharing_desc">When enabled, the HTTP and SOCKS5 proxy will be available to other devices on your local network.</string>
+    <string name="psiphon_share_proxy">Share proxy on network</string>
+    <string name="psiphon_share_proxy_desc">Allow other devices on the same Wi-Fi network to connect through this device\'s tunnel</string>
+    <string name="psiphon_sni_scanner">SNI Scanner</string>
+    <string name="psiphon_sni_scanner_start">Start SNI Scan</string>
+    <string name="psiphon_sni_scanner_desc">Find working SNI hostnames</string>
+
+    <!-- SNI Scanner -->
+    <string name="sni_scanner_title">SNI Scanner</string>
+    <string name="sni_scanner_desc">The SNI scanner tests CDN edge IPs with different SNI hostnames to find working combinations. You can save the results to Psiphon settings.</string>
+    <string name="sni_scanner_edges_label">CDN Edge IPs:</string>
+    <string name="sni_scanner_sni_label">SNI Hostnames List:</string>
+    <string name="sni_scanner_start_btn">Start Scan</string>
+    <string name="sni_scanner_stop_btn">Stop</string>
+    <string name="sni_scanner_save_btn">Save Results</string>
+    <string name="sni_scanner_results">Results:</string>
+    <string name="sni_scanner_no_results">No scan performed yet</string>
+    <string name="sni_scanner_scanning">Scanning…</string>
+    <string name="sni_scanner_no_edges">Please enter at least one CDN edge IP</string>
+    <string name="sni_scanner_no_sni">Please enter at least one SNI hostname</string>
+    <string name="sni_scanner_summary">✅ %1$d working SNI hostnames and %2$d working CDN IPs found</string>
+    <string name="sni_scanner_saved">Results saved to Psiphon settings</string>
 </resources>

@@ -177,7 +177,9 @@
     <string name="username">نام کاربری</string>
     <string name="password">رمز عبور</string>
     <string name="servers_title_ovpn">سرورهای OpenVPN</string>
+    <string name="servers_title_psiphon">سرورهای Psiphon</string>
     <string name="empty_list_ovpn">هنوز کانفیگ OpenVPN اضافه نشده.\nفایل ‎.ovpn را از تلگرام با «Open with / اشتراک‌گذاری» به برنامه بفرستید یا با دکمه + وارد کنید.</string>
+    <string name="empty_list_psiphon">سرورهای Psiphon هنوز در دسترس نیستند.\nموتور Psiphon در نسخه‌های آینده فعال خواهد شد.</string>
     <string name="edit_credentials">ویرایش نام کاربری و رمز</string>
     <string name="udp_no_ping">UDP</string>
     <string name="default_ovpn_sub_title">سرورهای OpenVPN IranUnlocked</string>
@@ -348,4 +350,44 @@
     <string name="feedback_sent">پیام شما ارسال شد. ممنون از بازخوردتان!</string>
     <string name="feedback_empty">لطفاً پیام خود را وارد کنید</string>
     <string name="admin_feedback">💬  بازخوردهای کاربران</string>
+
+    <!-- Psiphon Settings -->
+    <string name="psiphon_settings_title">تنظیمات Psiphon</string>
+    <string name="psiphon_protocol_section">پروتکل اتصال</string>
+    <string name="psiphon_connection_protocol">پروتکل اتصال</string>
+    <string name="psiphon_proto_auto">خودکار (پیشنهادی)</string>
+    <string name="psiphon_proto_direct">اتصال مستقیم</string>
+    <string name="psiphon_proto_cdn">CDN Fronting</string>
+    <string name="psiphon_proto_conduit">Conduit Relays</string>
+    <string name="psiphon_beast_mode">حالت Beast</string>
+    <string name="psiphon_beast_mode_desc">اتصال تهاجمی: همه پروتکل‌ها رو روی همه سرورها امتحان می‌کنه</string>
+    <string name="psiphon_cdn_fronting">CDN Fronting</string>
+    <string name="psiphon_cdn_fronting_desc">تنظیمات پیشرفته CDN Fronting. این تنظیمات در حالت‌های خودکار، مستقیم و CDN Fronting استفاده می‌شود.</string>
+    <string name="psiphon_cdn_edge_ips">آی‌پی‌های CDN Edge</string>
+    <string name="psiphon_cdn_edge_ips_desc">آی‌پی‌ها یا CIDR های اضافی CDN (با کاما، فاصله یا خط جدید جدا کنید)</string>
+    <string name="psiphon_cdn_sni_hostnames">هاست‌نیم‌های SNI</string>
+    <string name="psiphon_cdn_sni_hostnames_desc">هاست‌نیم‌های SNI اضافی (با کاما، فاصله یا خط جدید جدا کنید). حالت بدون SNI هم تست می‌شود.</string>
+    <string name="psiphon_network_sharing">اشتراک‌گذاری شبکه</string>
+    <string name="psiphon_network_sharing_desc">وقتی فعال باشد، پروکسی HTTP و SOCKS5 برای دستگاه‌های دیگر در شبکه محلی شما در دسترس خواهد بود.</string>
+    <string name="psiphon_share_proxy">اشتراک پروکسی در شبکه</string>
+    <string name="psiphon_share_proxy_desc">اجازه اتصال دستگاه‌های دیگر از طریق تانل این دستگاه</string>
+    <string name="psiphon_sni_scanner">اسکنر SNI</string>
+    <string name="psiphon_sni_scanner_start">شروع اسکن SNI</string>
+    <string name="psiphon_sni_scanner_desc">پیدا کردن هاست‌نیم‌های SNI که کار می‌کنند</string>
+
+    <!-- SNI Scanner -->
+    <string name="sni_scanner_title">اسکنر SNI</string>
+    <string name="sni_scanner_desc">اسکنر SNI آی‌پی‌های CDN رو با هاست‌نیم‌های مختلف SNI تست می‌کنه تا ترکیب‌هایی که کار می‌کنند رو پیدا کنه. نتایج رو می‌تونید در تنظیمات Psiphon ذخیره کنید.</string>
+    <string name="sni_scanner_edges_label">آی‌پی‌های CDN Edge:</string>
+    <string name="sni_scanner_sni_label">لیست هاست‌نیم‌های SNI:</string>
+    <string name="sni_scanner_start_btn">شروع اسکن</string>
+    <string name="sni_scanner_stop_btn">توقف</string>
+    <string name="sni_scanner_save_btn">ذخیره نتایج</string>
+    <string name="sni_scanner_results">نتایج:</string>
+    <string name="sni_scanner_no_results">هنوز اسکنی انجام نشده</string>
+    <string name="sni_scanner_scanning">در حال اسکن…</string>
+    <string name="sni_scanner_no_edges">لطفاً حداقل یک آی‌پی CDN وارد کنید</string>
+    <string name="sni_scanner_no_sni">لطفاً حداقل یک هاست‌نیم SNI وارد کنید</string>
+    <string name="sni_scanner_summary">✅ %1$d هاست‌نیم SNI و %2$d آی‌پی CDN کار می‌کند</string>
+    <string name="sni_scanner_saved">نتایج در تنظیمات Psiphon ذخیره شد</string>
 </resources>
