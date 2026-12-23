@@ -3,6 +3,7 @@ package com.iranunlocked.admin
 import android.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -24,6 +25,7 @@ class FeedbackAdminActivity : BaseActivity() {
     private lateinit var container: LinearLayout
     private val workerUrl by lazy { AdminStore.workerUrl(this).trimEnd('/') }
     private val webhookSecret by lazy { AdminStore.webhookSecret(this) }
+    private val selected = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,10 +82,39 @@ class FeedbackAdminActivity : BaseActivity() {
 
     private fun render(msgs: List<FeedbackMsg>) {
         container.removeAllViews()
+        selected.clear()
         val d = resources.displayMetrics.density
 
-        // refresh button
-        container.addView(AdminUi.buttonText(this, "🔄 بارگذاری مجدد") { load() })
+        // top action bar: refresh + delete selected + delete all
+        val actionBar = LinearLayout(this)
+        actionBar.orientation = LinearLayout.HORIZONTAL
+        actionBar.gravity = Gravity.CENTER_VERTICAL
+        actionBar.setPadding((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
+
+        actionBar.addView(AdminUi.buttonText(this, "🔄 بارگذاری مجدد") { load() })
+
+        if (msgs.isNotEmpty()) {
+            val delSelBtn = AdminUi.buttonText(this, "🗑 حذف انتخاب‌شده‌ها") {
+                if (selected.isEmpty()) { toast("موردی انتخاب نشده"); return@buttonText }
+                AlertDialog.Builder(this)
+                    .setTitle("حذف ${selected.size} پیام؟")
+                    .setPositiveButton("حذف") { _, _ -> deleteBulk(selected.toList()) }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+            actionBar.addView(delSelBtn)
+
+            val delAllBtn = AdminUi.buttonText(this, "⚠️ حذف همه") {
+                AlertDialog.Builder(this)
+                    .setTitle("حذف همه ${msgs.size} پیام؟")
+                    .setMessage("این عمل قابل بازگشت نیست")
+                    .setPositiveButton("حذف همه") { _, _ -> deleteBulk(msgs.map { it.id }) }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+            actionBar.addView(delAllBtn)
+        }
+        container.addView(actionBar)
 
         if (msgs.isEmpty()) {
             val tv = TextView(this)
@@ -105,19 +136,34 @@ class FeedbackAdminActivity : BaseActivity() {
 
         for (msg in msgs) {
             val card = LinearLayout(this)
-            card.orientation = LinearLayout.VERTICAL
+            card.orientation = LinearLayout.HORIZONTAL
             card.setBackgroundResource(R.drawable.bg_card)
-            card.setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
+            card.setPadding((12 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
+            card.gravity = Gravity.CENTER_VERTICAL
             val lp = LinearLayout.LayoutParams(-1, -2)
             lp.setMargins((2 * d).toInt(), (6 * d).toInt(), (2 * d).toInt(), (6 * d).toInt())
             card.layoutParams = lp
+
+            // checkbox
+            val cb = CheckBox(this)
+            cb.isChecked = false
+            cb.setOnCheckedChangeListener { _, checked ->
+                if (checked) selected.add(msg.id) else selected.remove(msg.id)
+            }
+            card.addView(cb, LinearLayout.LayoutParams(-2, -2))
+
+            // content column
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            col.setPadding((8 * d).toInt(), 0, 0, 0)
 
             // message text
             val msgTv = TextView(this)
             msgTv.text = msg.message
             msgTv.textSize = 14f; msgTv.typeface = Ui.regular(this)
             msgTv.setTextColor(getColor(R.color.text))
-            card.addView(msgTv)
+            col.addView(msgTv)
 
             // meta info
             val metaTv = TextView(this)
@@ -125,7 +171,7 @@ class FeedbackAdminActivity : BaseActivity() {
             metaTv.textSize = 11f; metaTv.typeface = Ui.regular(this)
             metaTv.setTextColor(getColor(R.color.text_secondary))
             metaTv.setPadding(0, (6 * d).toInt(), 0, 0)
-            card.addView(metaTv)
+            col.addView(metaTv)
 
             // delete button
             val delBtn = TextView(this)
@@ -134,10 +180,32 @@ class FeedbackAdminActivity : BaseActivity() {
             delBtn.setTextColor(android.graphics.Color.parseColor("#E53935"))
             delBtn.setPadding(0, (8 * d).toInt(), 0, 0)
             delBtn.setOnClickListener { confirmDelete(msg) }
-            card.addView(delBtn)
+            col.addView(delBtn)
 
+            card.addView(col)
             container.addView(card)
         }
+    }
+
+    private fun deleteBulk(ids: List<String>) {
+        toast("در حال حذف ${ids.size} پیام...")
+        Thread {
+            var ok = 0; var fail = 0
+            for (id in ids) {
+                try {
+                    val conn = java.net.URL("$workerUrl/feedback/$id?key=$webhookSecret").openConnection() as java.net.HttpURLConnection
+                    conn.requestMethod = "DELETE"
+                    conn.connectTimeout = 10000; conn.readTimeout = 10000
+                    val code = conn.responseCode
+                    conn.disconnect()
+                    if (code in 200..299) ok++ else fail++
+                } catch (_: Exception) { fail++ }
+            }
+            main.post {
+                toast("✅ $ok حذف شد" + if (fail > 0) " ، $fail خطا" else "")
+                load()
+            }
+        }.start()
     }
 
     private fun confirmDelete(msg: FeedbackMsg) {
