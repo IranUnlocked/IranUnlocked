@@ -145,16 +145,14 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	// register-dns forces Windows to use VPN DNS
 	args = append(args, "--register-dns")
 
-	// Use wintun driver if config uses TUN mode (dev tun).
-	// If config uses TAP mode (dev tap), wintun won't work — skip it.
-	// OpenVPN 2.6.x supports --windows-driver wintun for TUN configs.
+	// Use TAP-Windows6 driver (works with admin privileges).
+	// wintun requires SYSTEM privileges (via Interactive Service) which we don't have.
+	// TAP-Windows6 is installed by the bundled OpenVPN MSI on first use.
 	isTAP := strings.Contains(cfgLower, "dev tap")
 	if !isTAP {
-		args = append(args, "--windows-driver", "wintun")
-	} else {
-		log.Println("[openvpn] config uses dev tap — skipping wintun driver, needs TAP adapter")
-		ensureTAPAdapter()
+		args = append(args, "--windows-driver", "tap-windows6")
 	}
+	ensureTAPAdapter()
 
 	// Keep connection alive — but skip if config already has ping directives
 	hasPing := strings.Contains(cfgLower, "keepalive") ||
@@ -567,88 +565,45 @@ func ensureWintunDLL(ovpnBin string) {
 	}
 }
 
-// installNetworkDrivers ensures wintun and/or TAP drivers are available.
-// Strategy:
-// 1. Try loading wintun.dll to trigger its auto-driver-install (needs admin)
-// 2. If a drivers/ folder with .inf files exists, install via pnputil
-// 3. If openvpn.msi exists, install only the driver components via msiexec
+// installNetworkDrivers ensures TAP-Windows6 driver is available.
+// Installs from bundled openvpn.msi on first use. Skips if TAP adapter already exists.
+var driversInstalled bool
+
 func installNetworkDrivers() {
+	if driversInstalled {
+		return
+	}
+	driversInstalled = true
+
 	exePath, _ := os.Executable()
 	appDir := filepath.Dir(exePath)
 
-	// Diagnostic: check wintun driver service status
-	scCmd := exec.Command("sc", "query", "wintun")
-	scCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	if scOut, scErr := scCmd.CombinedOutput(); scErr != nil {
-		log.Printf("[openvpn] wintun service not found: %v — %s", scErr, strings.TrimSpace(string(scOut)))
-	} else {
-		log.Printf("[openvpn] wintun service: %s", strings.TrimSpace(string(scOut)))
+	// Check if TAP adapter already exists
+	netshCmd := exec.Command("netsh", "interface", "show", "interface")
+	netshCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	netshOut, _ := netshCmd.CombinedOutput()
+	if strings.Contains(string(netshOut), "TAP-") || strings.Contains(string(netshOut), "OpenVPN") {
+		log.Println("[openvpn] TAP adapter already present — skipping driver install")
+		return
 	}
 
-	// Step 1: Pre-load wintun.dll to trigger auto-install of kernel driver
-	wintunPath := filepath.Join(appDir, "wintun.dll")
-	if fileExists(wintunPath) {
-		log.Println("[openvpn] pre-loading wintun.dll to trigger driver installation...")
-		dll, err := syscall.LoadDLL(wintunPath)
-		if err != nil {
-			log.Printf("[openvpn] WARNING: failed to load wintun.dll: %v", err)
-		} else {
-			log.Println("[openvpn] wintun.dll loaded successfully — driver should be installing")
-			dll.Release()
-			// Give the driver a moment to initialize
-			time.Sleep(2 * time.Second)
-		}
-
-		// Re-check service status
-		scCmd2 := exec.Command("sc", "query", "wintun")
-		scCmd2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-		if scOut2, scErr2 := scCmd2.CombinedOutput(); scErr2 != nil {
-			log.Printf("[openvpn] wintun service still not found after DLL load: %v", scErr2)
-		} else {
-			log.Printf("[openvpn] wintun service after DLL load: %s", strings.TrimSpace(string(scOut2)))
-		}
-	}
-
-	// Step 2: If drivers/ folder with .inf files, install via pnputil
-	driversDir := filepath.Join(appDir, "drivers")
-	if _, err := os.Stat(driversDir); err == nil {
-		entries, _ := os.ReadDir(driversDir)
-		for _, e := range entries {
-			if !strings.HasSuffix(strings.ToLower(e.Name()), ".inf") {
-				continue
-			}
-			infPath := filepath.Join(driversDir, e.Name())
-			log.Printf("[openvpn] installing driver via pnputil: %s", e.Name())
-			cmd := exec.Command("pnputil", "/add-driver", infPath, "/install")
-			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				log.Printf("[openvpn] pnputil %s: %v — %s", e.Name(), err, strings.TrimSpace(string(out)))
-			} else {
-				log.Printf("[openvpn] pnputil %s: OK — %s", e.Name(), strings.TrimSpace(string(out)))
-			}
-		}
-	}
-
-	// Step 3: If openvpn.msi exists beside app, install only drivers silently
+	// Install TAP driver from bundled OpenVPN MSI
 	msiPath := filepath.Join(appDir, "openvpn.msi")
-	if fileExists(msiPath) {
-		// Check if TAP adapter already exists — skip if so
-		netshOut, _ := exec.Command("netsh", "interface", "show", "interface").CombinedOutput()
-		hasTAP := strings.Contains(string(netshOut), "TAP-") || strings.Contains(string(netshOut), "OpenVPN")
-		if !hasTAP {
-			log.Println("[openvpn] installing TAP driver from OpenVPN MSI...")
-			msiCmd := exec.Command("msiexec", "/i", msiPath, "/quiet", "/norestart",
-				"ADDLOCAL=Drivers,Drivers.TAPWindows6,Drivers.Wintun")
-			msiCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-			msiOut, msiErr := msiCmd.CombinedOutput()
-			if msiErr != nil {
-				log.Printf("[openvpn] MSI driver install: %v — %s", msiErr, strings.TrimSpace(string(msiOut)))
-			} else {
-				log.Printf("[openvpn] MSI driver install: OK")
-				time.Sleep(2 * time.Second) // let driver initialize
-			}
-		}
+	if !fileExists(msiPath) {
+		log.Println("[openvpn] WARNING: openvpn.msi not found — cannot install TAP driver")
+		return
+	}
+
+	log.Println("[openvpn] installing TAP driver from OpenVPN MSI (first-time setup)...")
+	msiCmd := exec.Command("msiexec", "/i", msiPath, "/quiet", "/norestart",
+		"ADDLOCAL=Drivers,Drivers.TAPWindows6")
+	msiCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	msiOut, msiErr := msiCmd.CombinedOutput()
+	if msiErr != nil {
+		log.Printf("[openvpn] MSI driver install: %v — %s", msiErr, strings.TrimSpace(string(msiOut)))
+	} else {
+		log.Printf("[openvpn] MSI TAP driver install: OK")
+		time.Sleep(3 * time.Second) // let driver initialize
 	}
 }
 
@@ -682,14 +637,19 @@ func cleanupStaleOpenVPN() {
 // ensureTAPAdapter checks if a TAP-Windows6 adapter exists, creates one if not.
 func ensureTAPAdapter() {
 	// Check if any TAP adapter already exists
-	out, err := exec.Command("netsh", "interface", "show", "interface").CombinedOutput()
+	netCmd := exec.Command("netsh", "interface", "show", "interface")
+	netCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	out, err := netCmd.CombinedOutput()
 	if err == nil && (strings.Contains(string(out), "TAP-") || strings.Contains(string(out), "OpenVPN")) {
 		log.Println("[openvpn] TAP adapter found")
 		return
 	}
 
-	// Try tapctl.exe from OpenVPN install
+	// Try tapctl.exe — first from bundled app dir, then from OpenVPN install
+	exePath, _ := os.Executable()
+	appDir := filepath.Dir(exePath)
 	tapctlPaths := []string{
+		filepath.Join(appDir, "tapctl.exe"),
 		`C:\Program Files\OpenVPN\bin\tapctl.exe`,
 		`C:\Program Files (x86)\OpenVPN\bin\tapctl.exe`,
 	}
