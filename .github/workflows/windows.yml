@@ -51,16 +51,39 @@ jobs:
           # Geo data files for xray routing rules (Loyalsoldier — includes private, ir, ads)
           Invoke-WebRequest -Uri "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat" -OutFile "windows/build/bin/geoip.dat"
           Invoke-WebRequest -Uri "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat" -OutFile "windows/build/bin/geosite.dat"
-          # tun2socks for V2Ray TUN adapter
-          Invoke-WebRequest -Uri "https://github.com/xjasonlyu/tun2socks/releases/download/v2.7.0/tun2socks-windows-amd64.zip" -OutFile "tun2socks.zip"
-          7z e tun2socks.zip -otun2socks_tmp -y
-          # Find and rename the extracted exe
-          $t2s = Get-ChildItem -Path tun2socks_tmp -Filter "*.exe" | Select-Object -First 1
-          if ($t2s) {
-            Copy-Item $t2s.FullName -Destination "windows/build/bin/tun2socks.exe"
-            Write-Host "Bundled tun2socks.exe from $($t2s.FullName)"
+          # tun2socks for V2Ray TUN adapter (try multiple mirrors)
+          $t2sUrls = @(
+            "https://github.com/xjasonlyu/tun2socks/releases/download/v2.7.0/tun2socks-windows-amd64.zip",
+            "https://objects.githubusercontent.com/github-production-release-asset-2e65be/204843715/tun2socks-windows-amd64.zip"
+          )
+          $t2sOk = $false
+          foreach ($url in $t2sUrls) {
+            try {
+              Write-Host "Trying tun2socks from: $url"
+              Invoke-WebRequest -Uri $url -OutFile "tun2socks.zip" -TimeoutSec 120
+              $t2sOk = $true
+              break
+            } catch {
+              Write-Host "Failed: $_"
+            }
+          }
+          if (-not $t2sOk) {
+            # Fallback: download exe directly
+            Write-Host "Trying direct exe download..."
+            Invoke-WebRequest -Uri "https://github.com/xjasonlyu/tun2socks/releases/download/v2.7.0/tun2socks-windows-amd64.exe" -OutFile "windows/build/bin/tun2socks.exe" -TimeoutSec 120
           } else {
-            Write-Error "tun2socks.exe not found after extraction"
+            7z e tun2socks.zip -otun2socks_tmp -y
+            $t2s = Get-ChildItem -Path tun2socks_tmp -Filter "*.exe" | Select-Object -First 1
+            if ($t2s) {
+              Copy-Item $t2s.FullName -Destination "windows/build/bin/tun2socks.exe"
+              Write-Host "Bundled tun2socks.exe from $($t2s.FullName)"
+            } else {
+              Write-Error "tun2socks.exe not found after extraction"
+              exit 1
+            }
+          }
+          if (-not (Test-Path "windows/build/bin/tun2socks.exe")) {
+            Write-Error "tun2socks.exe could not be downloaded from any source"
             exit 1
           }
           # wintun driver (get amd64 version specifically)
