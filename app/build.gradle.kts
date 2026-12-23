@@ -98,4 +98,6 @@ kotlin {
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
     implementation("com.google.zxing:core:3.5.3")
+    // Psiphon tunnel core
+    implementation("ca.psiphon:psiphontunnel:2.0.44")
 }

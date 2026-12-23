@@ -20,6 +20,12 @@
     native <methods>;
 }
 
+# --- Psiphon tunnel core (psiphontunnel.aar) --------------------------------
+-keep class psi.** { *; }
+-keep interface psi.** { *; }
+-keep class * implements psi.PsiphonProvider { *; }
+-dontwarn ca.psiphon.**
+
 # --- ZXing (QR encode/decode) ----------------------------------------------
 # Called directly, but keep it whole to be safe against internal reflection.
 -keep class com.google.zxing.** { *; }

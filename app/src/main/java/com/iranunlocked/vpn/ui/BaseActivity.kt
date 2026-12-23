@@ -138,6 +138,17 @@ abstract class BaseActivity : Activity() {
     }
 
     private fun doConnect() {
+        // Psiphon engine uses its own servers — no profile needed
+        if (store.engine == "psiphon") {
+            val prepare = VpnService.prepare(this)
+            if (prepare != null) {
+                pendingConnect = true
+                startActivityForResult(prepare, REQ_VPN)
+            } else {
+                com.iranunlocked.vpn.service.Tunnel.start(this)
+            }
+            return
+        }
         if (store.profile(store.selectedId) == null) {
             store.engineProfiles().firstOrNull()?.let { store.selectedId = it.id } ?: run {
                 toast(getString(R.string.no_server_selected)); return
