@@ -142,6 +142,10 @@ func (a *App) Connect(profileID string) VPNStatus {
 	// Emit connecting event
 	runtime.EventsEmit(a.ctx, "vpn:status", VPNStatus{Connecting: true, ServerName: p.Name, Engine: p.Engine})
 
+	// Stop any currently running engine first to release wintun adapter
+	a.xray.Stop()
+	a.ovpn.Stop()
+
 	var err error
 	if p.Engine == "openvpn" {
 		err = a.ovpn.Start(p, a.store.DataDir(), a.ctx)

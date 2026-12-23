@@ -567,10 +567,25 @@ func ensureWintunDLL(ovpnBin string) {
 // cleanupStaleOpenVPN kills any orphaned openvpn.exe processes from previous crashes
 // that may be holding wintun adapters.
 func cleanupStaleOpenVPN() {
+	killed := false
+
+	// Kill stale openvpn.exe
 	cmd := exec.Command("taskkill", "/F", "/IM", "openvpn.exe")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	if out, err := cmd.CombinedOutput(); err == nil {
 		log.Printf("[openvpn] killed stale openvpn processes: %s", strings.TrimSpace(string(out)))
+		killed = true
+	}
+
+	// Kill stale tun2socks.exe — it also holds wintun adapters
+	cmd2 := exec.Command("taskkill", "/F", "/IM", "tun2socks.exe")
+	cmd2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	if out, err := cmd2.CombinedOutput(); err == nil {
+		log.Printf("[openvpn] killed stale tun2socks processes: %s", strings.TrimSpace(string(out)))
+		killed = true
+	}
+
+	if killed {
 		// Wait for wintun adapter to fully release after process kill
 		time.Sleep(2 * time.Second)
 	}
@@ -641,6 +656,7 @@ func stripDeprecatedDirectives(config string) string {
 		"ns-cert-type",
 		"ncp-disable",
 		"key-method",
+		"redirect-private",
 	}
 
 	// Always strip standalone cert/key directives (single-line, not inline blocks).
