@@ -20,7 +20,7 @@ func main() {
 	// Setup log file — try next to exe first, fallback to AppData
 	exe, _ := os.Executable()
 	logPath := filepath.Join(filepath.Dir(exe), "log.txt")
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
 		// Fallback: write to AppData
 		appData := os.Getenv("APPDATA")
@@ -31,7 +31,7 @@ func main() {
 			logDir := filepath.Join(appData, "IranUnlocked")
 			os.MkdirAll(logDir, 0755)
 			logPath = filepath.Join(logDir, "log.txt")
-			logFile, err = os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+			logFile, err = os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 		}
 	}
 	if err == nil {
