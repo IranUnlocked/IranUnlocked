@@ -346,11 +346,19 @@
 
         <TextView
             android:id="@+id/activationText"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/mainVersionText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#4DFFFFFF"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <!-- bottom bar: menu + protocol selector (arranged by language in code) -->

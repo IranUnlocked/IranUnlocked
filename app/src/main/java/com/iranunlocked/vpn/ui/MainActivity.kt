@@ -533,6 +533,8 @@ class MainActivity : BaseActivity() {
         val color = getColor(if (warn) R.color.primary else R.color.text_secondary)
         activationText.setTextColor(color)
         activationIcon.setColorFilter(color)
+        // Show version
+        findViewById<TextView>(R.id.mainVersionText)?.text = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
     }
 
     private fun renderTicker() {

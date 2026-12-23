@@ -169,6 +169,12 @@ const i18n = {
     auto_best: 'بهترین پینگ',
     connecting_auto: 'اتصال خودکار...',
     no_responding: 'هیچ سروری پاسخ نداد',
+    close_title: 'بستن برنامه',
+    close_desc: 'برنامه بسته شود یا در پس‌زمینه اجرا شود؟',
+    close_background: 'اجرا در پس‌زمینه',
+    close_exit: 'خروج کامل',
+    close_cancel: 'انصراف',
+    version_label: 'نسخه',
   },
   en: {
     disconnected: 'Disconnected',
@@ -315,6 +321,12 @@ const i18n = {
     auto_best: 'Best ping server',
     connecting_auto: 'Auto connecting...',
     no_responding: 'No servers responded',
+    close_title: 'Close App',
+    close_desc: 'Close the app or keep running in background?',
+    close_background: 'Run in Background',
+    close_exit: 'Full Exit',
+    close_cancel: 'Cancel',
+    version_label: 'Version',
   }
 };
 
@@ -381,6 +393,9 @@ function applyLanguage() {
   if (vpnState === 'on') statusEl.textContent = t('connected');
   else if (vpnState === 'connecting') statusEl.textContent = t('connecting');
   else statusEl.textContent = t('disconnected');
+
+  // Re-render activation row (bilingual)
+  loadActivation();
 
   // Update server card
   updateServerCard();
@@ -864,7 +879,7 @@ function closePage(pageId) {
 async function loadAboutPage() {
   try {
     const v = await window.go.main.App.GetVersion();
-    document.getElementById('aboutVersion').textContent = 'نسخه: ' + (v || 'dev');
+    document.getElementById('aboutVersion').textContent = t('version_label') + ': ' + (v || 'dev');
   } catch (_) {}
   document.getElementById('aboutUpdateResult').textContent = '';
 }
@@ -873,7 +888,7 @@ async function checkUpdateFromAbout() {
   const btn = document.getElementById('aboutUpdateBtn');
   const result = document.getElementById('aboutUpdateResult');
   btn.disabled = true;
-  btn.textContent = 'در حال بررسی...';
+  btn.textContent = t('checking_update');
   result.textContent = '';
   try {
     const r = await window.go.main.App.CheckForUpdate();
@@ -1695,6 +1710,12 @@ async function loadActivation() {
       actText.textContent = t('not_activated');
     }
   } catch (e) { }
+  // Show version next to activation
+  try {
+    const v = await window.go.main.App.GetVersion();
+    const verEl = document.getElementById('mainVersionText');
+    if (verEl) verEl.textContent = v || '';
+  } catch (_) {}
 }
 
 async function loadActivationPage() {
@@ -1941,8 +1962,8 @@ function showCloseDialog() {
       <div style="width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:rgba(255,255,255,0.04);display:flex;align-items:center;justify-content:center;">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </div>
-      <div style="font-size:16px;font-weight:600;color:rgba(255,255,255,0.9);margin-bottom:6px;letter-spacing:-0.3px;">بستن برنامه</div>
-      <div style="font-size:12.5px;color:rgba(255,255,255,0.35);margin-bottom:24px;line-height:1.7;">برنامه بسته شود یا در پس‌زمینه اجرا شود؟</div>
+      <div style="font-size:16px;font-weight:600;color:rgba(255,255,255,0.9);margin-bottom:6px;letter-spacing:-0.3px;">${t('close_title')}</div>
+      <div style="font-size:12.5px;color:rgba(255,255,255,0.35);margin-bottom:24px;line-height:1.7;">${t('close_desc')}</div>
 
       <button onclick="closeDialogAction('tray')" style="
         width:100%;padding:13px 0;margin-bottom:8px;border:none;border-radius:14px;
@@ -1952,7 +1973,7 @@ function showCloseDialog() {
         border:1px solid rgba(255,255,255,0.06);
       " onmouseover="this.style.background='rgba(130,177,255,0.12)';this.style.borderColor='rgba(130,177,255,0.2)';this.style.color='#9ec5ff'"
         onmouseout="this.style.background='rgba(255,255,255,0.07)';this.style.borderColor='rgba(255,255,255,0.06)';this.style.color='rgba(255,255,255,0.85)'"
-      >اجرا در پس‌زمینه</button>
+      >${t('close_background')}</button>
 
       <button onclick="closeDialogAction('exit')" style="
         width:100%;padding:13px 0;margin-bottom:8px;border:none;border-radius:14px;
@@ -1962,7 +1983,7 @@ function showCloseDialog() {
         border:1px solid rgba(255,255,255,0.06);
       " onmouseover="this.style.background='rgba(255,100,100,0.1)';this.style.borderColor='rgba(255,100,100,0.18)';this.style.color='#ff9b9b'"
         onmouseout="this.style.background='rgba(255,255,255,0.07)';this.style.borderColor='rgba(255,255,255,0.06)';this.style.color='rgba(255,120,120,0.85)'"
-      >خروج کامل</button>
+      >${t('close_exit')}</button>
 
       <button onclick="closeDialogAction('cancel')" style="
         width:100%;padding:11px 0;border:none;border-radius:14px;
@@ -1971,7 +1992,7 @@ function showCloseDialog() {
         cursor:pointer;transition:color 0.15s;
       " onmouseover="this.style.color='rgba(255,255,255,0.5)'"
         onmouseout="this.style.color='rgba(255,255,255,0.3)'"
-      >انصراف</button>
+      >${t('close_cancel')}</button>
     </div>`;
   document.body.appendChild(overlay);
   requestAnimationFrame(() => {
