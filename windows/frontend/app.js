@@ -1236,6 +1236,133 @@ function closeDrop() {
   if (m) m.remove();
 }
 
+// ========== Add Config Menu (matching Android) ==========
+function showAddConfigMenu() {
+  const isOvpn = currentProtocol === 'openvpn';
+  let items;
+  if (isOvpn) {
+    items = `
+      <div class="ac-item" onclick="closeAddConfigMenu();browseConfigFile()">
+        <div class="ac-icon blue">📄</div><span>وارد کردن فایل OpenVPN</span>
+      </div>
+      <div class="ac-item" onclick="closeAddConfigMenu();browseConfigFolder()">
+        <div class="ac-icon green">📁</div><span>وارد کردن پوشه OpenVPN</span>
+      </div>
+      <div class="ac-item" onclick="closeAddConfigMenu();showPasteConfigDialog()">
+        <div class="ac-icon orange">📋</div><span>چسباندن متن کانفیگ</span>
+      </div>
+      <div class="ac-item" onclick="closeAddConfigMenu();importFromClipboard()">
+        <div class="ac-icon purple">📎</div><span>وارد کردن از کلیپ‌بورد</span>
+      </div>`;
+  } else {
+    items = `
+      <div class="ac-item" onclick="closeAddConfigMenu();importFromClipboard()">
+        <div class="ac-icon purple">📎</div><span>وارد کردن از کلیپ‌بورد</span>
+      </div>
+      <div class="ac-item" onclick="closeAddConfigMenu();showPasteConfigDialog()">
+        <div class="ac-icon orange">📋</div><span>چسباندن متن کانفیگ</span>
+      </div>
+      <div class="ac-item" onclick="closeAddConfigMenu();browseConfigFile()">
+        <div class="ac-icon blue">📄</div><span>وارد کردن فایل</span>
+      </div>
+      <div class="ac-item" onclick="closeAddConfigMenu();showAddSubDialog()">
+        <div class="ac-icon green">🔗</div><span>افزودن ساب‌اسکریپشن</span>
+      </div>`;
+  }
+  const sheet = document.createElement('div');
+  sheet.className = 'add-config-sheet';
+  sheet.id = 'addConfigSheet';
+  sheet.innerHTML = `
+    <div class="add-config-backdrop" onclick="closeAddConfigMenu()"></div>
+    <div class="add-config-panel">
+      <div class="sheet-title">افزودن کانفیگ</div>
+      ${items}
+    </div>`;
+  document.body.appendChild(sheet);
+}
+function closeAddConfigMenu() {
+  const s = document.getElementById('addConfigSheet');
+  if (s) s.remove();
+}
+
+async function browseConfigFile() {
+  try {
+    const r = await window.go.main.App.BrowseAndImportFile();
+    if (r.ok) {
+      showToast(r.message);
+      await loadProfiles();
+      loadServersList();
+    } else if (r.message !== 'لغو شد') {
+      showToast(r.message);
+    }
+  } catch (e) { showToast(t('error')); }
+}
+
+async function browseConfigFolder() {
+  try {
+    const r = await window.go.main.App.BrowseAndImportFolder();
+    if (r.ok) {
+      showToast(r.message);
+      await loadProfiles();
+      loadServersList();
+    } else if (r.message !== 'لغو شد') {
+      showToast(r.message);
+    }
+  } catch (e) { showToast(t('error')); }
+}
+
+function showPasteConfigDialog() {
+  const d = document.createElement('div');
+  d.className = 'paste-dialog';
+  d.id = 'pasteConfigDialog';
+  d.innerHTML = `
+    <div class="paste-backdrop" onclick="closePasteDialog()"></div>
+    <div class="paste-box">
+      <div class="paste-title">چسباندن متن کانفیگ</div>
+      <textarea id="pasteConfigText" placeholder="لینک یا متن کانفیگ را اینجا وارد کنید..."></textarea>
+      <div class="paste-actions">
+        <button class="paste-btn cancel" onclick="closePasteDialog()">انصراف</button>
+        <button class="paste-btn ok" onclick="submitPastedConfig()">افزودن</button>
+      </div>
+    </div>`;
+  document.body.appendChild(d);
+  setTimeout(() => document.getElementById('pasteConfigText')?.focus(), 100);
+}
+function closePasteDialog() {
+  const d = document.getElementById('pasteConfigDialog');
+  if (d) d.remove();
+}
+async function submitPastedConfig() {
+  const text = document.getElementById('pasteConfigText')?.value?.trim();
+  if (!text) { showToast('متنی وارد نشده'); return; }
+  closePasteDialog();
+  try {
+    const r = await window.go.main.App.ImportConfigText(text);
+    if (r.ok) {
+      showToast(r.message);
+      await loadProfiles();
+      loadServersList();
+    } else {
+      showToast(r.message);
+    }
+  } catch (e) { showToast(t('error')); }
+}
+
+async function importFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text || !text.trim()) { showToast('کلیپ‌بورد خالی است'); return; }
+    const r = await window.go.main.App.ImportConfigText(text.trim());
+    if (r.ok) {
+      showToast(r.message);
+      await loadProfiles();
+      loadServersList();
+    } else {
+      showToast(r.message);
+    }
+  } catch (e) { showToast('دسترسی به کلیپ‌بورد ممکن نیست'); }
+}
+
 async function refreshAllServers() {
   showToast(t('updating'));
   try {
@@ -1494,16 +1621,38 @@ async function toggleFreeSubs() {
   } catch (_) {}
 }
 
-async function addSub() {
-  const name = document.getElementById('subName').value.trim();
-  const url = document.getElementById('subUrl').value.trim();
-  if (!name || !url) { showToast(t('enter_name_url')); return; }
+function showAddSubDialog() {
+  const d = document.createElement('div');
+  d.className = 'add-sub-dialog';
+  d.id = 'addSubDialog';
+  d.innerHTML = `
+    <div class="sub-backdrop" onclick="closeAddSubDialog()"></div>
+    <div class="sub-box">
+      <div class="sub-title">افزودن ساب‌اسکریپشن</div>
+      <input type="text" id="addSubName" placeholder="نام">
+      <input type="text" id="addSubUrl" placeholder="لینک ساب‌اسکریپشن" dir="ltr">
+      <div class="sub-actions">
+        <button class="sub-btn cancel" onclick="closeAddSubDialog()">انصراف</button>
+        <button class="sub-btn ok" onclick="submitAddSub()">ذخیره</button>
+      </div>
+    </div>`;
+  document.body.appendChild(d);
+  setTimeout(() => document.getElementById('addSubUrl')?.focus(), 100);
+}
+function closeAddSubDialog() {
+  const d = document.getElementById('addSubDialog');
+  if (d) d.remove();
+}
+async function submitAddSub() {
+  const name = document.getElementById('addSubName')?.value?.trim() || '';
+  const url = document.getElementById('addSubUrl')?.value?.trim() || '';
+  if (!url) { showToast('لینک را وارد کنید'); return; }
+  const finalName = name || ((() => { try { return new URL(url).hostname; } catch(_) { return 'Sub'; } })());
+  closeAddSubDialog();
   try {
-    const r = await window.go.main.App.AddSubscription(name, url);
+    const r = await window.go.main.App.AddSubscription(finalName, url);
     if (r.ok) {
       showToast(t('sub_added'));
-      document.getElementById('subName').value = '';
-      document.getElementById('subUrl').value = '';
       await loadSubs();
       renderSubs();
     } else { showToast(r.message); }

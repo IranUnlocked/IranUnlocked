@@ -804,6 +804,226 @@ func (a *App) ImportBackup(password string) BackupResult {
 	return BackupResult{OK: true, Count: count, Message: fmt.Sprintf("%d سرور جدید اضافه شد", count)}
 }
 
+// ---------- Import config (matching Android) ----------
+
+type ImportResult struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
+	Count   int    `json:"count"`
+}
+
+// looksLikeOvpn checks whether text is an OpenVPN config.
+func looksLikeOvpn(text string) bool {
+	lower := strings.ToLower(text)
+	return strings.Contains(lower, "remote ") && (strings.Contains(lower, "client") || strings.Contains(lower, "dev ") || strings.Contains(lower, "<ca>"))
+}
+
+// ImportConfigText imports config(s) from pasted text — supports share links, OpenVPN, WireGuard, JSON.
+func (a *App) ImportConfigText(text string) ImportResult {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ImportResult{OK: false, Message: "متنی وارد نشده"}
+	}
+
+	// 1. OpenVPN config
+	if looksLikeOvpn(text) {
+		return a.addOvpnProfiles([]struct{ text, name string }{{text, ""}})
+	}
+
+	// 2. WireGuard .conf
+	if config.LooksLikeWireGuard(text) {
+		pc, err := config.ParseWireGuardConf(text, "")
+		if err == nil {
+			p := configToProfile(pc, "")
+			a.store.Profiles = append(a.store.Profiles, p)
+			a.store.Save()
+			a.ClassifyServers()
+			runtime.EventsEmit(a.ctx, "profiles:updated", true)
+			return ImportResult{OK: true, Count: 1, Message: "۱ سرور اضافه شد"}
+		}
+	}
+
+	// 3. JSON xray config
+	if strings.HasPrefix(text, "{") || strings.HasPrefix(text, "[") {
+		// Try parsing as full xray JSON config
+		var obj map[string]interface{}
+		if json.Unmarshal([]byte(text), &obj) == nil {
+			if _, hasOut := obj["outbounds"]; hasOut {
+				p := store.Profile{
+					ID:       fmt.Sprintf("manual_%d", time.Now().UnixMilli()),
+					Name:     "JSON Config",
+					Engine:   "xray",
+					Protocol: "custom",
+					Config:   text,
+				}
+				a.store.Profiles = append(a.store.Profiles, p)
+				a.store.Save()
+				runtime.EventsEmit(a.ctx, "profiles:updated", true)
+				return ImportResult{OK: true, Count: 1, Message: "۱ سرور اضافه شد"}
+			}
+		}
+	}
+
+	// 4. V2Ray/Xray share links
+	parsed := config.ParseMany(text)
+	if len(parsed) > 0 {
+		count := 0
+		for i, pc := range parsed {
+			p := configToProfile(pc, fmt.Sprintf("manual_%d_%d", time.Now().UnixMilli(), i))
+			a.store.Profiles = append(a.store.Profiles, p)
+			count++
+		}
+		a.store.Save()
+		a.ClassifyServers()
+		runtime.EventsEmit(a.ctx, "profiles:updated", true)
+		return ImportResult{OK: true, Count: count, Message: fmt.Sprintf("%d سرور اضافه شد", count)}
+	}
+
+	// 5. Maybe a subscription URL
+	if strings.HasPrefix(text, "http://") || strings.HasPrefix(text, "https://") {
+		host := text
+		if u, err := url.Parse(text); err == nil && u.Host != "" {
+			host = u.Host
+		}
+		return a.AddSubscription(host, text)
+	}
+
+	return ImportResult{OK: false, Message: "فرمت پشتیبانی نمی‌شود"}
+}
+
+// BrowseAndImportFile opens a file dialog to pick config file(s).
+func (a *App) BrowseAndImportFile() ImportResult {
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "انتخاب فایل کانفیگ",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Config files", Pattern: "*.ovpn;*.conf;*.json;*.txt"},
+			{DisplayName: "All files", Pattern: "*.*"},
+		},
+	})
+	if err != nil || path == "" {
+		return ImportResult{OK: false, Message: "لغو شد"}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ImportResult{OK: false, Message: err.Error()}
+	}
+	text := string(data)
+	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+
+	// OpenVPN
+	if looksLikeOvpn(text) || strings.HasSuffix(strings.ToLower(path), ".ovpn") {
+		return a.addOvpnProfiles([]struct{ text, name string }{{text, name}})
+	}
+	// WireGuard
+	if config.LooksLikeWireGuard(text) || strings.HasSuffix(strings.ToLower(path), ".conf") {
+		pc, err := config.ParseWireGuardConf(text, name)
+		if err == nil {
+			p := configToProfile(pc, "")
+			a.store.Profiles = append(a.store.Profiles, p)
+			a.store.Save()
+			a.ClassifyServers()
+			runtime.EventsEmit(a.ctx, "profiles:updated", true)
+			return ImportResult{OK: true, Count: 1, Message: "۱ سرور اضافه شد"}
+		}
+	}
+	// Try as text (links, JSON, etc.)
+	return a.ImportConfigText(text)
+}
+
+// BrowseAndImportFolder opens a folder dialog to import all .ovpn files from it.
+func (a *App) BrowseAndImportFolder() ImportResult {
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "انتخاب پوشه فایل‌های OpenVPN",
+	})
+	if err != nil || dir == "" {
+		return ImportResult{OK: false, Message: "لغو شد"}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return ImportResult{OK: false, Message: err.Error()}
+	}
+	var items []struct{ text, name string }
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		lower := strings.ToLower(e.Name())
+		if !strings.HasSuffix(lower, ".ovpn") && !strings.HasSuffix(lower, ".conf") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		n := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
+		items = append(items, struct{ text, name string }{string(data), n})
+	}
+	if len(items) == 0 {
+		return ImportResult{OK: false, Message: "فایل کانفیگی یافت نشد"}
+	}
+	return a.addOvpnProfiles(items)
+}
+
+// addOvpnProfiles adds OpenVPN profiles from text+name pairs.
+func (a *App) addOvpnProfiles(items []struct{ text, name string }) ImportResult {
+	count := 0
+	for i, item := range items {
+		if !looksLikeOvpn(item.text) {
+			continue
+		}
+		n := item.name
+		if n == "" {
+			n = fmt.Sprintf("OpenVPN %d", i+1)
+		}
+		// Skip duplicates
+		dup := false
+		for _, existing := range a.store.Profiles {
+			if existing.Engine == "openvpn" && existing.Config == item.text {
+				dup = true
+				break
+			}
+		}
+		if dup {
+			continue
+		}
+		p := store.Profile{
+			ID:       fmt.Sprintf("ovpn_%d_%d", time.Now().UnixMilli(), i),
+			Name:     n,
+			Engine:   "openvpn",
+			Protocol: "openvpn",
+			Config:   item.text,
+		}
+		a.store.Profiles = append(a.store.Profiles, p)
+		count++
+	}
+	if count > 0 {
+		a.store.Save()
+		a.ClassifyServers()
+		runtime.EventsEmit(a.ctx, "profiles:updated", true)
+	}
+	return ImportResult{OK: true, Count: count, Message: fmt.Sprintf("%d سرور اضافه شد", count)}
+}
+
+// configToProfile converts a ParsedConfig to a store.Profile.
+func configToProfile(pc config.ParsedConfig, idOverride string) store.Profile {
+	id := idOverride
+	if id == "" {
+		id = fmt.Sprintf("manual_%d", time.Now().UnixMilli())
+	}
+	eng := "xray"
+	proto := pc.Protocol
+	if proto == "" {
+		proto = "unknown"
+	}
+	return store.Profile{
+		ID:       id,
+		Name:     pc.Name,
+		Engine:   eng,
+		Protocol: proto,
+		Config:   pc.Link,
+	}
+}
+
 // ---------- GeoIP ----------
 
 // ClassifyServers does offline country detection for all profiles.

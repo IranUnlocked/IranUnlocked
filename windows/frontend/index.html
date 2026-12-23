@@ -222,6 +222,7 @@
   <div class="page-body" id="serversList">
     <div class="empty-msg">سروری اضافه نشده</div>
   </div>
+  <button class="fab-btn" onclick="showAddConfigMenu()" title="افزودن کانفیگ">+</button>
 </div>
 
 <!-- ========== SUBSCRIPTIONS PAGE ========== -->
@@ -234,11 +235,7 @@
   </div>
   <div class="page-body">
     <div id="subsList"></div>
-    <div class="input-group">
-      <input type="text" id="subName" placeholder="نام ساب" class="text-input">
-      <input type="text" id="subUrl" placeholder="لینک ساب" class="text-input" dir="ltr">
-      <button class="primary-btn full-btn" onclick="addSub()" data-i18n="add">افزودن</button>
-    </div>
+    <button class="fab-btn" onclick="showAddSubDialog()" title="افزودن ساب">+</button>
   </div>
 </div>
 
