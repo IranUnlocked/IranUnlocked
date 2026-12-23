@@ -463,15 +463,11 @@ async function getLatestVersion(env) {
 
   let fetched = null;
 
-  // 2) try GitHub API — list releases, skip windows-* tags
+  // 2) try GitHub API — list releases, skip windows-* tags (shared cache)
   try {
-    const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=10", {
-      headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
-    });
-    if (r.ok) {
-      const releases = await r.json();
+    const releases = await fetchReleases(env);
+    if (releases) {
       for (const j of releases) {
-        // skip Windows releases and drafts/prereleases
         if ((j.tag_name || "").startsWith("windows-")) continue;
         if (j.draft || j.prerelease) continue;
         const name = j.name || "";
@@ -537,29 +533,41 @@ async function getLatestVersion(env) {
 let cachedWinTag = null;
 let cachedWinTime = 0;
 
-async function getLatestWindowsRelease(env) {
+// Shared releases cache — both Android and Windows read from one API call
+let cachedReleases = null;
+let cachedReleasesTime = 0;
+
+async function fetchReleases(env) {
   const now = Date.now();
-  if (cachedWinTag && now - cachedWinTime < 600_000) return cachedWinTag;
+  if (cachedReleases && now - cachedReleasesTime < 600_000) return cachedReleases;
   try {
     const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=10", {
       headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
     });
     if (r.ok) {
-      const releases = await r.json();
-      for (const j of releases) {
-        if (!(j.tag_name || "").startsWith("windows-")) continue;
-        if (j.draft || j.prerelease) continue;
-        // find the Setup exe asset
-        const setup = (j.assets || []).find(a => /IranUnlocked.*Setup.*\.exe$/i.test(a.name));
-        if (setup) {
-          const vm = (j.name || j.tag_name || "").match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
-          cachedWinTag = { tag: j.tag_name, ver: vm ? vm[1] : j.tag_name.replace("windows-",""), url: setup.browser_download_url };
-          cachedWinTime = now;
-          return cachedWinTag;
-        }
-      }
+      cachedReleases = await r.json();
+      cachedReleasesTime = now;
+      return cachedReleases;
     }
   } catch (_) {}
+  return null;
+}
+
+async function getLatestWindowsRelease(env) {
+  if (cachedWinTag && Date.now() - cachedWinTime < 600_000) return cachedWinTag;
+  const releases = await fetchReleases(env);
+  if (!releases) return null;
+  for (const j of releases) {
+    if (!(j.tag_name || "").startsWith("windows-")) continue;
+    if (j.draft || j.prerelease) continue;
+    const setup = (j.assets || []).find(a => /IranUnlocked.*Setup.*\.exe$/i.test(a.name));
+    if (setup) {
+      const vm = (j.name || j.tag_name || "").match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
+      cachedWinTag = { tag: j.tag_name, ver: vm ? vm[1] : j.tag_name.replace("windows-",""), url: setup.browser_download_url };
+      cachedWinTime = Date.now();
+      return cachedWinTag;
+    }
+  }
   return null;
 }
 
