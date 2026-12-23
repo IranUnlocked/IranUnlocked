@@ -297,8 +297,18 @@ func (a *App) ToggleFreeSub(url string) bool {
 
 // ---------- Profiles / Servers ----------
 
+// unsupportedProtocols lists protocols not supported by xray-core on Windows.
+var unsupportedProtocols = map[string]bool{"hysteria2": true}
+
 func (a *App) GetProfiles() []store.Profile {
-	return a.store.Profiles
+	out := make([]store.Profile, 0, len(a.store.Profiles))
+	for _, p := range a.store.Profiles {
+		if unsupportedProtocols[p.Protocol] {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 func (a *App) GetSelectedID() string {
