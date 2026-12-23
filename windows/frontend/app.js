@@ -494,9 +494,8 @@ async function toggleConnect() {
 function handleStatusUpdate(status) {
   if (status.connected) {
     setVpnState('on');
-    if (status.serverName) {
-      document.getElementById('serverDetail').textContent = status.serverName;
-    }
+    // Keep showing country + protocol (not server name) on main card
+    updateServerCard();
   } else if (status.connecting) {
     setVpnState('connecting');
   } else {
@@ -542,9 +541,8 @@ async function checkStatus() {
       setVpnState('on');
       connectTime = Math.floor(Date.now() / 1000) - (status.duration || 0);
       selectedServerID = await window.go.main.App.GetSelectedID();
-      if (status.serverName) {
-        document.getElementById('serverDetail').textContent = status.serverName;
-      }
+      // Keep showing country + protocol (not server name) on main card
+      updateServerCard();
     }
   } catch (e) { /* first run */ }
 }
