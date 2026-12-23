@@ -239,12 +239,30 @@ abstract class BaseActivity : Activity() {
         pool.shutdown()
     }
 
-    /** Xray: real delay through the server. OpenVPN: TCP connect time to the server. */
+    /** Xray: real delay through the server. OpenVPN: TCP or UDP probe time. */
     fun measure(p: Profile, url: String): Long {
         if (!p.isOpenVpn) return XrayCore.measureDelay(this, p, url)
+        if (p.network == "tcp") {
+            return try {
+                val t0 = System.nanoTime()
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress(p.address, p.port), 4000) }
+                ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
+            } catch (e: Exception) { -2 }
+        }
+        // UDP probe: send a small packet and wait for any response (or ICMP unreachable)
         return try {
             val t0 = System.nanoTime()
-            java.net.Socket().use { it.connect(java.net.InetSocketAddress(p.address, p.port), 4000) }
+            java.net.DatagramSocket().use { sock ->
+                sock.soTimeout = 4000
+                val addr = java.net.InetSocketAddress(p.address, p.port)
+                // OpenVPN reset packet (P_CONTROL_HARD_RESET_CLIENT_V2, key_id=0, session random)
+                val probe = ByteArray(14)
+                probe[0] = 0x38.toByte()
+                java.security.SecureRandom().nextBytes(probe); probe[0] = 0x38.toByte()
+                sock.send(java.net.DatagramPacket(probe, probe.size, addr))
+                val buf = ByteArray(64)
+                try { sock.receive(java.net.DatagramPacket(buf, buf.size)) } catch (_: Exception) {}
+            }
             ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
         } catch (e: Exception) { -2 }
     }
@@ -277,11 +295,7 @@ abstract class BaseActivity : Activity() {
     /** "First responder": connects to the first server that answers. */
     fun autoConnectFirst(targets: List<Profile>, onFinished: () -> Unit) {
         if (targets.isEmpty()) { toast(getString(R.string.no_server_selected)); onFinished(); return }
-        if (targets.all { it.isOpenVpn && it.network != "tcp" }) {
-            // UDP OpenVPN servers can't be pinged: just use the current/first one
-            if (store.profile(store.selectedId) == null) store.selectedId = targets.first().id
-            connect(); onFinished(); return
-        }
+        // UDP OpenVPN servers are now pingable via UDP probe
         val gen = ++Shared.pingGeneration
         val url = store.pingUrl
         val found = AtomicBoolean(false)
