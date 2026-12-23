@@ -36,6 +36,7 @@ class HelpActivity : BaseActivity() {
             R.string.help_t_subs to R.string.help_b_subs,
             R.string.help_t_proxy to R.string.help_b_proxy,
             R.string.help_t_settings to R.string.help_b_settings,
+            R.string.help_t_anticensorship to R.string.help_b_anticensorship,
             R.string.help_t_update to R.string.help_b_update,
         )
         for ((t, b) in topics) col.addView(card(t, b))

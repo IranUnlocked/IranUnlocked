@@ -98,17 +98,17 @@ class SettingsActivity : BaseActivity() {
         val ac = card()
         ac.addView(switchRow(R.string.fragment_enabled, R.string.fragment_enabled_desc, store.fragmentEnabled) { store.fragmentEnabled = it; changed = true })
         ac.addView(divider())
-        fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT)
-        fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT)
-        fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT)
+        fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT, "مثال: 10-100")
+        fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT, "مثال: 10-20")
+        fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT, "مثال: tlshello")
         ac.addView(divider())
         ac.addView(switchRow(R.string.mux_enabled, R.string.mux_enabled_desc, store.muxEnabled) { store.muxEnabled = it; changed = true })
         ac.addView(divider())
-        muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER)
-        muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER)
+        muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 8")
+        muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 16")
         ac.addView(choiceRow(R.string.mux_xudp_proxy_udp443, muxUdpLabel()) { pickMuxUdp() })
         ac.addView(divider())
-        sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT)
+        sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT, "مثال: google.com")
         ac.addView(divider())
         ac.addView(choiceRow(R.string.dns_method, dnsMethodLabel()) { pickDnsMethod() })
         ac.addView(divider())
@@ -321,7 +321,7 @@ class SettingsActivity : BaseActivity() {
         return row
     }
 
-    private fun field(box: LinearLayout, title: Int, value: String, type: Int): EditText {
+    private fun field(box: LinearLayout, title: Int, value: String, type: Int, hintText: String? = null): EditText {
         val wrap = LinearLayout(this)
         wrap.orientation = LinearLayout.VERTICAL
         wrap.setPadding(dp(14f), dp(10f), dp(14f), dp(4f))
@@ -333,6 +333,7 @@ class SettingsActivity : BaseActivity() {
         wrap.addView(t)
         val e = EditText(this)
         e.setText(value)
+        if (hintText != null) e.hint = hintText
         e.inputType = type
         e.textDirection = View.TEXT_DIRECTION_LTR
         e.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
