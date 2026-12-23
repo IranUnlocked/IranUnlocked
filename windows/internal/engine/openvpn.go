@@ -115,8 +115,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	}
 
 	// NOTE: OpenVPN 2.7+ removed wintun driver support.
-	// It uses dco-win by default, falls back to tap-windows6.
-	// Do NOT add --windows-driver wintun here.
+	// Since we extract openvpn.exe without installing drivers,
+	// dco-win may not be available. Disable DCO to use tap-windows6 or IP helper.
+	args = append(args, "--disable-dco")
 
 	// Keep connection alive
 	if !strings.Contains(cfgLower, "keepalive") {

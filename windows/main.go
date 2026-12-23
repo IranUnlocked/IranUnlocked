@@ -33,51 +33,47 @@ func main() {
 	exe, _ := os.Executable()
 	exeDir := filepath.Dir(exe)
 
-	candidates := []string{
-		filepath.Join(exeDir, "log.txt"),
-	}
-	// AppData\Local is always writable, even as admin
-	if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
-		dir := filepath.Join(localAppData, "IranUnlocked")
-		os.MkdirAll(dir, 0755)
-		candidates = append(candidates, filepath.Join(dir, "log.txt"))
-	}
-	if userProfile := os.Getenv("USERPROFILE"); userProfile != "" {
-		candidates = append(candidates, filepath.Join(userProfile, "Desktop", "IranUnlocked-log.txt"))
-	}
-	if tmp := os.Getenv("TEMP"); tmp != "" {
-		candidates = append(candidates, filepath.Join(tmp, "IranUnlocked-log.txt"))
+	// Determine log path — prefer beside exe, fallback to AppData
+	logPath := filepath.Join(exeDir, "log.txt")
+
+	// Test if we can actually write beside exe
+	testErr := os.WriteFile(filepath.Join(exeDir, "write-test.tmp"), []byte("test"), 0644)
+	if testErr != nil {
+		// Can't write beside exe, use AppData
+		if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
+			dir := filepath.Join(localAppData, "IranUnlocked")
+			os.MkdirAll(dir, 0755)
+			logPath = filepath.Join(dir, "log.txt")
+		} else if tmp := os.Getenv("TEMP"); tmp != "" {
+			logPath = filepath.Join(tmp, "IranUnlocked-log.txt")
+		}
+	} else {
+		os.Remove(filepath.Join(exeDir, "write-test.tmp"))
 	}
 
-	var logFile *os.File
-	var logPath string
-	for _, candidate := range candidates {
-		if candidate == "" {
-			continue
-		}
-		f, e := os.OpenFile(candidate, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-		if e == nil {
-			logFile = f
-			logPath = candidate
-			break
-		}
+	// Open log file — truncate on each run so old logs don't pile up
+	logFile, logErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if logErr != nil {
+		// Absolute last resort
+		logPath = filepath.Join(os.TempDir(), "IranUnlocked-log.txt")
+		logFile, logErr = os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
 	}
+
 	if logFile != nil {
 		fw := &flushWriter{f: logFile}
 		log.SetOutput(io.MultiWriter(os.Stderr, fw))
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 		defer logFile.Close()
-		log.Printf("===== IranUnlocked starting... =====")
-		log.Printf("log file: %s", logPath)
-		log.Printf("exe: %s", exe)
 	} else {
-		// Last resort: write directly to a known path
-		os.WriteFile(`C:\IranUnlocked-log.txt`, []byte("could not open any log file\n"), 0644)
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
-		log.Printf("IranUnlocked starting... (could not open any log file)")
 	}
 
-	// Also write log path to a marker file next to exe so user can find it
+	log.Printf("===== IranUnlocked starting =====")
+	log.Printf("log file: %s (openErr: %v)", logPath, logErr)
+	log.Printf("exe: %s", exe)
+	log.Printf("exeDir writable: %v", testErr == nil)
+
+	// Write log path to marker file next to exe
 	os.WriteFile(filepath.Join(exeDir, "log-location.txt"),
 		[]byte(fmt.Sprintf("Log file is at:\n%s\n", logPath)), 0644)
 
