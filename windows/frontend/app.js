@@ -1494,7 +1494,7 @@ function toggleCountryGroup(cc) {
 }
 
 async function selectServer(id) {
-  const wasConnected = connected;
+  const wasConnected = (vpnState === 'on' || vpnState === 'connecting');
   const changed = (id !== selectedServerID);
   selectedServerID = id;
   updateServerCard();
@@ -1504,11 +1504,11 @@ async function selectServer(id) {
     // Disconnect from old server and connect to new one
     showToast(t('server_selected'));
     await window.go.main.App.Disconnect();
-    connected = false;
+    vpnState = 'off';
     updateUI();
     // Small delay to let engine fully stop
     await new Promise(r => setTimeout(r, 500));
-    document.getElementById('connectBtn').click();
+    toggleConnect();
   } else {
     showToast(t('server_selected'));
   }
