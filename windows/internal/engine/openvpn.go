@@ -137,13 +137,17 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
 	}
 
-	// Use pipes for real-time output monitoring
+	// Capture both stdout and stderr for logging
 	stdout, err := o.cmd.StdoutPipe()
 	if err != nil {
 		cancel()
 		return fmt.Errorf("failed to create stdout pipe: %w", err)
 	}
-	o.cmd.Stderr = o.cmd.Stdout // merge stderr into stdout
+	stderr, err := o.cmd.StderrPipe()
+	if err != nil {
+		cancel()
+		return fmt.Errorf("failed to create stderr pipe: %w", err)
+	}
 
 	if err := o.cmd.Start(); err != nil {
 		cancel()
@@ -156,6 +160,14 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	// Wait for connection in background — don't block
 	profileID := profile.ID
 	connectedCh := make(chan bool, 1)
+
+	// Log stderr in separate goroutine
+	go func() {
+		sc := bufio.NewScanner(stderr)
+		for sc.Scan() {
+			log.Printf("[openvpn-err] %s", sc.Text())
+		}
+	}()
 
 	go func() {
 		scanner := bufio.NewScanner(stdout)

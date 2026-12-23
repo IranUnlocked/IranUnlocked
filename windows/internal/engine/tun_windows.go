@@ -88,10 +88,9 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 	}
 
 	cmd := exec.CommandContext(tunCtx, tun2socksPath,
-		"-device", "tun://IranUnlocked",
-		"-proxy", fmt.Sprintf("socks5://127.0.0.1:%d", socksPort),
-		"-interface", "auto",
-		"-loglevel", "info",
+		"--device", "tun://IranUnlocked",
+		"--proxy", fmt.Sprintf("socks5://127.0.0.1:%d", socksPort),
+		"--loglevel", "info",
 	)
 	// Set working directory to where tun2socks.exe is so it finds wintun.dll
 	cmd.Dir = tun2socksDir
