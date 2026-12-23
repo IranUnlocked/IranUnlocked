@@ -1773,30 +1773,35 @@ async function sendFeedback() {
 
 // ========== Helpers ==========
 function showCloseDialog() {
-  // Show overlay dialog asking minimize to tray or exit
   const overlay = document.createElement('div');
   overlay.id = 'closeDialogOverlay';
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:9999;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 0.2s ease;';
   overlay.innerHTML = `
-    <div style="background:#1e1e2e;border-radius:16px;padding:24px;width:300px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.5);">
-      <div style="font-size:18px;font-weight:bold;color:#fff;margin-bottom:16px;">بستن برنامه</div>
-      <div style="font-size:14px;color:#aaa;margin-bottom:20px;">برنامه بسته شود یا به سینی سیستم برود؟</div>
-      <button onclick="closeDialogAction('tray')" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#29b6f6;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">اجرا در پس‌زمینه</button>
-      <button onclick="closeDialogAction('exit')" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#f44336;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">خروج کامل</button>
-      <button onclick="closeDialogAction('cancel')" style="width:100%;padding:10px;border:none;border-radius:10px;background:#333;color:#aaa;font-size:14px;cursor:pointer;">انصراف</button>
+    <div style="background:linear-gradient(145deg,#1a1a2e,#16213e);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:28px 24px;width:280px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,0.6);transform:scale(0.92);transition:transform 0.25s cubic-bezier(.34,1.56,.64,1);" id="closeDialogBox">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:14px;opacity:0.85;"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      <div style="font-size:17px;font-weight:700;color:#eee;margin-bottom:8px;">خروج از برنامه</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.45);margin-bottom:22px;line-height:1.6;">آیا می‌خواهید برنامه بسته شود؟</div>
+      <button onclick="closeDialogAction('exit')" style="width:100%;padding:13px;margin-bottom:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;box-shadow:0 4px 15px rgba(231,76,60,0.3);" onmouseover="this.style.transform='scale(1.03)';this.style.boxShadow='0 6px 20px rgba(231,76,60,0.45)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 4px 15px rgba(231,76,60,0.3)'">بستن برنامه</button>
+      <button onclick="closeDialogAction('cancel')" style="width:100%;padding:12px;border:none;border-radius:12px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.5);font-size:13px;cursor:pointer;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">انصراف</button>
     </div>`;
   document.body.appendChild(overlay);
+  requestAnimationFrame(() => {
+    overlay.style.opacity = '1';
+    document.getElementById('closeDialogBox').style.transform = 'scale(1)';
+  });
 }
 
 function closeDialogAction(action) {
   const overlay = document.getElementById('closeDialogOverlay');
-  if (overlay) overlay.remove();
-  if (action === 'tray') {
-    window.go.main.App.HideToTray();
-  } else if (action === 'exit') {
+  if (overlay) {
+    overlay.style.opacity = '0';
+    const box = document.getElementById('closeDialogBox');
+    if (box) box.style.transform = 'scale(0.92)';
+    setTimeout(() => overlay.remove(), 200);
+  }
+  if (action === 'exit') {
     window.go.main.App.QuitApp();
   }
-  // 'cancel' just closes the dialog
 }
 
 function showToast(msg) {
