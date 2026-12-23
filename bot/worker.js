@@ -70,6 +70,27 @@ export default {
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
 
+    // Debug: test Windows release detection
+    if (url.pathname === "/debug-win") {
+      try {
+        const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=5", {
+          headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
+        });
+        const status = r.status;
+        const headers = Object.fromEntries(r.headers.entries());
+        const body = r.ok ? await r.json() : await r.text();
+        const wins = r.ok ? body.filter(j => (j.tag_name||"").startsWith("windows-")).map(j => ({
+          tag: j.tag_name, name: j.name, assets: (j.assets||[]).map(a => a.name),
+          setupUrl: (j.assets||[]).find(a => /Setup.*\.exe$/i.test(a.name))?.browser_download_url || null,
+        })) : [];
+        return new Response(JSON.stringify({ status, rateLimit: headers["x-ratelimit-remaining"], wins, allTags: r.ok ? body.map(j=>j.tag_name) : body }, null, 2), {
+          headers: { "content-type": "application/json" },
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), { headers: { "content-type": "application/json" } });
+      }
+    }
+
     // ---- Worker-based activation API (new system) ----
 
     // App checks activation: POST /api/check  { device: "ABCDE12345" }
