@@ -156,39 +156,35 @@ jobs:
           Copy-Item "openvpn.msi" -Destination "windows/build/bin/openvpn.msi"
           Write-Host "Bundled openvpn.msi for driver installation"
 
-      - name: Package ZIP
-        shell: bash
+      - name: Install Inno Setup
+        shell: pwsh
         run: |
-          cd windows/build/bin
-          ls -la
-          FILES="IranUnlocked.exe"
-          for f in geoip.dat geosite.dat tun2socks.exe wintun.dll openvpn.exe; do
-            [ -f "$f" ] && FILES="$FILES $f"
-          done
-          # Include all OpenVPN dependency DLLs (libssl, libcrypto, liblzo2, vcruntime, etc.)
-          for f in *.dll; do
-            case "$f" in wintun.dll) continue;; esac
-            echo "$FILES" | grep -qw "$f" || FILES="$FILES $f"
-          done
-          # Include drivers directory, tapctl.exe and MSI
-          [ -f "tapctl.exe" ] && FILES="$FILES tapctl.exe"
-          [ -f "openvpn.msi" ] && FILES="$FILES openvpn.msi"
-          7z a -tzip ../../../IranUnlocked-Windows.zip $FILES
-          # Add drivers folder if it exists
-          [ -d "drivers" ] && 7z a -tzip ../../../IranUnlocked-Windows.zip drivers/
+          choco install innosetup -y --no-progress
+          # Add to PATH
+          echo "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Build Installer
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.VERSION }}"
+          cd windows/build
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion="$ver" installer.iss
+          $setup = Get-ChildItem -Filter "IranUnlocked-Setup-*.exe" | Select-Object -First 1
+          Copy-Item $setup.FullName -Destination "../../IranUnlocked-Setup.exe"
+          Write-Host "Installer built: $($setup.Name)"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: IranUnlocked-Windows-${{ steps.version.outputs.VERSION }}
-          path: IranUnlocked-Windows.zip
+          path: IranUnlocked-Setup.exe
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-${{ steps.version.outputs.VERSION }}
           name: IranUnlocked Windows v${{ steps.version.outputs.VERSION }}
-          files: IranUnlocked-Windows.zip
+          files: IranUnlocked-Setup.exe
           draft: false
           prerelease: false
           overwrite_files: true
