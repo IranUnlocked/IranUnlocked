@@ -34,7 +34,8 @@ func findTun2Socks() string {
 var tunMu sync.Mutex
 var tunProcess *exec.Cmd
 var tunCancel context.CancelFunc
-var tunServerIP string // VPN server IP to bypass
+var tunServerIP string   // VPN server IP to bypass
+var tunAdapterName string // actual TUN adapter name detected
 
 // startTUN creates a TUN adapter using wintun and starts tun2socks
 // to route all system traffic through the xray SOCKS5 proxy.
@@ -92,13 +93,22 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 
 	// Wait for TUN adapter to be created by tun2socks
 	log.Println("waiting for TUN adapter to come up...")
+	tunAdapterName = "IranUnlocked" // default
 	adapterReady := false
+	// Log all interfaces for debugging
+	if ifaces, err := net.Interfaces(); err == nil {
+		for _, iface := range ifaces {
+			log.Printf("  existing iface: %s (flags=%v)", iface.Name, iface.Flags)
+		}
+	}
 	for i := 0; i < 30; i++ { // up to 6 seconds
 		time.Sleep(200 * time.Millisecond)
 		ifaces, _ := net.Interfaces()
 		for _, iface := range ifaces {
-			if strings.Contains(strings.ToLower(iface.Name), "iranunlocked") || strings.Contains(strings.ToLower(iface.Name), "tun") {
-				log.Printf("TUN adapter found: %s", iface.Name)
+			nameLower := strings.ToLower(iface.Name)
+			if strings.Contains(nameLower, "iranunlocked") || strings.Contains(nameLower, "tun") || strings.Contains(nameLower, "wintun") {
+				log.Printf("TUN adapter found: %s (flags=%v)", iface.Name, iface.Flags)
+				tunAdapterName = iface.Name
 				adapterReady = true
 				break
 			}
@@ -108,8 +118,14 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 		}
 	}
 	if !adapterReady {
-		log.Println("WARNING: TUN adapter not detected yet, proceeding anyway")
+		log.Println("WARNING: TUN adapter not detected yet, listing all interfaces:")
+		if ifaces, err := net.Interfaces(); err == nil {
+			for _, iface := range ifaces {
+				log.Printf("  iface: %s (flags=%v)", iface.Name, iface.Flags)
+			}
+		}
 	}
+	log.Printf("using TUN adapter name: %s", tunAdapterName)
 
 	// Configure routing: set the TUN adapter as default gateway
 	if err := configureRoutes(); err != nil {
@@ -171,12 +187,14 @@ func configureRoutes() error {
 	origGateway = getDefaultGateway()
 	log.Printf("original gateway: %s", origGateway)
 
+	adp := tunAdapterName
+	log.Printf("configuring routes on adapter: %s", adp)
 	cmds := [][]string{
 		// Set IP address on TUN adapter
-		{"netsh", "interface", "ip", "set", "address", "IranUnlocked", "static", "10.0.0.2", "255.255.255.0", "10.0.0.1"},
+		{"netsh", "interface", "ip", "set", "address", adp, "static", "10.0.0.2", "255.255.255.0", "10.0.0.1"},
 		// Set DNS on TUN adapter so DNS queries go through the tunnel
-		{"netsh", "interface", "ip", "set", "dns", "IranUnlocked", "static", "1.1.1.1"},
-		{"netsh", "interface", "ip", "add", "dns", "IranUnlocked", "8.8.8.8", "index=2"},
+		{"netsh", "interface", "ip", "set", "dns", adp, "static", "1.1.1.1"},
+		{"netsh", "interface", "ip", "add", "dns", adp, "8.8.8.8", "index=2"},
 	}
 
 	// Bypass VPN server through original gateway (CRITICAL — prevents routing loop)
@@ -196,8 +214,11 @@ func configureRoutes() error {
 	for _, args := range cmds {
 		cmd := exec.Command(args[0], args[1:]...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-		if out, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("route cmd %v failed: %s %v", args, string(out), err)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			log.Printf("route cmd FAILED %v: %s %v", args, string(out), err)
+		} else {
+			log.Printf("route cmd OK %v", args)
 		}
 	}
 	return nil

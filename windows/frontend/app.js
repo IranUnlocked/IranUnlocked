@@ -1130,11 +1130,11 @@ function loadServersList() {
     }) : servers;
 
     sorted.forEach(p => {
-      const proto = (p.protocol || engine).replace('openvpn-','').toUpperCase();
       html += `
         <div class="server-item ${p.id === selectedServerID ? 'selected' : ''}" onclick="selectServer('${p.id}')">
           <div class="si-info">
-            <div class="si-name">${proto}</div>
+            <div class="si-name">${escHTML(p.name)}</div>
+            <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
           </div>
           <span class="si-ping" id="ping-${p.id}" data-server-id="${p.id}">
             <span class="ping-loading"></span>
@@ -1157,11 +1157,11 @@ function loadServersList() {
       </div>
       <div class="country-servers" id="cs-__failed" style="display:none;">`;
     failedServers.forEach(p => {
-      const fProto = (p.protocol || engine).replace('openvpn-','').toUpperCase();
       html += `
         <div class="server-item failed" onclick="selectServer('${p.id}')">
           <div class="si-info">
-            <div class="si-name">${fProto}</div>
+            <div class="si-name">${escHTML(p.name)}</div>
+            <div class="si-detail">${(p.protocol || engine).replace('openvpn-','').toUpperCase()}</div>
           </div>
           <span class="si-ping timeout">✕</span>
           <button class="si-menu-btn" onclick="event.stopPropagation();showServerMenu('${p.id}')">⋮</button>
@@ -1781,7 +1781,7 @@ function showCloseDialog() {
     <div style="background:#1e1e2e;border-radius:16px;padding:24px;width:300px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.5);">
       <div style="font-size:18px;font-weight:bold;color:#fff;margin-bottom:16px;">بستن برنامه</div>
       <div style="font-size:14px;color:#aaa;margin-bottom:20px;">برنامه بسته شود یا به سینی سیستم برود؟</div>
-      <button onclick="closeDialogAction('tray')" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#29b6f6;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">رفتن به سینی سیستم</button>
+      <button onclick="closeDialogAction('tray')" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#29b6f6;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">اجرا در پس‌زمینه</button>
       <button onclick="closeDialogAction('exit')" style="width:100%;padding:12px;margin-bottom:10px;border:none;border-radius:10px;background:#f44336;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">خروج کامل</button>
       <button onclick="closeDialogAction('cancel')" style="width:100%;padding:10px;border:none;border-radius:10px;background:#333;color:#aaa;font-size:14px;cursor:pointer;">انصراف</button>
     </div>`;
