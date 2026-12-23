@@ -649,23 +649,24 @@ func stripDeprecatedDirectives(config string) string {
 	deprecated = append(deprecated, "cert ", "key ")
 
 	var lines []string
-	inBlock := false // track inline <cert> / <key> blocks
+	inBlock := false // track inline <cert> / <key> blocks — SKIP them
 	for _, line := range strings.Split(config, "\n") {
 		trimmed := strings.TrimSpace(line)
 
-		// Track inline blocks — keep them
+		// Strip inline <cert>...</cert> and <key>...</key> blocks entirely.
+		// Many free configs have only one of the two, causing
+		// "If you use one of --cert or --key, you must use them both".
+		// These configs authenticate via auth-user-pass, not client certs.
 		if strings.HasPrefix(trimmed, "<cert>") || strings.HasPrefix(trimmed, "<key>") {
 			inBlock = true
-			lines = append(lines, line)
+			log.Printf("[openvpn] stripping inline block: %s", trimmed)
 			continue
 		}
 		if strings.HasPrefix(trimmed, "</cert>") || strings.HasPrefix(trimmed, "</key>") {
 			inBlock = false
-			lines = append(lines, line)
 			continue
 		}
 		if inBlock {
-			lines = append(lines, line)
 			continue
 		}
 
