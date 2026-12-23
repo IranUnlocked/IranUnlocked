@@ -70,6 +70,19 @@ export default {
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
 
+    // Admin: set Windows release info in KV — GET /set-win?key=<WEBHOOK_SECRET>&tag=<tag>&ver=<ver>&url=<url>
+    if (url.pathname === "/set-win") {
+      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!env.STATS) return new Response("KV not bound", { status: 500 });
+      const tag = url.searchParams.get("tag") || "";
+      const ver = url.searchParams.get("ver") || "";
+      const dlUrl = url.searchParams.get("url") || "";
+      if (!tag || !dlUrl) return new Response("need tag and url params", { status: 400 });
+      const data = { tag, ver, url: dlUrl };
+      await env.STATS.put("win_release", JSON.stringify(data));
+      return new Response(JSON.stringify({ ok: true, saved: data }, null, 2), { headers: { "content-type": "application/json" } });
+    }
+
     // Debug: test Windows release detection
     if (url.pathname === "/debug-win") {
       try {
@@ -576,18 +589,35 @@ async function fetchReleases(env) {
 
 async function getLatestWindowsRelease(env) {
   if (cachedWinTag && Date.now() - cachedWinTime < 600_000) return cachedWinTag;
+  // 1) Try shared releases cache (if API didn't rate-limit)
   const releases = await fetchReleases(env);
-  if (!releases) return null;
-  for (const j of releases) {
-    if (!(j.tag_name || "").startsWith("windows-")) continue;
-    if (j.draft || j.prerelease) continue;
-    const setup = (j.assets || []).find(a => /IranUnlocked.*Setup.*\.exe$/i.test(a.name));
-    if (setup) {
-      const vm = (j.name || j.tag_name || "").match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
-      cachedWinTag = { tag: j.tag_name, ver: vm ? vm[1] : j.tag_name.replace("windows-",""), url: setup.browser_download_url };
-      cachedWinTime = Date.now();
-      return cachedWinTag;
+  if (releases) {
+    for (const j of releases) {
+      if (!(j.tag_name || "").startsWith("windows-")) continue;
+      if (j.draft || j.prerelease) continue;
+      const setup = (j.assets || []).find(a => /IranUnlocked.*Setup.*\.exe$/i.test(a.name));
+      if (setup) {
+        const vm = (j.name || j.tag_name || "").match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
+        cachedWinTag = { tag: j.tag_name, ver: vm ? vm[1] : j.tag_name.replace("windows-",""), url: setup.browser_download_url };
+        cachedWinTime = Date.now();
+        // Save to KV for when API is rate-limited
+        if (env && env.STATS) {
+          try { await env.STATS.put("win_release", JSON.stringify(cachedWinTag)); } catch (_) {}
+        }
+        return cachedWinTag;
+      }
     }
+  }
+  // 2) Fallback: read from KV (saved by previous successful API call or by CI workflow)
+  if (env && env.STATS) {
+    try {
+      const kv = await env.STATS.get("win_release");
+      if (kv) {
+        cachedWinTag = JSON.parse(kv);
+        cachedWinTime = Date.now();
+        return cachedWinTag;
+      }
+    } catch (_) {}
   }
   return null;
 }
