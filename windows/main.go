@@ -50,7 +50,7 @@ func main() {
 
 	app := NewApp()
 
-	err = wails.Run(&options.App{
+	err := wails.Run(&options.App{
 		Title:            "IranUnlocked",
 		Width:            420,
 		Height:           740,
