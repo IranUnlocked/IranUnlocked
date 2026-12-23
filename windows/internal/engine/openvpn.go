@@ -35,8 +35,6 @@ type OpenVPNEngine struct {
 	mgmtConn net.Conn
 	mgmtMu   sync.Mutex
 
-	// Temp files to clean up after disconnect
-	tempFiles []string
 }
 
 func NewOpenVPNEngine() *OpenVPNEngine {
@@ -74,23 +72,26 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	// Strip deprecated/removed directives that cause fatal errors in OpenVPN 2.6+
 	configText = stripDeprecatedDirectives(configText)
 
-	// Write config to temp file
+	// Inject auth credentials inline so no auth file is needed on disk
+	if profile.AuthUser != "" && profile.AuthPass != "" {
+		// Remove any existing auth-user-pass directive (it references a file)
+		lines := strings.Split(configText, "\n")
+		filtered := make([]string, 0, len(lines))
+		for _, l := range lines {
+			trimmed := strings.TrimSpace(l)
+			if strings.HasPrefix(trimmed, "auth-user-pass") {
+				continue
+			}
+			filtered = append(filtered, l)
+		}
+		configText = strings.Join(filtered, "\n")
+		// Add inline auth block
+		configText += "\n<auth-user-pass>\n" + profile.AuthUser + "\n" + profile.AuthPass + "\n</auth-user-pass>\n"
+	}
+
+	// Ensure configs dir exists for openvpn.log
 	configDir := filepath.Join(dataDir, "configs")
 	os.MkdirAll(configDir, 0755)
-	configPath := filepath.Join(configDir, profile.ID+".ovpn")
-	if err := os.WriteFile(configPath, []byte(configText), 0600); err != nil {
-		return fmt.Errorf("failed to write config: %w", err)
-	}
-	o.tempFiles = []string{configPath}
-
-	// Write auth file if needed
-	authPath := ""
-	if profile.AuthUser != "" && profile.AuthPass != "" {
-		authPath = filepath.Join(configDir, profile.ID+".auth")
-		auth := profile.AuthUser + "\n" + profile.AuthPass + "\n"
-		os.WriteFile(authPath, []byte(auth), 0600)
-		o.tempFiles = append(o.tempFiles, authPath)
-	}
 
 	// Find openvpn.exe — bundled with the app or in PATH
 	ovpnBin := findOpenVPN(dataDir)
@@ -98,7 +99,7 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		return fmt.Errorf("openvpn.exe not found — please install OpenVPN")
 	}
 	log.Printf("openvpn binary: %s", ovpnBin)
-	log.Printf("openvpn config written to: %s", configPath)
+	log.Printf("[openvpn] config passed via stdin (no file on disk)")
 
 	// Ensure wintun.dll is beside openvpn.exe (copy from app dir if needed)
 	ensureWintunDLL(ovpnBin)
@@ -117,13 +118,10 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	o.mgmtPort = int(mgmtPort)
 
 	args := []string{
-		"--config", configPath,
+		"--config", "stdin",
 		"--verb", "3",
 		"--connect-retry-max", "3",
 		"--management", "127.0.0.1", fmt.Sprintf("%d", mgmtPort),
-	}
-	if authPath != "" {
-		args = append(args, "--auth-user-pass", authPath)
 	}
 
 	cfgLower := strings.ToLower(configText)
@@ -192,6 +190,13 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
 	}
 
+	// Feed config via stdin — never touches disk
+	stdinPipe, err := o.cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		return fmt.Errorf("failed to create stdin pipe: %w", err)
+	}
+
 	// Capture stdout+stderr via pipes — this is the ONLY way to get output
 	// on Windows where --log may fail if the path has permission issues.
 	stderrPipe, err := o.cmd.StderrPipe()
@@ -210,6 +215,10 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		log.Printf("[openvpn] FAILED to start: %v", err)
 		return fmt.Errorf("failed to start openvpn: %w", err)
 	}
+
+	// Write config to stdin and close — OpenVPN reads it all then proceeds
+	stdinPipe.Write([]byte(configText))
+	stdinPipe.Close()
 	log.Printf("[openvpn] process started, PID=%d", o.cmd.Process.Pid)
 
 	o.serverName = profile.Name
@@ -279,14 +288,6 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 				o.mu.Unlock()
 				connectedCh <- true
 
-				// Config has been read — delete temp files immediately
-				o.mu.Lock()
-				for _, f := range o.tempFiles {
-					os.Remove(f)
-				}
-				o.tempFiles = nil
-				o.mu.Unlock()
-
 				// Open a persistent management connection for traffic polling.
 				// Rapid connect/disconnect causes Assertion failed at win32.c:330.
 				go o.openMgmtConn()
@@ -322,11 +323,6 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		wasConnected := connected
 		o.mu.Lock()
 		o.running = false
-		// Clean up any remaining temp files
-		for _, f := range o.tempFiles {
-			os.Remove(f)
-		}
-		o.tempFiles = nil
 		o.mu.Unlock()
 
 		if !connected {
@@ -406,12 +402,6 @@ func (o *OpenVPNEngine) Stop() {
 	o.serverName = ""
 	o.dlBytes = 0
 	o.ulBytes = 0
-
-	// Clean up temp config/auth files so they don't stay on disk
-	for _, f := range o.tempFiles {
-		os.Remove(f)
-	}
-	o.tempFiles = nil
 
 	log.Println("openvpn disconnected")
 }
