@@ -532,6 +532,37 @@ async function getLatestVersion(env) {
   return cachedVersion;
 }
 
+// ---------------------------------------------------------------- latest Windows release
+
+let cachedWinTag = null;
+let cachedWinTime = 0;
+
+async function getLatestWindowsRelease(env) {
+  const now = Date.now();
+  if (cachedWinTag && now - cachedWinTime < 600_000) return cachedWinTag;
+  try {
+    const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=10", {
+      headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
+    });
+    if (r.ok) {
+      const releases = await r.json();
+      for (const j of releases) {
+        if (!(j.tag_name || "").startsWith("windows-")) continue;
+        if (j.draft || j.prerelease) continue;
+        // find the Setup exe asset
+        const setup = (j.assets || []).find(a => /IranUnlocked.*Setup.*\.exe$/i.test(a.name));
+        if (setup) {
+          const vm = (j.name || j.tag_name || "").match(/v?(\d{4}\.\d{2}\.\d{2}-b\d+)/);
+          cachedWinTag = { tag: j.tag_name, ver: vm ? vm[1] : j.tag_name.replace("windows-",""), url: setup.browser_download_url };
+          cachedWinTime = now;
+          return cachedWinTag;
+        }
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
 // ---------------------------------------------------------------- send app
 
 async function sendApp(env, chatId, lang) {
@@ -576,9 +607,36 @@ async function sendApp(env, chatId, lang) {
     }
   }
 
-  // Windows (coming soon)
-  const winLabel = en ? "🖥 Windows — Coming soon" : "🖥 ویندوز — بزودی";
-  await tg(env, "sendMessage", { chat_id: chatId, text: winLabel });
+  // Windows installer
+  const win = await getLatestWindowsRelease(env);
+  if (win) {
+    const winVer = win.ver || "";
+    let winSent = false;
+    try {
+      const fr = await fetch(win.url);
+      if (fr.ok) {
+        const blob = await fr.blob();
+        const fd = new FormData();
+        fd.append("chat_id", String(chatId));
+        fd.append("caption", winVer
+          ? `🖥 ${en ? "Windows" : "ویندوز"}\n📌 ${en ? "Version" : "نسخه"}: ${winVer}\n🔗 ${win.url}`
+          : `🖥 ${en ? "Windows" : "ویندوز"}\n🔗 ${win.url}`);
+        fd.append("document", blob, "IranUnlocked-Setup.exe");
+        const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: fd });
+        const j = await r.json();
+        winSent = j && j.ok;
+      }
+    } catch (_) {}
+    if (!winSent) {
+      const txt = winVer
+        ? `🖥 ${en ? "Windows" : "ویندوز"}\n📌 ${en ? "Version" : "نسخه"}: ${winVer}\n🔗 ${win.url}`
+        : `🖥 ${en ? "Windows" : "ویندوز"}\n🔗 ${win.url}`;
+      await tg(env, "sendMessage", { chat_id: chatId, text: txt, disable_web_page_preview: true });
+    }
+  } else {
+    const winLabel = en ? "🖥 Windows — Coming soon" : "🖥 ویندوز — بزودی";
+    await tg(env, "sendMessage", { chat_id: chatId, text: winLabel });
+  }
 
   // back button after files
   await tg(env, "sendMessage", { chat_id: chatId, text: "⬆️", reply_markup: backButton(lang) });
