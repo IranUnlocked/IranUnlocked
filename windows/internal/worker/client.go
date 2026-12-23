@@ -153,6 +153,14 @@ func SendFeedback(workerURL, message string) error {
 	return nil
 }
 
+// FetchResult holds the result of a subscription fetch with stats.
+type FetchResult struct {
+	Profiles []store.Profile
+	Total    int // total entries attempted
+	Loaded   int // successfully loaded
+	Failed   int // failed to load
+}
+
 // FetchSubscription downloads a subscription URL and parses server configs.
 // oldProfiles is used to preserve authUser/authPass credentials across updates.
 func FetchSubscription(subURL string, oldProfiles []store.Profile) ([]store.Profile, error) {
@@ -201,6 +209,66 @@ func FetchSubscription(subURL string, oldProfiles []store.Profile) ([]store.Prof
 		return nil, fmt.Errorf("no servers found in subscription")
 	}
 	return v2rayProfiles(parsed, oldProfiles), nil
+}
+
+// FetchSubscriptionWithStats is like FetchSubscription but returns detailed stats
+// about how many configs were attempted/loaded/failed (useful for OpenVPN index subs).
+func FetchSubscriptionWithStats(subURL string, oldProfiles []store.Profile) (*FetchResult, error) {
+	body, err := Fetch(subURL)
+	if err != nil {
+		return nil, err
+	}
+
+	text := cfgcrypt.Open(body)
+
+	// OpenVPN index
+	if entries := ovpnIndex(text); entries != nil {
+		profiles, loaded, failed := fetchOvpnProfilesWithStats(subURL, entries, oldProfiles)
+		if len(profiles) == 0 && len(entries) > 0 {
+			return nil, fmt.Errorf("no OpenVPN servers found")
+		}
+		return &FetchResult{Profiles: profiles, Total: len(entries), Loaded: loaded, Failed: failed}, nil
+	}
+
+	// Single .ovpn
+	if looksLikeOvpn(text) {
+		profiles, err := fetchOvpnProfiles(subURL, nil, oldProfiles, text)
+		if err != nil {
+			return nil, err
+		}
+		return &FetchResult{Profiles: profiles, Total: 1, Loaded: len(profiles), Failed: 0}, nil
+	}
+
+	// Nested sub list
+	if urls := subList(text); urls != nil {
+		var allParsed []config.ParsedConfig
+		seen := map[string]bool{}
+		for _, u := range urls {
+			subBody, err := Fetch(u)
+			if err != nil {
+				continue
+			}
+			for _, pc := range config.ParseMany(subBody) {
+				if !seen[pc.Link] {
+					seen[pc.Link] = true
+					allParsed = append(allParsed, pc)
+				}
+			}
+		}
+		if len(allParsed) == 0 {
+			return nil, fmt.Errorf("no servers found")
+		}
+		p := v2rayProfiles(allParsed, oldProfiles)
+		return &FetchResult{Profiles: p, Total: len(p), Loaded: len(p), Failed: 0}, nil
+	}
+
+	// V2Ray/WG/Hy2
+	parsed := config.ParseMany(text)
+	if len(parsed) == 0 {
+		return nil, fmt.Errorf("no servers found")
+	}
+	p := v2rayProfiles(parsed, oldProfiles)
+	return &FetchResult{Profiles: p, Total: len(p), Loaded: len(p), Failed: 0}, nil
 }
 
 func v2rayProfiles(parsed []config.ParsedConfig, oldProfiles []store.Profile) []store.Profile {
@@ -361,6 +429,50 @@ func fetchOvpnProfiles(baseURL string, entries []string, oldProfiles []store.Pro
 		return nil, fmt.Errorf("no OpenVPN servers found")
 	}
 	return profiles, nil
+}
+
+// fetchOvpnProfilesWithStats is like fetchOvpnProfiles but also returns loaded/failed counts.
+func fetchOvpnProfilesWithStats(baseURL string, entries []string, oldProfiles []store.Profile) (profiles []store.Profile, loaded, failed int) {
+	oldByName := map[string]*store.Profile{}
+	for i := range oldProfiles {
+		oldByName[oldProfiles[i].Name] = &oldProfiles[i]
+	}
+
+	for i, entry := range entries {
+		entryURL := resolveURL(baseURL, entry)
+		body, err := fetchWithRetry(entryURL, 3)
+		if err != nil {
+			failed++
+			continue
+		}
+		body = cfgcrypt.Open(body)
+		if !looksLikeOvpn(body) {
+			failed++
+			continue
+		}
+
+		name := extractOvpnName(entry, i)
+		proto := detectOvpnProto(body)
+		country := detectCountry(name)
+		p := store.Profile{
+			ID:       fmt.Sprintf("ovpn_%d_%d", time.Now().UnixMilli(), i),
+			Config:   body,
+			Engine:   "openvpn",
+			Name:     name,
+			Protocol: proto,
+			Country:  country,
+		}
+		if old, ok := oldByName[name]; ok {
+			p.AuthUser = old.AuthUser
+			p.AuthPass = old.AuthPass
+			if old.Country != "" {
+				p.Country = old.Country
+			}
+		}
+		profiles = append(profiles, p)
+		loaded++
+	}
+	return
 }
 
 func extractOvpnName(urlStr string, index int) string {

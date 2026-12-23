@@ -343,7 +343,8 @@ func (a *App) engineOf(sub store.Subscription) string {
 
 // UpdateEngineSubs updates only subscriptions belonging to the given engine ("v2ray" or "openvpn").
 func (a *App) UpdateEngineSubs(eng string) SubResult {
-	total := 0
+	totalLoaded := 0
+	totalFailed := 0
 	for _, sub := range a.store.Subscriptions {
 		if (sub.Enabled != nil && !*sub.Enabled) || sub.URL == "" {
 			continue
@@ -352,22 +353,29 @@ func (a *App) UpdateEngineSubs(eng string) SubResult {
 			continue
 		}
 		oldProfiles := a.store.SubProfiles(sub.ID)
-		profiles, err := worker.FetchSubscription(sub.URL, oldProfiles)
+		result, err := worker.FetchSubscriptionWithStats(sub.URL, oldProfiles)
 		if err != nil {
+			log.Printf("[SUB] %s: fetch error: %v", sub.Name, err)
 			continue
 		}
-		for i := range profiles {
-			profiles[i].SubID = sub.ID
+		for i := range result.Profiles {
+			result.Profiles[i].SubID = sub.ID
 		}
-		a.store.ReplaceSubProfiles(sub.ID, profiles)
-		total += len(profiles)
+		a.store.ReplaceSubProfiles(sub.ID, result.Profiles)
+		totalLoaded += result.Loaded
+		totalFailed += result.Failed
+		log.Printf("[SUB] %s: %d loaded, %d failed (of %d total)", sub.Name, result.Loaded, result.Failed, result.Total)
 	}
 	a.store.Save()
 	a.ClassifyServers()
 	if a.ctx != nil {
 		runtime.EventsEmit(a.ctx, "profiles:updated", true)
 	}
-	return SubResult{OK: true, Count: total}
+	msg := fmt.Sprintf("%d سرور لود شد", totalLoaded)
+	if totalFailed > 0 {
+		msg += fmt.Sprintf(" (%d ناموفق)", totalFailed)
+	}
+	return SubResult{OK: true, Count: totalLoaded, Message: msg}
 }
 
 // ---------- Subscriptions ----------
@@ -402,19 +410,22 @@ func (a *App) UpdateSubscription(subID string) SubResult {
 		return SubResult{OK: false, Message: "ساب پیدا نشد"}
 	}
 	oldProfiles := a.store.SubProfiles(subID)
-	profiles, err := worker.FetchSubscription(sub.URL, oldProfiles)
+	result, err := worker.FetchSubscriptionWithStats(sub.URL, oldProfiles)
 	if err != nil {
 		return SubResult{OK: false, Message: err.Error()}
 	}
-	// tag profiles with subscription ID
-	for i := range profiles {
-		profiles[i].SubID = subID
+	for i := range result.Profiles {
+		result.Profiles[i].SubID = subID
 	}
-	// remove old profiles from this sub, add new ones
-	a.store.ReplaceSubProfiles(subID, profiles)
+	a.store.ReplaceSubProfiles(subID, result.Profiles)
 	a.store.Save()
-	a.ClassifyServers() // detect country for new servers
-	return SubResult{OK: true, Count: len(profiles)}
+	a.ClassifyServers()
+	msg := fmt.Sprintf("%d سرور لود شد", result.Loaded)
+	if result.Failed > 0 {
+		msg += fmt.Sprintf(" (%d ناموفق)", result.Failed)
+	}
+	log.Printf("[SUB] %s: %d loaded, %d failed (of %d)", sub.Name, result.Loaded, result.Failed, result.Total)
+	return SubResult{OK: true, Count: result.Loaded, Message: msg}
 }
 
 func (a *App) DeleteSubscription(subID string) bool {

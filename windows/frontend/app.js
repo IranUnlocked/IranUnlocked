@@ -1734,7 +1734,7 @@ async function updateSub(id) {
   try {
     const r = await window.go.main.App.UpdateSubscription(id);
     if (r.ok) {
-      showToast(r.count + t('servers_updated'));
+      showToast(r.message || (r.count + t('servers_updated')));
       await loadProfiles();
     } else { showToast(r.message); }
   } catch (e) { showToast(t('error')); }
@@ -1745,7 +1745,7 @@ async function updateEngineSubs(engine) {
   try {
     const r = await window.go.main.App.UpdateEngineSubs(engine);
     if (r.ok) {
-      showToast(r.count + t('servers_updated'));
+      showToast(r.message || (r.count + t('servers_updated')));
       await loadProfiles();
     } else { showToast(r.message); }
   } catch (e) { showToast(t('error')); }
