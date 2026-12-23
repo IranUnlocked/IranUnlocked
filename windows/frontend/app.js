@@ -578,8 +578,9 @@ function updateStats(dl, ul, ping) {
   document.getElementById('dlValue').textContent = formatBytes(dl);
   document.getElementById('ulValue').textContent = formatBytes(ul);
   document.getElementById('pingValue').textContent = ping > 0 ? ping + ' ms' : '— ms';
-  waterState.dl.target = Math.min(dl / 500000000, 1);
-  waterState.ul.target = Math.min(ul / 100000000, 1);
+  // Always show at least 15% water level when there's any traffic, so it's visible from the start
+  waterState.dl.target = dl > 0 ? Math.max(0.15, Math.min(dl / 500000000, 1)) : 0;
+  waterState.ul.target = ul > 0 ? Math.max(0.15, Math.min(ul / 100000000, 1)) : 0;
   waterState.ping.envelope = ping <= 0 ? 0.18 : Math.min(Math.max(ping / 1500, 0.18), 1);
   waterState.ping.color = ping <= 0 ? '#888' : ping < 400 ? '#1D9E75' : ping < 1000 ? '#EF9F27' : '#E24B4A';
   if (!statsAnimFrame) statsAnimFrame = requestAnimationFrame(drawStatsFrame);

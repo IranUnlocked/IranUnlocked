@@ -4,7 +4,6 @@ import (
 	"bufio"
 	gocontext "context"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"os"
@@ -202,15 +201,44 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	profileID := profile.ID
 	connectedCh := make(chan bool, 1)
 
-	// Merge stdout+stderr into one reader
-	merged := io.MultiReader(stdoutPipe, stderrPipe)
-
 	// Also write openvpn log to file for user inspection
 	ovpnLogPath := filepath.Join(configDir, "openvpn.log")
 	logFile, _ := os.Create(ovpnLogPath)
 	log.Printf("[openvpn] writing combined log to: %s", ovpnLogPath)
 
-	// Read openvpn output line by line
+	// lineCh collects lines from stdout and stderr concurrently
+	lineCh := make(chan string, 100)
+	var pipeWg sync.WaitGroup
+
+	// Read stdout in its own goroutine
+	pipeWg.Add(1)
+	go func() {
+		defer pipeWg.Done()
+		scanner := bufio.NewScanner(stdoutPipe)
+		scanner.Buffer(make([]byte, 64*1024), 64*1024)
+		for scanner.Scan() {
+			lineCh <- scanner.Text()
+		}
+	}()
+
+	// Read stderr in its own goroutine
+	pipeWg.Add(1)
+	go func() {
+		defer pipeWg.Done()
+		scanner := bufio.NewScanner(stderrPipe)
+		scanner.Buffer(make([]byte, 64*1024), 64*1024)
+		for scanner.Scan() {
+			lineCh <- scanner.Text()
+		}
+	}()
+
+	// Close lineCh when both pipes are done
+	go func() {
+		pipeWg.Wait()
+		close(lineCh)
+	}()
+
+	// Process lines from both pipes
 	go func() {
 		defer func() {
 			if logFile != nil {
@@ -219,11 +247,8 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		}()
 
 		connected := false
-		scanner := bufio.NewScanner(merged)
-		scanner.Buffer(make([]byte, 64*1024), 64*1024)
 
-		for scanner.Scan() {
-			line := scanner.Text()
+		for line := range lineCh {
 			log.Printf("[openvpn] %s", line)
 			if logFile != nil {
 				fmt.Fprintln(logFile, line)

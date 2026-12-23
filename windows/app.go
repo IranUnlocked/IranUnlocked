@@ -196,10 +196,12 @@ type TrafficStats struct {
 func (a *App) GetTrafficStats() TrafficStats {
 	if a.xray.Running() {
 		dl, ul := a.xray.GetTraffic()
-
-		// Measure ping via quick TCP dial to a public DNS
 		ping := quickPing()
-
+		return TrafficStats{Download: dl, Upload: ul, Ping: ping}
+	}
+	if a.ovpn.Running() {
+		dl, ul := a.ovpn.GetTraffic()
+		ping := quickPing()
 		return TrafficStats{Download: dl, Upload: ul, Ping: ping}
 	}
 	return TrafficStats{}
