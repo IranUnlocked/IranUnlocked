@@ -1779,9 +1779,10 @@ function showCloseDialog() {
   overlay.innerHTML = `
     <div style="background:linear-gradient(145deg,#1a1a2e,#16213e);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:28px 24px;width:280px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,0.6);transform:scale(0.92);transition:transform 0.25s cubic-bezier(.34,1.56,.64,1);" id="closeDialogBox">
       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:14px;opacity:0.85;"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-      <div style="font-size:17px;font-weight:700;color:#eee;margin-bottom:8px;">خروج از برنامه</div>
-      <div style="font-size:13px;color:rgba(255,255,255,0.45);margin-bottom:22px;line-height:1.6;">آیا می‌خواهید برنامه بسته شود؟</div>
-      <button onclick="closeDialogAction('exit')" style="width:100%;padding:13px;margin-bottom:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;box-shadow:0 4px 15px rgba(231,76,60,0.3);" onmouseover="this.style.transform='scale(1.03)';this.style.boxShadow='0 6px 20px rgba(231,76,60,0.45)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 4px 15px rgba(231,76,60,0.3)'">بستن برنامه</button>
+      <div style="font-size:17px;font-weight:700;color:#eee;margin-bottom:8px;">بستن برنامه</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.45);margin-bottom:22px;line-height:1.6;">برنامه بسته شود یا در پس‌زمینه اجرا شود؟</div>
+      <button onclick="closeDialogAction('tray')" style="width:100%;padding:13px;margin-bottom:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#29b6f6,#0288d1);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;box-shadow:0 4px 15px rgba(41,182,246,0.3);" onmouseover="this.style.transform='scale(1.03)';this.style.boxShadow='0 6px 20px rgba(41,182,246,0.45)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 4px 15px rgba(41,182,246,0.3)'">اجرا در پس‌زمینه</button>
+      <button onclick="closeDialogAction('exit')" style="width:100%;padding:13px;margin-bottom:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;box-shadow:0 4px 15px rgba(231,76,60,0.3);" onmouseover="this.style.transform='scale(1.03)';this.style.boxShadow='0 6px 20px rgba(231,76,60,0.45)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 4px 15px rgba(231,76,60,0.3)'">خروج کامل</button>
       <button onclick="closeDialogAction('cancel')" style="width:100%;padding:12px;border:none;border-radius:12px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.5);font-size:13px;cursor:pointer;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">انصراف</button>
     </div>`;
   document.body.appendChild(overlay);
@@ -1799,7 +1800,9 @@ function closeDialogAction(action) {
     if (box) box.style.transform = 'scale(0.92)';
     setTimeout(() => overlay.remove(), 200);
   }
-  if (action === 'exit') {
+  if (action === 'tray') {
+    window.go.main.App.HideToTray();
+  } else if (action === 'exit') {
     window.go.main.App.QuitApp();
   }
 }
