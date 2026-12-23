@@ -554,6 +554,7 @@ func ensureTAPAdapter() {
 
 // stripDeprecatedDirectives removes directives that were removed in OpenVPN 2.6+
 // and cause fatal errors. These are common in older .ovpn configs.
+// Also strips orphan cert/key directives when server doesn't require client certs.
 func stripDeprecatedDirectives(config string) string {
 	deprecated := []string{
 		"client-cert-not-required",
@@ -561,6 +562,16 @@ func stripDeprecatedDirectives(config string) string {
 		"ncp-disable",
 		"key-method",
 	}
+
+	// If config had client-cert-not-required, server doesn't need client certs.
+	// Strip cert/key directives too — they reference files that don't exist locally
+	// and cause "must use them both" errors.
+	lower := strings.ToLower(config)
+	stripClientCert := strings.Contains(lower, "client-cert-not-required")
+	if stripClientCert {
+		deprecated = append(deprecated, "cert ", "key ")
+	}
+
 	var lines []string
 	for _, line := range strings.Split(config, "\n") {
 		trimmed := strings.TrimSpace(line)
