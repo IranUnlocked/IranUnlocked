@@ -80,6 +80,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		os.WriteFile(authPath, []byte(auth), 0600)
 	}
 
+	// Ensure TAP adapter exists before connecting
+	ensureTAPAdapter()
+
 	// Find openvpn.exe — bundled with the app or in PATH
 	ovpnBin := findOpenVPN(dataDir)
 	if ovpnBin == "" {
@@ -417,4 +420,59 @@ func findOpenVPN(dataDir string) string {
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// ensureTAPAdapter checks if a TAP-Windows6 adapter exists, creates one if not.
+func ensureTAPAdapter() {
+	// Check if any TAP adapter already exists
+	out, err := exec.Command("netsh", "interface", "show", "interface").CombinedOutput()
+	if err == nil && (strings.Contains(string(out), "TAP-") || strings.Contains(string(out), "OpenVPN")) {
+		log.Println("[openvpn] TAP adapter found")
+		return
+	}
+
+	// Try tapctl.exe from OpenVPN install
+	tapctlPaths := []string{
+		`C:\Program Files\OpenVPN\bin\tapctl.exe`,
+		`C:\Program Files (x86)\OpenVPN\bin\tapctl.exe`,
+	}
+	for _, tp := range tapctlPaths {
+		if fileExists(tp) {
+			log.Printf("[openvpn] creating TAP adapter with %s", tp)
+			cmd := exec.Command(tp, "create", "--hwid", "tap0901")
+			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+			if out, err := cmd.CombinedOutput(); err != nil {
+				log.Printf("[openvpn] tapctl create failed: %v — %s", err, string(out))
+				// Try without hwid
+				cmd2 := exec.Command(tp, "create")
+				cmd2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+				if out2, err2 := cmd2.CombinedOutput(); err2 != nil {
+					log.Printf("[openvpn] tapctl create (no hwid) failed: %v — %s", err2, string(out2))
+				} else {
+					log.Printf("[openvpn] TAP adapter created: %s", strings.TrimSpace(string(out2)))
+				}
+			} else {
+				log.Printf("[openvpn] TAP adapter created: %s", strings.TrimSpace(string(out)))
+			}
+			return
+		}
+	}
+
+	// Try addtap.bat from OpenVPN
+	addtapPaths := []string{
+		`C:\Program Files\OpenVPN\bin\addtap.bat`,
+		`C:\Program Files (x86)\OpenVPN\bin\addtap.bat`,
+	}
+	for _, ap := range addtapPaths {
+		if fileExists(ap) {
+			log.Printf("[openvpn] running addtap.bat: %s", ap)
+			cmd := exec.Command("cmd", "/c", ap)
+			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+			out, err := cmd.CombinedOutput()
+			log.Printf("[openvpn] addtap result: %v — %s", err, string(out))
+			return
+		}
+	}
+
+	log.Println("[openvpn] WARNING: no TAP adapter found and cannot create one — OpenVPN may not work")
 }
