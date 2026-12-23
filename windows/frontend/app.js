@@ -1615,8 +1615,10 @@ async function activateCode() {
 async function loadSettings() {
   try {
     const s = await window.go.main.App.GetSettings();
-    currentProtocol = s.engine === 'openvpn' ? 'openvpn' : 'v2ray';
-    document.getElementById('protoLabel').textContent = currentProtocol === 'openvpn' ? 'OpenVPN' : 'V2Ray';
+    if (s.engine) {
+      currentProtocol = s.engine === 'openvpn' ? 'openvpn' : 'v2ray';
+      document.getElementById('protoLabel').textContent = currentProtocol === 'openvpn' ? 'OpenVPN' : 'V2Ray';
+    }
     if (s.language === 'en') currentLang = 'en';
     if (s.theme === 'light') currentTheme = 'light';
   } catch (e) { }

@@ -485,8 +485,16 @@ func (a *App) GetDownloads() ([]worker.Download, error) {
 }
 
 func (a *App) DownloadFile(url, filename string) error {
-	dir := a.store.DataDir()
-	return worker.DownloadFile(url, dir, filename)
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "ذخیره فایل",
+		DefaultFilename: filename,
+	})
+	if err != nil || path == "" {
+		return fmt.Errorf("لغو شد")
+	}
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+	return worker.DownloadFile(url, dir, base)
 }
 
 // ---------- Server Health Check ----------

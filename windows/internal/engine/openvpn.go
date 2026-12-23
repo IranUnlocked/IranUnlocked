@@ -176,21 +176,27 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		time.Sleep(time.Second)
 
 		connected := false
+		lastLen := 0
 		// Poll the log file — openvpn writes to file, not stdout on Windows
 		for i := 0; i < 60; i++ { // check for up to 60 seconds
 			data, err := os.ReadFile(ovpnLogPath)
 			if err != nil {
+				log.Printf("[openvpn] waiting for log file (attempt %d)...", i+1)
 				time.Sleep(time.Second)
 				continue
 			}
 			content := string(data)
-			if len(content) > 0 && i == 0 {
-				// First read — log everything
-				for _, line := range strings.Split(content, "\n") {
+
+			// Log new lines since last read
+			if len(content) > lastLen {
+				newPart := content[lastLen:]
+				for _, line := range strings.Split(newPart, "\n") {
+					line = strings.TrimSpace(line)
 					if line != "" {
 						log.Printf("[openvpn] %s", line)
 					}
 				}
+				lastLen = len(content)
 			}
 
 			if strings.Contains(content, "Initialization Sequence Completed") && !connected {
@@ -199,12 +205,6 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 				o.running = true
 				o.mu.Unlock()
 				connectedCh <- true
-				// Log final state
-				for _, line := range strings.Split(content, "\n") {
-					if line != "" {
-						log.Printf("[openvpn] %s", line)
-					}
-				}
 				if wailsCtx != nil {
 					wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
 						"connected":  true,
@@ -226,8 +226,12 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 				break
 			}
 
+			if strings.Contains(content, "There are no TAP") || strings.Contains(content, "no TAP-Windows") {
+				log.Println("[openvpn] ERROR: TAP adapter not installed")
+				break
+			}
+
 			if strings.Contains(content, "process exiting") || strings.Contains(content, "SIGTERM") {
-				log.Printf("[openvpn] process exited, log:\n%s", content)
 				break
 			}
 
