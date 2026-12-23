@@ -1493,11 +1493,25 @@ function toggleCountryGroup(cc) {
   }
 }
 
-function selectServer(id) {
+async function selectServer(id) {
+  const wasConnected = connected;
+  const changed = (id !== selectedServerID);
   selectedServerID = id;
   updateServerCard();
   closePage('serversPage');
-  showToast(t('server_selected'));
+
+  if (wasConnected && changed) {
+    // Disconnect from old server and connect to new one
+    showToast(t('server_selected'));
+    await window.go.main.App.Disconnect();
+    connected = false;
+    updateUI();
+    // Small delay to let engine fully stop
+    await new Promise(r => setTimeout(r, 500));
+    document.getElementById('connectBtn').click();
+  } else {
+    showToast(t('server_selected'));
+  }
 }
 
 async function pingAllServers(serverList) {
