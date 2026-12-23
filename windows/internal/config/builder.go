@@ -269,9 +269,11 @@ func outbound(p ParsedConfig) (map[string]interface{}, error) {
 			},
 		}
 	case "hysteria2":
-		out["protocol"] = "hysteria"
+		out["protocol"] = "hysteria2"
 		settings = map[string]interface{}{
-			"version": 2,
+			"address":  p.Address,
+			"port":     p.Port,
+			"password": p.Secret,
 		}
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", p.Protocol)
@@ -325,18 +327,12 @@ func streamSettings(p ParsedConfig) map[string]interface{} {
 	}
 
 	if p.Protocol == "hysteria2" {
-		s["network"] = "hysteria"
-		s["hysteriaSettings"] = map[string]interface{}{"version": 2, "auth": p.Secret}
+		s["network"] = "hysteria2"
 		s["security"] = "tls"
 		s["tlsSettings"] = tlsSettings(p, "h3")
 		if p.ObfsPassword != "" {
-			s["finalmask"] = map[string]interface{}{
-				"udp": []interface{}{
-					map[string]interface{}{
-						"type":     "salamander",
-						"settings": map[string]interface{}{"password": p.ObfsPassword},
-					},
-				},
+			s["hysteriaSettings"] = map[string]interface{}{
+				"password": p.ObfsPassword,
 			}
 		}
 		return s
