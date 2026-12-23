@@ -32,20 +32,10 @@ func main() {
 	exe, _ := os.Executable()
 	exeDir := filepath.Dir(exe)
 
-	// Write to Desktop directly — guaranteed visible
-	desktop := ""
-	if up := os.Getenv("USERPROFILE"); up != "" {
-		desktop = filepath.Join(up, "Desktop")
-	}
-
-	// Open log files in multiple places
+	// Log file next to exe only
 	paths := []string{
 		filepath.Join(exeDir, "log.txt"),
 	}
-	if desktop != "" {
-		paths = append(paths, filepath.Join(desktop, "IranUnlocked-log.txt"))
-	}
-	paths = append(paths, filepath.Join(os.TempDir(), "IranUnlocked-log.txt"))
 
 	var files []*os.File
 	var primaryPath string
