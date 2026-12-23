@@ -146,8 +146,10 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		ensureTAPAdapter()
 	}
 
-	// Keep connection alive
-	if !strings.Contains(cfgLower, "keepalive") {
+	// Keep connection alive — but skip if config already has ping directives
+	hasPing := strings.Contains(cfgLower, "keepalive") ||
+		strings.Contains(cfgLower, "\nping ") || strings.Contains(cfgLower, "\nping-restart") || strings.Contains(cfgLower, "\nping-exit")
+	if !hasPing {
 		args = append(args, "--keepalive", "10", "60")
 	}
 
