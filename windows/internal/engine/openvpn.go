@@ -34,6 +34,9 @@ type OpenVPNEngine struct {
 	// Persistent management connection — avoids win32.c assertion crash
 	mgmtConn net.Conn
 	mgmtMu   sync.Mutex
+
+	// Temp files to clean up after disconnect
+	tempFiles []string
 }
 
 func NewOpenVPNEngine() *OpenVPNEngine {
@@ -75,9 +78,10 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	configDir := filepath.Join(dataDir, "configs")
 	os.MkdirAll(configDir, 0755)
 	configPath := filepath.Join(configDir, profile.ID+".ovpn")
-	if err := os.WriteFile(configPath, []byte(configText), 0644); err != nil {
+	if err := os.WriteFile(configPath, []byte(configText), 0600); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
 	}
+	o.tempFiles = []string{configPath}
 
 	// Write auth file if needed
 	authPath := ""
@@ -85,6 +89,7 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		authPath = filepath.Join(configDir, profile.ID+".auth")
 		auth := profile.AuthUser + "\n" + profile.AuthPass + "\n"
 		os.WriteFile(authPath, []byte(auth), 0600)
+		o.tempFiles = append(o.tempFiles, authPath)
 	}
 
 	// Find openvpn.exe — bundled with the app or in PATH
@@ -388,6 +393,13 @@ func (o *OpenVPNEngine) Stop() {
 	o.serverName = ""
 	o.dlBytes = 0
 	o.ulBytes = 0
+
+	// Clean up temp config/auth files so they don't stay on disk
+	for _, f := range o.tempFiles {
+		os.Remove(f)
+	}
+	o.tempFiles = nil
+
 	log.Println("openvpn disconnected")
 }
 
