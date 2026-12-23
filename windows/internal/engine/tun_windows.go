@@ -67,16 +67,44 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 		log.Printf("VPN server address: %s → IP: %s", serverAddr, tunServerIP)
 	}
 
+	// Ensure wintun.dll is beside tun2socks.exe (required by tun2socks)
+	tun2socksDir := filepath.Dir(tun2socksPath)
+	wintunPath := filepath.Join(tun2socksDir, "wintun.dll")
+	if _, err := os.Stat(wintunPath); err != nil {
+		log.Printf("WARNING: wintun.dll not found at %s", wintunPath)
+		// Try to find it beside our exe and copy it
+		exePath, _ := os.Executable()
+		exeDir := filepath.Dir(exePath)
+		srcWintun := filepath.Join(exeDir, "wintun.dll")
+		if _, err2 := os.Stat(srcWintun); err2 == nil && exeDir != tun2socksDir {
+			data, _ := os.ReadFile(srcWintun)
+			if data != nil {
+				os.WriteFile(wintunPath, data, 0644)
+				log.Printf("copied wintun.dll to %s", wintunPath)
+			}
+		}
+	} else {
+		log.Printf("wintun.dll found at %s", wintunPath)
+	}
+
 	cmd := exec.CommandContext(tunCtx, tun2socksPath,
 		"-device", "tun://IranUnlocked",
 		"-proxy", fmt.Sprintf("socks5://127.0.0.1:%d", socksPort),
 		"-interface", "auto",
-		"-loglevel", "warn",
+		"-loglevel", "info",
 	)
+	// Set working directory to where tun2socks.exe is so it finds wintun.dll
+	cmd.Dir = tun2socksDir
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: 0x08000000, // CREATE_NO_WINDOW
 	}
+
+	// Capture tun2socks output for debugging
+	cmd.Stdout = log.Writer()
+	cmd.Stderr = log.Writer()
+
+	log.Printf("starting tun2socks: %s (dir: %s)", tun2socksPath, tun2socksDir)
 
 	if err := cmd.Start(); err != nil {
 		cancel()

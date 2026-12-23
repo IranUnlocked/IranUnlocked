@@ -85,6 +85,8 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	if ovpnBin == "" {
 		return fmt.Errorf("openvpn.exe not found — please install OpenVPN")
 	}
+	log.Printf("openvpn binary: %s", ovpnBin)
+	log.Printf("openvpn config written to: %s", configPath)
 
 	ctx, cancel := gocontext.WithCancel(gocontext.Background())
 	o.cancel = cancel
