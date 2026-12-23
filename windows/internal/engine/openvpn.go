@@ -3,7 +3,6 @@ package engine
 import (
 	gocontext "context"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"os"
