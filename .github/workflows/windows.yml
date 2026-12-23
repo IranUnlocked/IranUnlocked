@@ -150,9 +150,10 @@ jobs:
           for f in geoip.dat geosite.dat tun2socks.exe wintun.dll openvpn.exe; do
             [ -f "$f" ] && FILES="$FILES $f"
           done
-          # Include all OpenVPN dependency DLLs (libssl, libcrypto, liblzo2, etc.)
-          for f in lib*.dll libpkcs11*.dll; do
-            [ -f "$f" ] && FILES="$FILES $f"
+          # Include all OpenVPN dependency DLLs (libssl, libcrypto, liblzo2, vcruntime, etc.)
+          for f in *.dll; do
+            case "$f" in wintun.dll) continue;; esac
+            echo "$FILES" | grep -qw "$f" || FILES="$FILES $f"
           done
           7z a -tzip ../../../IranUnlocked-Windows.zip $FILES
 
