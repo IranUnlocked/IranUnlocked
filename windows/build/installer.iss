@@ -27,6 +27,33 @@ WizardSizePercent=110
 DisableProgramGroupPage=yes
 LicenseFile=
 OutputDir=.
+UsePreviousAppDir=yes
+CloseApplications=force
+
+[Code]
+function InitializeSetup(): Boolean;
+var
+  OldVersion: String;
+begin
+  Result := True;
+  if RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7E3F2A1-4D5C-6E8F-9A0B-1C2D3E4F5A6B}_is1', 'DisplayVersion', OldVersion) then
+  begin
+    if MsgBox('IranUnlocked v' + OldVersion + ' is already installed.' + #13#10 + #13#10 + 'Do you want to update to v{#AppVersion}?', mbConfirmation, MB_YESNO) = IDNO then
+      Result := False;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if CurStep = ssInstall then
+  begin
+    Exec('taskkill', '/F /IM IranUnlocked.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('taskkill', '/F /IM openvpn.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('taskkill', '/F /IM tun2socks.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
