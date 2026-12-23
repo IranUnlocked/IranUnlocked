@@ -420,6 +420,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadVersion();
   applyLanguage();
   applyTheme();
+  setProtocol(currentProtocol); // ensure UI matches default protocol
 
   // Listen for events from Go backend
   if (window.runtime) {
