@@ -40,7 +40,7 @@ jobs:
       - name: Resolve dependencies
         working-directory: windows
         run: |
-          go get github.com/xtls/xray-core@v1.260728.0
+          go get github.com/xtls/xray-core@5ca6f4b7d4dc20a881d4330e498892697627ec0c
           go mod tidy
 
       - name: Build Windows App
