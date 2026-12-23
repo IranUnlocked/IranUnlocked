@@ -885,7 +885,8 @@ func (a *App) ImportConfigText(text string) ImportResult {
 		if u, err := url.Parse(text); err == nil && u.Host != "" {
 			host = u.Host
 		}
-		return a.AddSubscription(host, text)
+		r := a.AddSubscription(host, text)
+		return ImportResult{OK: r.OK, Message: r.Message, Count: r.Count}
 	}
 
 	return ImportResult{OK: false, Message: "فرمت پشتیبانی نمی‌شود"}
