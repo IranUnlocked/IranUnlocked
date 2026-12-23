@@ -360,26 +360,27 @@ func (o *OpenVPNEngine) Stop() {
 		return
 	}
 
-	// Close persistent management connection
-	o.closeMgmtConn()
-
-	// Try graceful shutdown via management interface (new short-lived connection)
-	if o.mgmtPort > 0 {
-		if conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", o.mgmtPort), 2*time.Second); err == nil {
-			conn.SetDeadline(time.Now().Add(3 * time.Second))
-			buf := make([]byte, 1024)
-			conn.Read(buf) // read banner
-			conn.Write([]byte("signal SIGTERM\n"))
-			conn.Read(buf)
-			conn.Close()
-			time.Sleep(500 * time.Millisecond)
-		}
+	// Send SIGTERM via persistent management connection if open
+	o.mgmtMu.Lock()
+	if o.mgmtConn != nil {
+		o.mgmtConn.SetDeadline(time.Now().Add(2 * time.Second))
+		o.mgmtConn.Write([]byte("signal SIGTERM\n"))
+		buf := make([]byte, 256)
+		o.mgmtConn.Read(buf)
+		o.mgmtConn.Close()
+		o.mgmtConn = nil
+		o.mgmtMu.Unlock()
+		// Wait for graceful exit
+		time.Sleep(1 * time.Second)
+	} else {
+		o.mgmtMu.Unlock()
 	}
 
 	if o.cancel != nil {
 		o.cancel()
 	}
 	if o.cmd != nil && o.cmd.Process != nil {
+		// Force kill if still alive
 		o.cmd.Process.Kill()
 	}
 	o.running = false
@@ -564,15 +565,15 @@ func ensureWintunDLL(ovpnBin string) {
 }
 
 // cleanupStaleOpenVPN kills any orphaned openvpn.exe processes from previous crashes
-// that may be holding wintun adapters. Only kills processes that are NOT ours.
+// that may be holding wintun adapters.
 func cleanupStaleOpenVPN() {
 	cmd := exec.Command("taskkill", "/F", "/IM", "openvpn.exe")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	if out, err := cmd.CombinedOutput(); err == nil {
 		log.Printf("[openvpn] killed stale openvpn processes: %s", strings.TrimSpace(string(out)))
+		// Wait for wintun adapter to fully release after process kill
+		time.Sleep(2 * time.Second)
 	}
-	// Small delay to let wintun adapter release
-	time.Sleep(500 * time.Millisecond)
 }
 
 // ensureTAPAdapter checks if a TAP-Windows6 adapter exists, creates one if not.
@@ -669,6 +670,7 @@ func stripDeprecatedDirectives(config string) string {
 		}
 
 		// Fix bad protocol values: udp-client → udp, tcp-client → tcp
+		// Can appear in both "proto" and "remote host port proto" directives
 		if strings.HasPrefix(trimmed, "proto ") {
 			proto := strings.TrimSpace(strings.TrimPrefix(trimmed, "proto"))
 			switch strings.ToLower(proto) {
@@ -679,6 +681,21 @@ func stripDeprecatedDirectives(config string) string {
 			case "tcp-client":
 				log.Printf("[openvpn] fixing proto: tcp-client → tcp")
 				lines = append(lines, "proto tcp")
+				continue
+			}
+		}
+		// Fix "remote host port udp-client" → "remote host port udp"
+		if strings.HasPrefix(trimmed, "remote ") {
+			if strings.HasSuffix(trimmed, " udp-client") {
+				fixed := strings.TrimSuffix(trimmed, " udp-client") + " udp"
+				log.Printf("[openvpn] fixing remote proto: udp-client → udp")
+				lines = append(lines, fixed)
+				continue
+			}
+			if strings.HasSuffix(trimmed, " tcp-client") {
+				fixed := strings.TrimSuffix(trimmed, " tcp-client") + " tcp"
+				log.Printf("[openvpn] fixing remote proto: tcp-client → tcp")
+				lines = append(lines, fixed)
 				continue
 			}
 		}
