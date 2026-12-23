@@ -909,7 +909,9 @@ function updateServerCard() {
     document.getElementById('serverFlag').innerHTML = getFlagHTML(p.name, 36, p.country);
     // Show only country + protocol, not server name
     const cc = getCountryCode(p.name, p.country);
-    const countryName = cc ? (countryNames[cc] || p.country || '') : '';
+    const dn = window.countryDisplayNames || {};
+    const dne = window.countryDisplayNamesEn || {};
+    const countryName = cc ? (dn[cc] || dne[cc] || cc.toUpperCase()) : '';
     const proto = (p.protocol || p.engine || '').toUpperCase();
     document.getElementById('serverDetail').textContent = countryName + (proto ? ' · ' + proto : '');
     // Color server card with country flag colors
@@ -1006,7 +1008,7 @@ function loadServersList() {
   });
 
   // Country display names
-  const countryDisplayNames = {
+  if (!window.countryDisplayNames) window.countryDisplayNames = {
     // Europe
     al:'آلبانی', ad:'آندورا', at:'اتریش', by:'بلاروس', be:'بلژیک', ba:'بوسنی',
     bg:'بلغارستان', hr:'کرواسی', cy:'قبرس', cz:'چک', dk:'دانمارک', ee:'استونی',
@@ -1047,7 +1049,7 @@ function loadServersList() {
     gl:'گرینلند', pr:'پورتوریکو',
     unknown:'نامشخص'
   };
-  const countryDisplayNamesEn = {
+  if (!window.countryDisplayNamesEn) window.countryDisplayNamesEn = {
     // Europe
     al:'Albania', ad:'Andorra', at:'Austria', by:'Belarus', be:'Belgium', ba:'Bosnia',
     bg:'Bulgaria', hr:'Croatia', cy:'Cyprus', cz:'Czech Republic', dk:'Denmark', ee:'Estonia',
@@ -1104,8 +1106,8 @@ function loadServersList() {
   sortedCountries.forEach(cc => {
     const servers = countryGroups[cc];
     const countryName = currentLang === 'fa'
-      ? (countryDisplayNames[cc] || cc.toUpperCase())
-      : (countryDisplayNamesEn[cc] || cc.toUpperCase());
+      ? ((window.countryDisplayNames||{})[cc] || cc.toUpperCase())
+      : ((window.countryDisplayNamesEn||{})[cc] || cc.toUpperCase());
     const colors = countryColors[cc] || ['#444', '#666'];
     const bgGrad = `background:linear-gradient(135deg,${colors[0]}33,${colors[1]||colors[0]}33);`;
     const bestMs = getBestPing(servers);
