@@ -549,11 +549,6 @@ func (a *App) HideToTray() {
 	runtime.WindowHide(a.ctx)
 }
 
-// OpenURL opens a URL in the default system browser
-func (a *App) OpenURL(url string) {
-	runtime.BrowserOpenURL(a.ctx, url)
-}
-
 // ShowWindow is called from systray "Show" action or from JS
 func (a *App) ShowWindow() {
 	runtime.WindowShow(a.ctx)
