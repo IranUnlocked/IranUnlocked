@@ -87,6 +87,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	log.Printf("openvpn binary: %s", ovpnBin)
 	log.Printf("openvpn config written to: %s", configPath)
 
+	// Ensure wintun.dll is beside openvpn.exe (copy from app dir if needed)
+	ensureWintunDLL(ovpnBin)
+
 	ctx, cancel := gocontext.WithCancel(gocontext.Background())
 	o.cancel = cancel
 
@@ -104,20 +107,40 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		args = append(args, "--auth-user-pass", authPath)
 	}
 
+	cfgLower := strings.ToLower(configText)
+
+	// Ensure dev tun is set if config doesn't specify dev
+	if !strings.Contains(cfgLower, "dev ") {
+		args = append(args, "--dev", "tun")
+	}
+
 	// Ensure all traffic is routed through VPN — if the config doesn't
 	// already contain redirect-gateway, add it so the IP actually changes.
-	cfgLower := strings.ToLower(configText)
 	if !strings.Contains(cfgLower, "redirect-gateway") {
-		args = append(args, "--redirect-gateway", "def1")
+		args = append(args, "--redirect-gateway", "def1", "bypass-dhcp")
 	}
 	// Force DNS through VPN to prevent leaks
 	if !strings.Contains(cfgLower, "block-outside-dns") {
 		args = append(args, "--block-outside-dns")
 	}
+	// Set DNS servers if not in config — prevents DNS leaks
+	if !strings.Contains(cfgLower, "dhcp-option") {
+		args = append(args, "--dhcp-option", "DNS", "1.1.1.1")
+		args = append(args, "--dhcp-option", "DNS", "8.8.8.8")
+	}
+	// register-dns forces Windows to use VPN DNS
+	args = append(args, "--register-dns")
 
-	// Use wintun driver — bundled as wintun.dll, no TAP/DCO install needed.
-	// OpenVPN 2.6.x supports --windows-driver wintun.
-	args = append(args, "--windows-driver", "wintun")
+	// Use wintun driver if config uses TUN mode (dev tun).
+	// If config uses TAP mode (dev tap), wintun won't work — skip it.
+	// OpenVPN 2.6.x supports --windows-driver wintun for TUN configs.
+	isTAP := strings.Contains(cfgLower, "dev tap")
+	if !isTAP {
+		args = append(args, "--windows-driver", "wintun")
+	} else {
+		log.Println("[openvpn] config uses dev tap — skipping wintun driver, needs TAP adapter")
+		ensureTAPAdapter()
+	}
 
 	// Keep connection alive
 	if !strings.Contains(cfgLower, "keepalive") {
@@ -334,6 +357,20 @@ func (o *OpenVPNEngine) Stop() {
 		return
 	}
 
+	// Try graceful shutdown via management interface first
+	if o.mgmtPort > 0 {
+		if conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", o.mgmtPort), 2*time.Second); err == nil {
+			conn.SetDeadline(time.Now().Add(3 * time.Second))
+			buf := make([]byte, 1024)
+			conn.Read(buf) // read banner
+			conn.Write([]byte("signal SIGTERM\n"))
+			conn.Read(buf)
+			conn.Close()
+			// Give it a moment to shut down cleanly
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+
 	if o.cancel != nil {
 		o.cancel()
 	}
@@ -342,6 +379,8 @@ func (o *OpenVPNEngine) Stop() {
 	}
 	o.running = false
 	o.serverName = ""
+	o.dlBytes = 0
+	o.ulBytes = 0
 	log.Println("openvpn disconnected")
 }
 
@@ -438,6 +477,33 @@ func findOpenVPN(dataDir string) string {
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// ensureWintunDLL copies wintun.dll beside openvpn.exe if it's not already there.
+// wintun.dll is bundled beside our own exe; openvpn needs it in its working dir.
+func ensureWintunDLL(ovpnBin string) {
+	ovpnDir := filepath.Dir(ovpnBin)
+	dst := filepath.Join(ovpnDir, "wintun.dll")
+	if fileExists(dst) {
+		return
+	}
+	// Copy from beside our own exe
+	exePath, _ := os.Executable()
+	src := filepath.Join(filepath.Dir(exePath), "wintun.dll")
+	if !fileExists(src) {
+		log.Println("[openvpn] WARNING: wintun.dll not found beside app exe")
+		return
+	}
+	data, err := os.ReadFile(src)
+	if err != nil {
+		log.Printf("[openvpn] WARNING: cannot read wintun.dll: %v", err)
+		return
+	}
+	if err := os.WriteFile(dst, data, 0644); err != nil {
+		log.Printf("[openvpn] WARNING: cannot copy wintun.dll to %s: %v", ovpnDir, err)
+	} else {
+		log.Printf("[openvpn] copied wintun.dll to %s", ovpnDir)
+	}
 }
 
 // ensureTAPAdapter checks if a TAP-Windows6 adapter exists, creates one if not.
