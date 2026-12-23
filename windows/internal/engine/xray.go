@@ -125,8 +125,24 @@ func (x *XrayEngine) Start(profile *store.Profile, st *store.Store) error {
 	x.instance = instance
 	x.cancel = cancel
 
+	// Verify SOCKS5 proxy is listening before starting TUN
+	log.Printf("verifying SOCKS5 proxy on 127.0.0.1:%d ...", socksPort)
+	for i := 0; i < 10; i++ {
+		conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", socksPort), time.Second)
+		if err == nil {
+			conn.Close()
+			log.Printf("SOCKS5 proxy is ready")
+			break
+		}
+		if i == 9 {
+			log.Printf("WARNING: SOCKS5 proxy not responding after 5s: %v", err)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+
 	// Extract server address for route bypass
 	serverAddr := extractServerAddress(profile)
+	log.Printf("server address for bypass: %s", serverAddr)
 
 	// Start TUN (wintun) to capture all traffic
 	if err := startTUN(ctx, socksPort, serverAddr); err != nil {

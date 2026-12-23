@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -556,8 +557,15 @@ func (a *App) ShowWindow() {
 
 // QuitApp actually quits
 func (a *App) QuitApp() {
+	log.Println("QuitApp called — exiting")
 	a.Disconnect()
 	os.Exit(0)
+}
+
+// GetLogPath returns the path to the log file
+func (a *App) GetLogPath() string {
+	exe, _ := os.Executable()
+	return filepath.Join(filepath.Dir(exe), "log.txt")
 }
 
 // ---------- OpenVPN Credentials ----------

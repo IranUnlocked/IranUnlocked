@@ -18,29 +18,34 @@ var assets embed.FS
 
 func main() {
 	// Setup log file — try next to exe first, fallback to AppData
+	// Setup log file — try multiple paths
 	exe, _ := os.Executable()
-	logPath := filepath.Join(filepath.Dir(exe), "log.txt")
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-	if err != nil {
-		// Fallback: write to AppData
-		appData := os.Getenv("APPDATA")
-		if appData == "" {
-			appData = os.Getenv("TEMP")
+	exeDir := filepath.Dir(exe)
+	var logFile *os.File
+	var logPath string
+	for _, candidate := range []string{
+		filepath.Join(exeDir, "log.txt"),
+		filepath.Join(os.Getenv("USERPROFILE"), "Desktop", "IranUnlocked-log.txt"),
+		filepath.Join(os.Getenv("TEMP"), "IranUnlocked-log.txt"),
+	} {
+		if candidate == "" {
+			continue
 		}
-		if appData != "" {
-			logDir := filepath.Join(appData, "IranUnlocked")
-			os.MkdirAll(logDir, 0755)
-			logPath = filepath.Join(logDir, "log.txt")
-			logFile, err = os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+		f, e := os.OpenFile(candidate, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+		if e == nil {
+			logFile = f
+			logPath = candidate
+			break
 		}
 	}
-	if err == nil {
+	if logFile != nil {
 		log.SetOutput(io.MultiWriter(os.Stderr, logFile))
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 		defer logFile.Close()
-		log.Printf("IranUnlocked starting... (log at %s)", logPath)
+		log.Printf("===== IranUnlocked starting... (log at %s) =====", logPath)
+		log.Printf("exe dir: %s", exeDir)
 	} else {
-		log.Printf("IranUnlocked starting... (log file failed: %v)", err)
+		log.Printf("IranUnlocked starting... (could not open any log file)")
 	}
 
 	app := NewApp()
