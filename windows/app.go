@@ -38,11 +38,6 @@ type App struct {
 	ovpn  *engine.OpenVPNEngine
 
 	// traffic rate tracking
-	prevDL   int64
-	prevUL   int64
-	prevTime time.Time
-	rateDL   int64 // bytes/s
-	rateUL   int64 // bytes/s
 }
 
 func NewApp() *App {
@@ -190,10 +185,10 @@ func (a *App) GetStatus() VPNStatus {
 
 // ---------- Traffic Stats ----------
 
-// TrafficStats holds live download/upload bytes and ping.
+// TrafficStats holds cumulative download/upload bytes and ping.
 type TrafficStats struct {
-	Download int64 `json:"download"` // bytes/s
-	Upload   int64 `json:"upload"`   // bytes/s
+	Download int64 `json:"download"` // total bytes downloaded
+	Upload   int64 `json:"upload"`   // total bytes uploaded
 	Ping     int   `json:"ping"`     // ms
 }
 
@@ -201,34 +196,12 @@ type TrafficStats struct {
 func (a *App) GetTrafficStats() TrafficStats {
 	if a.xray.Running() {
 		dl, ul := a.xray.GetTraffic()
-		now := time.Now()
-
-		if !a.prevTime.IsZero() {
-			dt := now.Sub(a.prevTime).Seconds()
-			if dt > 0.1 {
-				a.rateDL = int64(float64(dl-a.prevDL) / dt)
-				a.rateUL = int64(float64(ul-a.prevUL) / dt)
-				if a.rateDL < 0 {
-					a.rateDL = 0
-				}
-				if a.rateUL < 0 {
-					a.rateUL = 0
-				}
-			}
-		}
-		a.prevDL = dl
-		a.prevUL = ul
-		a.prevTime = now
 
 		// Measure ping via quick TCP dial to a public DNS
 		ping := quickPing()
 
-		return TrafficStats{Download: a.rateDL, Upload: a.rateUL, Ping: ping}
+		return TrafficStats{Download: dl, Upload: ul, Ping: ping}
 	}
-	// Reset rate tracking when not running
-	a.prevTime = time.Time{}
-	a.rateDL = 0
-	a.rateUL = 0
 	return TrafficStats{}
 }
 
