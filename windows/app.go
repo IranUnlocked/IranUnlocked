@@ -151,6 +151,11 @@ func (a *App) Connect(profileID string) (result VPNStatus) {
 		return VPNStatus{Error: "سرور انتخاب نشده"}
 	}
 
+	// hysteria2 is not supported by xray-core
+	if p.Protocol == "hysteria2" {
+		return VPNStatus{Error: "پروتکل Hysteria2 در نسخه ویندوز پشتیبانی نمی‌شود", ServerName: p.Name}
+	}
+
 	// Emit connecting event
 	runtime.EventsEmit(a.ctx, "vpn:status", VPNStatus{Connecting: true, ServerName: p.Name, Engine: p.Engine})
 
