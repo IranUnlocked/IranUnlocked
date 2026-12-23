@@ -195,7 +195,16 @@ class DownloadsActivity : BaseActivity() {
                 textSize = 14f; typeface = Ui.bold(this@DownloadsActivity)
                 setTextColor(getColor(R.color.accent))
                 setPadding(0, (10 * d).toInt(), 0, 0)
-                setOnClickListener { downloadFile(item) }
+                setOnClickListener {
+                    text = "⏳ در حال دانلود..."
+                    setTextColor(getColor(R.color.text_secondary))
+                    isEnabled = false
+                    downloadFile(item)
+                    postDelayed({
+                        text = "✅ دانلود شد — پوشه Downloads"
+                        setTextColor(getColor(R.color.connected))
+                    }, 2000)
+                }
             }
             card.addView(dlBtn)
 
@@ -224,7 +233,7 @@ class DownloadsActivity : BaseActivity() {
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, item.fileName)
             val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             dm.enqueue(request)
-            toast("⬇️ دانلود شروع شد: ${item.title}")
+            toast("⬇️ دانلود شروع شد\n📂 پوشه Downloads/${item.fileName}")
         } catch (e: Exception) {
             toast("❌ ${e.message}")
         }
