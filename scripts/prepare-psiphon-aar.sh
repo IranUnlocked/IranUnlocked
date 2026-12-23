@@ -48,17 +48,19 @@ done
 find "${WORK}/aar" -name "libgojni.so" -delete 2>/dev/null || true
 
 # Also check for libs/ directory inside AAR (some AARs use libs/ instead of jni/)
-for jarfile in "${WORK}/aar/libs/"*.jar 2>/dev/null; do
-    [ -f "$jarfile" ] || continue
-    jarname=$(basename "$jarfile")
-    echo "  Stripping go/ from libs/$jarname ..."
-    mkdir -p "${WORK}/jar_tmp"
-    unzip -q "$jarfile" -d "${WORK}/jar_tmp"
-    rm -rf "${WORK}/jar_tmp/go"
-    rm -f "$jarfile"
-    (cd "${WORK}/jar_tmp" && zip -q -r "$jarfile" .)
-    rm -rf "${WORK}/jar_tmp"
-done
+if [ -d "${WORK}/aar/libs" ]; then
+    for jarfile in "${WORK}/aar/libs/"*.jar; do
+        [ -f "$jarfile" ] || continue
+        jarname=$(basename "$jarfile")
+        echo "  Stripping go/ from libs/$jarname ..."
+        mkdir -p "${WORK}/jar_tmp"
+        unzip -q "$jarfile" -d "${WORK}/jar_tmp"
+        rm -rf "${WORK}/jar_tmp/go"
+        rm -f "$jarfile"
+        (cd "${WORK}/jar_tmp" && zip -q -r "$jarfile" .)
+        rm -rf "${WORK}/jar_tmp"
+    done
+fi
 
 # Repack the AAR
 (cd "${WORK}/aar" && zip -q -r "${WORK}/stripped.aar" .)
