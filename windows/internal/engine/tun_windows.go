@@ -34,8 +34,9 @@ func findTun2Socks() string {
 var tunMu sync.Mutex
 var tunProcess *exec.Cmd
 var tunCancel context.CancelFunc
-var tunServerIP string   // VPN server IP to bypass
+var tunServerIP string    // VPN server IP to bypass
 var tunAdapterName string // actual TUN adapter name detected
+var tunIfIndex int        // Windows interface index (most reliable for netsh)
 
 // startTUN creates a TUN adapter using wintun and starts tun2socks
 // to route all system traffic through the xray SOCKS5 proxy.
@@ -93,22 +94,27 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 
 	// Wait for TUN adapter to be created by tun2socks
 	log.Println("waiting for TUN adapter to come up...")
-	tunAdapterName = "IranUnlocked" // default — Go interface name
-	adapterReady := false
-	// Log all interfaces for debugging
+	// Log interfaces BEFORE tun2socks creates the adapter
+	ifacesBefore := map[int]bool{}
 	if ifaces, err := net.Interfaces(); err == nil {
 		for _, iface := range ifaces {
-			log.Printf("  existing iface: %s (flags=%v)", iface.Name, iface.Flags)
+			ifacesBefore[iface.Index] = true
+			log.Printf("  pre-TUN iface[%d]: %s (flags=%v)", iface.Index, iface.Name, iface.Flags)
 		}
 	}
-	for i := 0; i < 30; i++ { // up to 6 seconds
+
+	tunAdapterName = ""
+	tunIfIndex = 0
+	adapterReady := false
+	for i := 0; i < 40; i++ { // up to 8 seconds
 		time.Sleep(200 * time.Millisecond)
 		ifaces, _ := net.Interfaces()
 		for _, iface := range ifaces {
-			nameLower := strings.ToLower(iface.Name)
-			if strings.Contains(nameLower, "iranunlocked") || strings.Contains(nameLower, "tun") || strings.Contains(nameLower, "wintun") {
-				log.Printf("TUN adapter found (Go name): %s (flags=%v)", iface.Name, iface.Flags)
+			// Find NEW interface that wasn't there before
+			if !ifacesBefore[iface.Index] {
+				log.Printf("NEW adapter detected: [%d] %s (flags=%v)", iface.Index, iface.Name, iface.Flags)
 				tunAdapterName = iface.Name
+				tunIfIndex = iface.Index
 				adapterReady = true
 				break
 			}
@@ -118,24 +124,16 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 		}
 	}
 	if !adapterReady {
-		log.Println("WARNING: TUN adapter not detected yet, listing all interfaces:")
+		log.Println("WARNING: TUN adapter not detected, listing ALL interfaces:")
 		if ifaces, err := net.Interfaces(); err == nil {
 			for _, iface := range ifaces {
-				log.Printf("  iface: %s (flags=%v)", iface.Name, iface.Flags)
+				log.Printf("  iface[%d]: %s (flags=%v)", iface.Index, iface.Name, iface.Flags)
 			}
 		}
+		// Fallback: try "IranUnlocked" name
+		tunAdapterName = "IranUnlocked"
 	}
-
-	// On Windows, netsh needs the **connection name** (e.g. "Ethernet 3"),
-	// not the Go adapter name (e.g. "IranUnlocked"). Use netsh to find it.
-	winConnName := getWinConnectionName(tunAdapterName)
-	if winConnName != "" {
-		log.Printf("Windows connection name for '%s': '%s'", tunAdapterName, winConnName)
-		tunAdapterName = winConnName
-	} else {
-		log.Printf("WARNING: could not find Windows connection name, using Go name: %s", tunAdapterName)
-	}
-	log.Printf("using adapter name for netsh: %s", tunAdapterName)
+	log.Printf("TUN adapter: name=%s index=%d", tunAdapterName, tunIfIndex)
 
 	// Configure routing: set the TUN adapter as default gateway
 	if err := configureRoutes(); err != nil {
@@ -197,14 +195,22 @@ func configureRoutes() error {
 	origGateway = getDefaultGateway()
 	log.Printf("original gateway: %s", origGateway)
 
-	adp := tunAdapterName
-	log.Printf("configuring routes on adapter: %s", adp)
+	// Use interface index for netsh — MUCH more reliable than name on Windows.
+	// netsh accepts "interface=N" where N is the integer index.
+	ifStr := tunAdapterName
+	if tunIfIndex > 0 {
+		ifStr = fmt.Sprintf("%d", tunIfIndex)
+		log.Printf("using interface index %s for netsh", ifStr)
+	} else {
+		log.Printf("WARNING: no interface index, using name: %s", ifStr)
+	}
+
 	cmds := [][]string{
-		// Set IP address on TUN adapter
-		{"netsh", "interface", "ip", "set", "address", adp, "static", "10.0.0.2", "255.255.255.0", "10.0.0.1"},
-		// Set DNS on TUN adapter so DNS queries go through the tunnel
-		{"netsh", "interface", "ip", "set", "dns", adp, "static", "1.1.1.1"},
-		{"netsh", "interface", "ip", "add", "dns", adp, "8.8.8.8", "index=2"},
+		// Set IP address on TUN adapter using interface index
+		{"netsh", "interface", "ip", "set", "address", ifStr, "static", "10.0.0.2", "255.255.255.0", "10.0.0.1"},
+		// Set DNS on TUN adapter
+		{"netsh", "interface", "ip", "set", "dns", ifStr, "static", "1.1.1.1"},
+		{"netsh", "interface", "ip", "add", "dns", ifStr, "8.8.8.8", "index=2"},
 	}
 
 	// Bypass VPN server through original gateway (CRITICAL — prevents routing loop)
@@ -218,71 +224,39 @@ func configureRoutes() error {
 		[]string{"route", "add", "128.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "5"},
 	)
 
-	// Flush DNS cache so system uses new DNS through tunnel
+	// Flush DNS cache
 	cmds = append(cmds, []string{"ipconfig", "/flushdns"})
 
+	allOK := true
 	for _, args := range cmds {
 		cmd := exec.Command(args[0], args[1:]...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			log.Printf("route cmd FAILED %v: %s %v", args, string(out), err)
+			log.Printf("route cmd FAILED %v: %s | %v", args, strings.TrimSpace(string(out)), err)
+			allOK = false
 		} else {
 			log.Printf("route cmd OK %v", args)
 		}
 	}
-	return nil
-}
 
-// getWinConnectionName uses netsh to find the Windows connection name for a
-// network adapter. On Windows, Go's net.Interfaces() returns the adapter name
-// (e.g. "IranUnlocked") but netsh commands need the connection name
-// (e.g. "Ethernet 3" or "Local Area Connection 2").
-func getWinConnectionName(goName string) string {
-	cmd := exec.Command("netsh", "interface", "show", "interface")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		log.Printf("netsh show interface failed: %v", err)
-		return ""
-	}
-	log.Printf("netsh interface list:\n%s", string(out))
-
-	// Also try PowerShell to get adapter-to-connection mapping
-	psCmd := exec.Command("powershell", "-Command",
-		"Get-NetAdapter | Format-Table -Property Name,InterfaceDescription,ifIndex -AutoSize")
-	psCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	psOut, psErr := psCmd.CombinedOutput()
-	if psErr == nil {
-		log.Printf("PowerShell Get-NetAdapter:\n%s", string(psOut))
-		// Parse: Name column = connection name, InterfaceDescription = adapter name
-		for _, line := range strings.Split(string(psOut), "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" || strings.HasPrefix(line, "Name") || strings.HasPrefix(line, "----") {
-				continue
-			}
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				// Check if any field contains our Go adapter name
-				for i := 1; i < len(fields); i++ {
-					if strings.EqualFold(fields[i], goName) ||
-						strings.Contains(strings.ToLower(fields[i]), strings.ToLower(goName)) {
-						return fields[0] // Connection name is first field
-					}
-				}
-				// Also check joined description fields
-				desc := strings.Join(fields[1:], " ")
-				if strings.Contains(strings.ToLower(desc), strings.ToLower(goName)) {
-					return fields[0]
-				}
-			}
+	// Verify: test connectivity through SOCKS5 proxy directly
+	log.Println("verifying internet through SOCKS5...")
+	go func() {
+		time.Sleep(2 * time.Second)
+		conn, err := net.DialTimeout("tcp", "1.1.1.1:443", 5*time.Second)
+		if err != nil {
+			log.Printf("CONNECTIVITY TEST FAILED: %v", err)
+		} else {
+			conn.Close()
+			log.Println("CONNECTIVITY TEST OK: can reach 1.1.1.1:443")
 		}
-	} else {
-		log.Printf("PowerShell Get-NetAdapter failed: %v", psErr)
-	}
+	}()
 
-	// Fallback: try the Go name directly — it may work if Windows uses it as connection name too
-	return ""
+	if !allOK {
+		log.Println("WARNING: some route commands failed — VPN may not work")
+	}
+	return nil
 }
 
 func restoreRoutes() {

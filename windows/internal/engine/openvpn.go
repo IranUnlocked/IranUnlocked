@@ -114,24 +114,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		args = append(args, "--block-outside-dns")
 	}
 
-	// Use wintun driver if wintun.dll is present AND openvpn supports it
-	// Some OpenVPN versions don't support --windows-driver, skip it to avoid crashes
-	wintunPath := filepath.Join(filepath.Dir(ovpnBin), "wintun.dll")
-	if !fileExists(wintunPath) {
-		exe, _ := os.Executable()
-		wintunPath = filepath.Join(filepath.Dir(exe), "wintun.dll")
-	}
-	if fileExists(wintunPath) {
-		// Copy wintun.dll next to openvpn.exe if not already there
-		wintunNextToOvpn := filepath.Join(filepath.Dir(ovpnBin), "wintun.dll")
-		if !fileExists(wintunNextToOvpn) {
-			data, err := os.ReadFile(wintunPath)
-			if err == nil {
-				os.WriteFile(wintunNextToOvpn, data, 0644)
-			}
-		}
-		args = append(args, "--windows-driver", "wintun")
-	}
+	// NOTE: OpenVPN 2.7+ removed wintun driver support.
+	// It uses dco-win by default, falls back to tap-windows6.
+	// Do NOT add --windows-driver wintun here.
 
 	// Keep connection alive
 	if !strings.Contains(cfgLower, "keepalive") {
