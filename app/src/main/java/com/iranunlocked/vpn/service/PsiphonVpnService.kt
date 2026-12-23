@@ -71,7 +71,7 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
                 val config = buildPsiphonConfig(store)
 
                 // 2. Start Psiphon tunnel (runs local SOCKS + HTTP proxy)
-                Psi.start(config, "", "", this, false, false)
+                Psi.start(config, "", "", this, false, false, false)
                 tunnelStarted.set(true)
 
                 // Wait for tunnel to establish (listen for onConnected via notices)
@@ -302,18 +302,18 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
         }
     }
 
-    override fun hasNetworkConnectivity(): Boolean = true
+    override fun hasNetworkConnectivity(): Long = 1  // 1 = has connectivity
 
     override fun bindToDevice(fileDescriptor: Long): String {
-        // Protect the socket so it doesn't loop back through VPN
         val ok = protect(fileDescriptor.toInt())
         return if (ok) "" else "protect failed"
     }
 
     override fun iPv6Synthesize(ipv4Addr: String?): String = ""
-    override fun getPrimaryDnsServer(): String = "1.1.1.1"
-    override fun getSecondaryDnsServer(): String = "8.8.8.8"
+    override fun hasIPv6Route(): Long = 0  // 0 = no IPv6 route
+    override fun getDNSServersAsString(): String = "1.1.1.1,8.8.8.8"
     override fun getNetworkID(): String = ""
+    override fun onAccessToken(token: String?) {}
 
     // ---------------------------------------------------------------- notification
 
