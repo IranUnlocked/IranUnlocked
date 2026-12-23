@@ -31,17 +31,40 @@ echo "Stripping duplicate Go runtime classes and native libs ..."
 mkdir -p "${WORK}/aar"
 unzip -q "${WORK}/original.aar" -d "${WORK}/aar"
 
-# Unpack classes.jar, remove go/ package, repack
-mkdir -p "${WORK}/classes"
-unzip -q "${WORK}/aar/classes.jar" -d "${WORK}/classes"
-rm -rf "${WORK}/classes/go"
-(cd "${WORK}/classes" && zip -q -r "${WORK}/aar/classes.jar" .)
+# Strip go/ package from ALL jar files in the AAR
+for jarfile in "${WORK}/aar/"*.jar; do
+    [ -f "$jarfile" ] || continue
+    jarname=$(basename "$jarfile")
+    echo "  Stripping go/ from $jarname ..."
+    mkdir -p "${WORK}/jar_tmp"
+    unzip -q "$jarfile" -d "${WORK}/jar_tmp"
+    rm -rf "${WORK}/jar_tmp/go"
+    rm -f "$jarfile"
+    (cd "${WORK}/jar_tmp" && zip -q -r "$jarfile" .)
+    rm -rf "${WORK}/jar_tmp"
+done
 
 # Remove libgojni.so from all ABIs
 find "${WORK}/aar" -name "libgojni.so" -delete 2>/dev/null || true
+
+# Also check for libs/ directory inside AAR (some AARs use libs/ instead of jni/)
+for jarfile in "${WORK}/aar/libs/"*.jar 2>/dev/null; do
+    [ -f "$jarfile" ] || continue
+    jarname=$(basename "$jarfile")
+    echo "  Stripping go/ from libs/$jarname ..."
+    mkdir -p "${WORK}/jar_tmp"
+    unzip -q "$jarfile" -d "${WORK}/jar_tmp"
+    rm -rf "${WORK}/jar_tmp/go"
+    rm -f "$jarfile"
+    (cd "${WORK}/jar_tmp" && zip -q -r "$jarfile" .)
+    rm -rf "${WORK}/jar_tmp"
+done
 
 # Repack the AAR
 (cd "${WORK}/aar" && zip -q -r "${WORK}/stripped.aar" .)
 
 cp "${WORK}/stripped.aar" "$OUT_AAR"
+
 echo "Prepared: $OUT_AAR ($(du -h "$OUT_AAR" | cut -f1))"
+echo "Contents:"
+unzip -l "$OUT_AAR" | grep -E '\.jar|\.so|go/' | head -20 || true
