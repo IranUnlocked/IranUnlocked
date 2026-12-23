@@ -6,7 +6,9 @@ set -euo pipefail
 VERSION="2.0.44"
 REPO_URL="https://raw.github.com/Psiphon-Labs/psiphon-tunnel-core-Android-library/master"
 AAR_URL="${REPO_URL}/ca/psiphon/psiphontunnel/${VERSION}/psiphontunnel-${VERSION}.aar"
-OUT_DIR="app/libs/psiphon"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+OUT_DIR="${PROJECT_DIR}/app/libs/psiphon"
 OUT_AAR="${OUT_DIR}/psiphontunnel-${VERSION}.aar"
 
 mkdir -p "$OUT_DIR"
@@ -21,33 +23,25 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo "Downloading psiphontunnel-${VERSION}.aar ..."
-curl -fsSL -o "$WORK/original.aar" "$AAR_URL"
+curl -fsSL -o "${WORK}/original.aar" "$AAR_URL"
 
 echo "Stripping duplicate Go runtime classes and native libs ..."
-cd "$WORK"
-mkdir stripped
-cd stripped
-unzip -q ../original.aar
 
-# Remove Go mobile runtime classes (already in libv2ray.aar)
-rm -rf classes.jar.tmp
-mkdir classes.jar.tmp
-cd classes.jar.tmp
-unzip -q ../classes.jar
-# Remove go/ package (Seq, Universe, error, etc.)
-rm -rf go/
-# Repack classes.jar without go/
-zip -q -r ../classes.jar .
-cd ..
-rm -rf classes.jar.tmp
+# Unpack the AAR
+mkdir -p "${WORK}/aar"
+unzip -q "${WORK}/original.aar" -d "${WORK}/aar"
 
-# Remove libgojni.so from all ABIs (already in libv2ray.aar)
-find jni/ -name "libgojni.so" -delete 2>/dev/null || true
+# Unpack classes.jar, remove go/ package, repack
+mkdir -p "${WORK}/classes"
+unzip -q "${WORK}/aar/classes.jar" -d "${WORK}/classes"
+rm -rf "${WORK}/classes/go"
+(cd "${WORK}/classes" && zip -q -r "${WORK}/aar/classes.jar" .)
+
+# Remove libgojni.so from all ABIs
+find "${WORK}/aar" -name "libgojni.so" -delete 2>/dev/null || true
 
 # Repack the AAR
-rm -f ../stripped.aar
-zip -q -r ../stripped.aar .
+(cd "${WORK}/aar" && zip -q -r "${WORK}/stripped.aar" .)
 
-cd "$OLDPWD"
-cp "$WORK/stripped.aar" "$OUT_AAR"
-echo "Prepared: $OUT_AAR"
+cp "${WORK}/stripped.aar" "$OUT_AAR"
+echo "Prepared: $OUT_AAR ($(du -h "$OUT_AAR" | cut -f1))"
