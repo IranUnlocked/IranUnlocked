@@ -97,7 +97,8 @@ jobs:
         shell: pwsh
         run: |
           # Download OpenVPN community MSI and extract openvpn.exe
-          $msiUrl = "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi"
+          # Use 2.6.x — supports wintun driver (bundled as wintun.dll). 2.7+ removed wintun.
+          $msiUrl = "https://swupdate.openvpn.org/community/releases/OpenVPN-2.6.12-I001-amd64.msi"
           Invoke-WebRequest -Uri $msiUrl -OutFile openvpn.msi
           # Extract MSI contents to a temp folder
           $extractDir = "openvpn_extracted"

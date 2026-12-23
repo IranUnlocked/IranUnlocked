@@ -80,9 +80,6 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		os.WriteFile(authPath, []byte(auth), 0600)
 	}
 
-	// Ensure TAP adapter exists before connecting
-	ensureTAPAdapter()
-
 	// Find openvpn.exe — bundled with the app or in PATH
 	ovpnBin := findOpenVPN(dataDir)
 	if ovpnBin == "" {
@@ -119,10 +116,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		args = append(args, "--block-outside-dns")
 	}
 
-	// NOTE: OpenVPN 2.7+ removed wintun driver support.
-	// Since we extract openvpn.exe without installing drivers,
-	// dco-win may not be available. Disable DCO to use tap-windows6 or IP helper.
-	args = append(args, "--disable-dco")
+	// Use wintun driver — bundled as wintun.dll, no TAP/DCO install needed.
+	// OpenVPN 2.6.x supports --windows-driver wintun.
+	args = append(args, "--windows-driver", "wintun")
 
 	// Keep connection alive
 	if !strings.Contains(cfgLower, "keepalive") {
@@ -138,7 +134,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	log.Printf("openvpn log file: %s", ovpnLogPath)
 
 	o.cmd = exec.CommandContext(ctx, ovpnBin, args...)
-	o.cmd.Dir = filepath.Dir(ovpnBin) // so it finds its own DLLs
+	// Set working dir to where wintun.dll lives (beside our exe)
+	exePath, _ := os.Executable()
+	o.cmd.Dir = filepath.Dir(exePath)
 	// Hide the CMD window on Windows — both flags needed
 	o.cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
@@ -409,36 +407,31 @@ func (o *OpenVPNEngine) GetTraffic() (download, upload int64) {
 }
 
 func findOpenVPN(dataDir string) string {
-	// 1. Prefer system-installed OpenVPN (has TAP/DCO drivers)
-	paths := []string{
-		`C:\Program Files\OpenVPN\bin\openvpn.exe`,
-		`C:\Program Files (x86)\OpenVPN\bin\openvpn.exe`,
-		`C:\Program Files\OpenVPN Connect\core\openvpn.exe`,
-	}
-	for _, p := range paths {
-		if fileExists(p) {
-			log.Printf("[openvpn] using system-installed: %s", p)
-			return p
-		}
-	}
-	// 2. PATH
-	p, err := exec.LookPath("openvpn.exe")
-	if err == nil {
-		log.Printf("[openvpn] using PATH: %s", p)
-		return p
-	}
-	// 3. Bundled with app (fallback — may lack drivers)
-	bundled := filepath.Join(dataDir, "openvpn", "openvpn.exe")
-	if fileExists(bundled) {
-		log.Printf("[openvpn] using bundled (no drivers): %s", bundled)
-		return bundled
-	}
-	// 4. Next to executable
+	// 1. Bundled with app (OpenVPN 2.6.x + wintun.dll)
 	exe, _ := os.Executable()
 	beside := filepath.Join(filepath.Dir(exe), "openvpn.exe")
 	if fileExists(beside) {
-		log.Printf("[openvpn] using beside exe (no drivers): %s", beside)
 		return beside
+	}
+	// 2. Bundled in data dir
+	bundled := filepath.Join(dataDir, "openvpn", "openvpn.exe")
+	if fileExists(bundled) {
+		return bundled
+	}
+	// 3. System install
+	paths := []string{
+		`C:\Program Files\OpenVPN\bin\openvpn.exe`,
+		`C:\Program Files (x86)\OpenVPN\bin\openvpn.exe`,
+	}
+	for _, p := range paths {
+		if fileExists(p) {
+			return p
+		}
+	}
+	// 4. PATH
+	p, err := exec.LookPath("openvpn.exe")
+	if err == nil {
+		return p
 	}
 	return ""
 }
