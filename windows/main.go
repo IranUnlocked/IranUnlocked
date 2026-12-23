@@ -60,18 +60,22 @@ func main() {
 	}
 
 	if logFile != nil {
+		// Write directly to file first to prove it works
+		logFile.WriteString("===== IranUnlocked starting (direct write) =====\n")
+		logFile.WriteString(fmt.Sprintf("log file: %s\n", logPath))
+		logFile.WriteString(fmt.Sprintf("exe: %s\n", exe))
+		logFile.Sync()
+
 		fw := &flushWriter{f: logFile}
-		log.SetOutput(io.MultiWriter(os.Stderr, fw))
+		log.SetOutput(fw)
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 		defer logFile.Close()
 	} else {
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 	}
 
-	log.Printf("===== IranUnlocked starting =====")
-	log.Printf("log file: %s (openErr: %v)", logPath, logErr)
-	log.Printf("exe: %s", exe)
-	log.Printf("exeDir writable: %v", testErr == nil)
+	log.Printf("===== log.Printf test =====")
+	log.Printf("exeDir writable: %v, logErr: %v", testErr == nil, logErr)
 
 	// Write log path to marker file next to exe
 	os.WriteFile(filepath.Join(exeDir, "log-location.txt"),
