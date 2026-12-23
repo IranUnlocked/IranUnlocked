@@ -14,6 +14,18 @@ data class CoreOptions(
     val ipv6: Boolean = false,
     val socksPort: Int = 10808,
     val logLevel: String = "warning",
+    // Anti-censorship
+    val fragmentEnabled: Boolean = false,
+    val fragmentLength: String = "10-100",
+    val fragmentInterval: String = "10-20",
+    val fragmentPackets: String = "tlshello",
+    val muxEnabled: Boolean = false,
+    val muxConcurrency: Int = 8,
+    val muxXudpConcurrency: Int = 16,
+    val muxXudpProxyUDP443: String = "reject",
+    val sniSpoof: String = "",
+    val dnsMethod: String = "plain",
+    val fakeDns: Boolean = false,
 )
 
 /** Builds Xray-core JSON configs (Xray "flat" outbound settings format). */
@@ -37,8 +49,10 @@ object ConfigBuilder {
                 .put("statsOutboundUplink", true).put("statsOutboundDownlink", true)))
         root.put("stats", JSONObject())
 
+        val destOverride = mutableListOf("http", "tls", "quic")
+        if (o.fakeDns) destOverride.add("fakedns")
         val sniffing = JSONObject().put("enabled", true)
-            .put("destOverride", JSONArray(listOf("http", "tls", "quic")))
+            .put("destOverride", JSONArray(destOverride))
 
         val inbounds = JSONArray()
         inbounds.put(JSONObject()
@@ -55,20 +69,65 @@ object ConfigBuilder {
         root.put("inbounds", inbounds)
 
         val outbounds = JSONArray()
-        outbounds.put(outbound(p))
+        outbounds.put(outbound(p, o))
         outbounds.put(JSONObject().put("tag", TAG_DIRECT).put("protocol", "freedom")
             .put("settings", JSONObject().put("domainStrategy", if (o.ipv6) "UseIP" else "UseIPv4")))
         outbounds.put(JSONObject().put("tag", TAG_BLOCK).put("protocol", "blackhole")
             .put("settings", JSONObject().put("response", JSONObject().put("type", "http"))))
         outbounds.put(JSONObject().put("tag", TAG_DNS).put("protocol", "dns"))
+
+        // ---- Fragment outbound: a "freedom" outbound with TLS fragment sockopt
+        if (o.fragmentEnabled) {
+            val fragSockopt = JSONObject()
+            fragSockopt.put("TcpKeepAliveIdle", 100)
+            fragSockopt.put("TcpNoDelay", true)
+            val fragObj = JSONObject()
+            fragObj.put("packets", o.fragmentPackets)
+            fragObj.put("length", o.fragmentLength)
+            fragObj.put("interval", o.fragmentInterval)
+            fragSockopt.put("fragment", fragObj)
+            outbounds.put(JSONObject()
+                .put("tag", "fragment")
+                .put("protocol", "freedom")
+                .put("settings", JSONObject().put("domainStrategy", if (o.ipv6) "UseIP" else "UseIPv4"))
+                .put("streamSettings", JSONObject().put("sockopt", fragSockopt)))
+        }
+
         root.put("outbounds", outbounds)
 
+        // ---- DNS config
+        val dnsObj = JSONObject()
         val dnsServers = JSONArray()
-        o.dnsServers.filter { it.isNotBlank() }.forEach { dnsServers.put(it.trim()) }
-        if (dnsServers.length() == 0) dnsServers.put("1.1.1.1")
-        root.put("dns", JSONObject()
-            .put("servers", dnsServers)
-            .put("queryStrategy", if (o.ipv6) "UseIP" else "UseIPv4"))
+        val rawServers = o.dnsServers.filter { it.isNotBlank() }.map { it.trim() }
+        when (o.dnsMethod) {
+            "doh" -> {
+                // Wrap each server as DoH URL
+                for (s in rawServers) {
+                    if (s.startsWith("https://")) dnsServers.put(s)
+                    else dnsServers.put("https://$s/dns-query")
+                }
+                if (dnsServers.length() == 0) dnsServers.put("https://1.1.1.1/dns-query")
+            }
+            "dot" -> {
+                // DNS-over-TLS: use tcp:// prefix
+                for (s in rawServers) {
+                    if (s.startsWith("tcp://")) dnsServers.put(s)
+                    else dnsServers.put("tcp://$s")
+                }
+                if (dnsServers.length() == 0) dnsServers.put("tcp://1.1.1.1")
+            }
+            else -> {
+                rawServers.forEach { dnsServers.put(it) }
+                if (dnsServers.length() == 0) dnsServers.put("1.1.1.1")
+            }
+        }
+        dnsObj.put("servers", dnsServers)
+        dnsObj.put("queryStrategy", if (o.ipv6) "UseIP" else "UseIPv4")
+        if (o.fakeDns) {
+            val fakePool = JSONObject().put("address", "198.18.0.0").put("size", 65535)
+            dnsObj.put("fakedns", JSONArray().put(fakePool))
+        }
+        root.put("dns", dnsObj)
 
         val rules = JSONArray()
         if (withTun) {
@@ -120,7 +179,7 @@ object ConfigBuilder {
 
     private fun isIp(s: String) = s.matches(Regex("^[0-9.]+$")) || s.contains(':')
 
-    fun outbound(p: Profile): JSONObject {
+    fun outbound(p: Profile, o: CoreOptions? = null): JSONObject {
         val out = JSONObject().put("tag", TAG_PROXY)
         if (p.protocol == "wireguard") return wireguardOutbound(p, out)
         val settings = JSONObject().put("address", p.address).put("port", p.port)
@@ -149,8 +208,19 @@ object ConfigBuilder {
             else -> throw IllegalArgumentException("Unsupported protocol: ${p.protocol}")
         }
         out.put("settings", settings)
-        out.put("streamSettings", streamSettings(p))
-        if (p.protocol != "hysteria2") out.put("mux", JSONObject().put("enabled", false))
+        out.put("streamSettings", streamSettings(p, o))
+        if (p.protocol != "hysteria2") {
+            val mux = JSONObject()
+            if (o != null && o.muxEnabled) {
+                mux.put("enabled", true)
+                mux.put("concurrency", o.muxConcurrency)
+                mux.put("xudpConcurrency", o.muxXudpConcurrency)
+                mux.put("xudpProxyUDP443", o.muxXudpProxyUDP443)
+            } else {
+                mux.put("enabled", false)
+            }
+            out.put("mux", mux)
+        }
         return out
     }
 
@@ -178,7 +248,7 @@ object ConfigBuilder {
         return out
     }
 
-    private fun streamSettings(p: Profile): JSONObject {
+    private fun streamSettings(p: Profile, o: CoreOptions? = null): JSONObject {
         val s = JSONObject()
         if (p.protocol == "shadowsocks") {
             s.put("network", "raw")
@@ -255,6 +325,24 @@ object ConfigBuilder {
             }
             else -> s.put("security", "none")
         }
+
+        // ---- SNI Spoofing: override serverName in TLS/Reality settings
+        if (o != null && o.sniSpoof.isNotBlank()) {
+            if (s.has("tlsSettings")) {
+                s.getJSONObject("tlsSettings").put("serverName", o.sniSpoof)
+            }
+            if (s.has("realitySettings")) {
+                s.getJSONObject("realitySettings").put("serverName", o.sniSpoof)
+            }
+        }
+
+        // ---- Fragment: add sockopt with TLS fragment settings
+        if (o != null && o.fragmentEnabled && p.security == "tls") {
+            val sockopt = JSONObject()
+            sockopt.put("dialerProxy", "fragment")
+            s.put("sockopt", sockopt)
+        }
+
         return s
     }
 

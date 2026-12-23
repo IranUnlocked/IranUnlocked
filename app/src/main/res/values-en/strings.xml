@@ -203,4 +203,28 @@
     <string name="active_short">Active until %1$s</string>
     <string name="not_active_short">Not activated · activate free</string>
     <string name="expired_short">Expired · renew</string>
+
+    <!-- Anti-censorship -->
+    <string name="anti_censorship">Anti-Censorship</string>
+    <string name="fragment_enabled">Fragment</string>
+    <string name="fragment_enabled_desc">Split TLS ClientHello to bypass DPI</string>
+    <string name="fragment_length">Fragment length</string>
+    <string name="fragment_interval">Fragment interval (ms)</string>
+    <string name="fragment_packets">Fragment packets</string>
+    <string name="mux_enabled">MUX (Multiplex)</string>
+    <string name="mux_enabled_desc">Multiple streams over one connection — faster</string>
+    <string name="mux_concurrency">MUX concurrency</string>
+    <string name="mux_xudp_concurrency">XUDP concurrency</string>
+    <string name="mux_xudp_proxy_udp443">UDP 443 in MUX</string>
+    <string name="sni_spoof">Fake SNI (Spoofing)</string>
+    <string name="sni_spoof_desc">Send fake SNI (e.g. google.com) — empty = normal</string>
+    <string name="dns_method">DNS method</string>
+    <string name="dns_plain">Plain</string>
+    <string name="dns_doh">DNS over HTTPS (DoH)</string>
+    <string name="dns_dot">DNS over TLS (DoT)</string>
+    <string name="fake_dns">FakeDNS</string>
+    <string name="fake_dns_desc">Fake DNS for faster resolution</string>
+    <string name="mux_udp_reject">Reject</string>
+    <string name="mux_udp_allow">Allow</string>
+    <string name="mux_udp_skip">Skip</string>
 </resources>

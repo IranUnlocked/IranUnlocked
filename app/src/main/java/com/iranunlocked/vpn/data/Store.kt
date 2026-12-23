@@ -250,6 +250,63 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getString("auto_mode", "first") ?: "first"
         set(v) = prefs.edit().putString("auto_mode", v).apply()
 
+    // ------------------------------------------------------------ anti-censorship
+
+    /** Enable TLS fragment (split ClientHello). */
+    var fragmentEnabled: Boolean
+        get() = prefs.getBoolean("fragment_enabled", false)
+        set(v) = prefs.edit().putBoolean("fragment_enabled", v).apply()
+
+    /** Fragment packet length range, e.g. "10-100". */
+    var fragmentLength: String
+        get() = prefs.getString("fragment_length", "10-100") ?: "10-100"
+        set(v) = prefs.edit().putString("fragment_length", v).apply()
+
+    /** Fragment interval in ms, e.g. "10-20". */
+    var fragmentInterval: String
+        get() = prefs.getString("fragment_interval", "10-20") ?: "10-20"
+        set(v) = prefs.edit().putString("fragment_interval", v).apply()
+
+    /** Fragment packets count, e.g. "tlshello" or "1-3". */
+    var fragmentPackets: String
+        get() = prefs.getString("fragment_packets", "tlshello") ?: "tlshello"
+        set(v) = prefs.edit().putString("fragment_packets", v).apply()
+
+    /** Enable MUX multiplexing. */
+    var muxEnabled: Boolean
+        get() = prefs.getBoolean("mux_enabled", false)
+        set(v) = prefs.edit().putBoolean("mux_enabled", v).apply()
+
+    /** MUX concurrency (max streams per connection). */
+    var muxConcurrency: Int
+        get() = prefs.getInt("mux_concurrency", 8)
+        set(v) = prefs.edit().putInt("mux_concurrency", v).apply()
+
+    /** MUX xudpConcurrency for UDP. */
+    var muxXudpConcurrency: Int
+        get() = prefs.getInt("mux_xudp_concurrency", 16)
+        set(v) = prefs.edit().putInt("mux_xudp_concurrency", v).apply()
+
+    /** MUX xudpProxyUDP443 — "reject", "allow" or "skip". */
+    var muxXudpProxyUDP443: String
+        get() = prefs.getString("mux_xudp_proxy_udp443", "reject") ?: "reject"
+        set(v) = prefs.edit().putString("mux_xudp_proxy_udp443", v).apply()
+
+    /** Custom SNI for spoofing (empty = use server SNI). */
+    var sniSpoof: String
+        get() = prefs.getString("sni_spoof", "") ?: ""
+        set(v) = prefs.edit().putString("sni_spoof", v).apply()
+
+    /** DNS method: "plain", "doh", "dot". */
+    var dnsMethod: String
+        get() = prefs.getString("dns_method", "plain") ?: "plain"
+        set(v) = prefs.edit().putString("dns_method", v).apply()
+
+    /** Enable FakeDNS for faster resolution. */
+    var fakeDns: Boolean
+        get() = prefs.getBoolean("fake_dns", false)
+        set(v) = prefs.edit().putBoolean("fake_dns", v).apply()
+
     fun coreOptions() = CoreOptions(
         bypassIran = bypassIran,
         blockAds = blockAds,
@@ -257,6 +314,17 @@ class Store private constructor(private val ctx: Context) {
         dnsServers = dns.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() },
         mtu = mtu,
         ipv6 = ipv6,
+        fragmentEnabled = fragmentEnabled,
+        fragmentLength = fragmentLength,
+        fragmentInterval = fragmentInterval,
+        fragmentPackets = fragmentPackets,
+        muxEnabled = muxEnabled,
+        muxConcurrency = muxConcurrency,
+        muxXudpConcurrency = muxXudpConcurrency,
+        muxXudpProxyUDP443 = muxXudpProxyUDP443,
+        sniSpoof = sniSpoof,
+        dnsMethod = dnsMethod,
+        fakeDns = fakeDns,
     )
 
     companion object {

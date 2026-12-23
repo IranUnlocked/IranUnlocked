@@ -24,6 +24,12 @@ class SettingsActivity : BaseActivity() {
     private lateinit var dns: EditText
     private lateinit var mtu: EditText
     private lateinit var pingUrl: EditText
+    private lateinit var fragmentLength: EditText
+    private lateinit var fragmentInterval: EditText
+    private lateinit var fragmentPackets: EditText
+    private lateinit var muxConcurrency: EditText
+    private lateinit var muxXudpConcurrency: EditText
+    private lateinit var sniSpoof: EditText
     private var changed = false
 
     private fun dp(v: Float) = Ui.dp(this, v)
@@ -86,6 +92,28 @@ class SettingsActivity : BaseActivity() {
         bk.addView(divider())
         bk.addView(choiceRow(R.string.restore, "") { backupImport() })
         box.addView(bk)
+
+        // ---- anti-censorship
+        box.addView(section(R.string.anti_censorship))
+        val ac = card()
+        ac.addView(switchRow(R.string.fragment_enabled, R.string.fragment_enabled_desc, store.fragmentEnabled) { store.fragmentEnabled = it; changed = true })
+        ac.addView(divider())
+        fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT)
+        fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT)
+        fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT)
+        ac.addView(divider())
+        ac.addView(switchRow(R.string.mux_enabled, R.string.mux_enabled_desc, store.muxEnabled) { store.muxEnabled = it; changed = true })
+        ac.addView(divider())
+        muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER)
+        muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER)
+        ac.addView(choiceRow(R.string.mux_xudp_proxy_udp443, muxUdpLabel()) { pickMuxUdp() })
+        ac.addView(divider())
+        sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT)
+        ac.addView(divider())
+        ac.addView(choiceRow(R.string.dns_method, dnsMethodLabel()) { pickDnsMethod() })
+        ac.addView(divider())
+        ac.addView(switchRow(R.string.fake_dns, R.string.fake_dns_desc, store.fakeDns) { store.fakeDns = it; changed = true })
+        box.addView(ac)
 
         // ---- advanced
         box.addView(section(R.string.advanced))
@@ -156,6 +184,40 @@ class SettingsActivity : BaseActivity() {
             .setSingleChoiceItems(labels, values.indexOf(store.theme).coerceAtLeast(0)) { d, i ->
                 d.dismiss()
                 if (store.theme != values[i]) { store.theme = values[i]; Prefs.bump(); recreate() }
+            }.show()
+    }
+
+    // ------------------------------------------------------------ anti-censorship pickers
+
+    private fun dnsMethodLabel() = getString(when (store.dnsMethod) {
+        "doh" -> R.string.dns_doh
+        "dot" -> R.string.dns_dot
+        else -> R.string.dns_plain
+    })
+
+    private fun pickDnsMethod() {
+        val values = arrayOf("plain", "doh", "dot")
+        val labels = arrayOf(getString(R.string.dns_plain), getString(R.string.dns_doh), getString(R.string.dns_dot))
+        AlertDialog.Builder(this).setTitle(R.string.dns_method)
+            .setSingleChoiceItems(labels, values.indexOf(store.dnsMethod).coerceAtLeast(0)) { d, i ->
+                d.dismiss()
+                if (store.dnsMethod != values[i]) { store.dnsMethod = values[i]; changed = true; recreate() }
+            }.show()
+    }
+
+    private fun muxUdpLabel() = getString(when (store.muxXudpProxyUDP443) {
+        "allow" -> R.string.mux_udp_allow
+        "skip" -> R.string.mux_udp_skip
+        else -> R.string.mux_udp_reject
+    })
+
+    private fun pickMuxUdp() {
+        val values = arrayOf("reject", "allow", "skip")
+        val labels = arrayOf(getString(R.string.mux_udp_reject), getString(R.string.mux_udp_allow), getString(R.string.mux_udp_skip))
+        AlertDialog.Builder(this).setTitle(R.string.mux_xudp_proxy_udp443)
+            .setSingleChoiceItems(labels, values.indexOf(store.muxXudpProxyUDP443).coerceAtLeast(0)) { d, i ->
+                d.dismiss()
+                if (store.muxXudpProxyUDP443 != values[i]) { store.muxXudpProxyUDP443 = values[i]; changed = true; recreate() }
             }.show()
     }
 
@@ -288,6 +350,21 @@ class SettingsActivity : BaseActivity() {
         if (m != null && m != store.mtu) { store.mtu = m; changed = true }
         val u = pingUrl.text.toString().trim()
         if (u.startsWith("http") && u != store.pingUrl) store.pingUrl = u
+
+        // Anti-censorship fields
+        val fl = fragmentLength.text.toString().trim()
+        if (fl.isNotEmpty() && fl != store.fragmentLength) { store.fragmentLength = fl; changed = true }
+        val fi = fragmentInterval.text.toString().trim()
+        if (fi.isNotEmpty() && fi != store.fragmentInterval) { store.fragmentInterval = fi; changed = true }
+        val fp = fragmentPackets.text.toString().trim()
+        if (fp.isNotEmpty() && fp != store.fragmentPackets) { store.fragmentPackets = fp; changed = true }
+        val mc = muxConcurrency.text.toString().toIntOrNull()?.coerceIn(1, 1024)
+        if (mc != null && mc != store.muxConcurrency) { store.muxConcurrency = mc; changed = true }
+        val mx = muxXudpConcurrency.text.toString().toIntOrNull()?.coerceIn(1, 1024)
+        if (mx != null && mx != store.muxXudpConcurrency) { store.muxXudpConcurrency = mx; changed = true }
+        val ss = sniSpoof.text.toString().trim()
+        if (ss != store.sniSpoof) { store.sniSpoof = ss; changed = true }
+
         if (changed && VpnState.running) {
             Toast.makeText(this, R.string.reconnect_needed, Toast.LENGTH_LONG).show()
             changed = false

@@ -308,6 +308,30 @@
     <string name="not_active_short">فعال نیست · فعال‌سازی رایگان</string>
     <string name="expired_short">منقضی شده · تمدید</string>
 
+    <!-- Anti-censorship -->
+    <string name="anti_censorship">ضد سانسور</string>
+    <string name="fragment_enabled">فرگمنت (Fragment)</string>
+    <string name="fragment_enabled_desc">تکه‌تکه کردن TLS ClientHello برای دور زدن DPI</string>
+    <string name="fragment_length">طول فرگمنت</string>
+    <string name="fragment_interval">فاصله فرگمنت (ms)</string>
+    <string name="fragment_packets">بسته‌های فرگمنت</string>
+    <string name="mux_enabled">MUX (مالتی‌پلکس)</string>
+    <string name="mux_enabled_desc">چند اتصال روی یک کانکشن — سرعت بیشتر</string>
+    <string name="mux_concurrency">همزمانی MUX</string>
+    <string name="mux_xudp_concurrency">همزمانی XUDP</string>
+    <string name="mux_xudp_proxy_udp443">UDP 443 در MUX</string>
+    <string name="sni_spoof">SNI جعلی (Spoofing)</string>
+    <string name="sni_spoof_desc">ارسال SNI جعلی (مثلاً google.com) — خالی = عادی</string>
+    <string name="dns_method">روش DNS</string>
+    <string name="dns_plain">عادی (Plain)</string>
+    <string name="dns_doh">DNS over HTTPS (DoH)</string>
+    <string name="dns_dot">DNS over TLS (DoT)</string>
+    <string name="fake_dns">FakeDNS</string>
+    <string name="fake_dns_desc">DNS جعلی برای سرعت بیشتر resolve</string>
+    <string name="mux_udp_reject">رد کردن (reject)</string>
+    <string name="mux_udp_allow">اجازه (allow)</string>
+    <string name="mux_udp_skip">رد شدن (skip)</string>
+
     <!-- Downloads -->
     <string name="downloads_title">دانلودها</string>
     <string name="downloads_empty">فایلی برای دانلود وجود ندارد</string>
