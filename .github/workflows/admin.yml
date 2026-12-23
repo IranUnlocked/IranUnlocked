@@ -104,6 +104,7 @@ jobs:
           export VERSION_NAME="${TODAY}-b${BN}"
           echo "Version: $VERSION_NAME (code $VERSION_CODE)"
           chmod +x gradlew
+          bash scripts/prepare-psiphon-aar.sh
           ./gradlew --no-daemon -Padmin=true assembleAdminRelease || (echo retry; sleep 30; ./gradlew --no-daemon -Padmin=true assembleAdminRelease)
           mkdir -p out
           # ship a single arm64 APK (fits virtually all modern phones)

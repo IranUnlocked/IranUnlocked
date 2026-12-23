@@ -74,7 +74,12 @@ android {
     }
 
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            // Both libv2ray.aar and psiphontunnel.aar ship libgojni.so (Go runtime).
+            // Keep the one from libv2ray (loaded first from libs/) and pick first on conflict.
+            pickFirsts += setOf("lib/arm64-v8a/libgojni.so", "lib/armeabi-v7a/libgojni.so", "lib/x86_64/libgojni.so", "lib/x86/libgojni.so")
+        }
     }
 
     compileOptions {
@@ -87,6 +92,7 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+
 }
 
 kotlin {
@@ -98,6 +104,6 @@ kotlin {
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
     implementation("com.google.zxing:core:3.5.3")
-    // Psiphon tunnel core
-    implementation("ca.psiphon:psiphontunnel:2.0.44")
+    // Psiphon tunnel core (repackaged: go.* classes and libgojni.so stripped — already in libv2ray.aar)
+    implementation(fileTree(mapOf("dir" to "libs/psiphon", "include" to listOf("*.aar"))))
 }

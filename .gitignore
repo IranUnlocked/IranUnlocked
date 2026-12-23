@@ -8,3 +8,6 @@ local.properties
 app/libs/*.aar
 app/src/main/assets/*.dat
 app/src/main/jniLibs/
+
+# Psiphon AAR (downloaded and stripped at build time)
+app/libs/psiphon/

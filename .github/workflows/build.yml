@@ -110,6 +110,8 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           chmod +x gradlew
+          # Prepare Psiphon AAR (strip Go runtime duplicates from libv2ray)
+          bash scripts/prepare-psiphon-aar.sh
           ./gradlew --no-daemon assembleRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleRelease)
           mkdir -p out
           for f in app/build/outputs/apk/release/*.apk; do
