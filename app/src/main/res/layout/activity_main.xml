@@ -346,8 +346,7 @@
 
         <TextView
             android:id="@+id/activationText"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:textColor="@color/text_secondary"
@@ -357,6 +356,7 @@
             android:id="@+id/mainVersionText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
             android:textColor="#4DFFFFFF"
             android:textSize="11sp" />
     </LinearLayout>
