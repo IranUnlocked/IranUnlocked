@@ -202,7 +202,7 @@ class DownloadsActivity : BaseActivity() {
                     downloadFile(item)
                     postDelayed({
                         text = "✅ دانلود شد — پوشه Downloads"
-                        setTextColor(getColor(R.color.connected))
+                        setTextColor(getColor(R.color.good))
                     }, 2000)
                 }
             }
