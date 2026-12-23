@@ -4,6 +4,7 @@ import (
 	"bufio"
 	gocontext "context"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"os"
@@ -129,8 +130,13 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	// Prevent OpenVPN from exiting on signal
 	args = append(args, "--persist-tun", "--persist-key")
 
+	// Write OpenVPN log to file so we can debug — stdout doesn't work on Windows
+	ovpnLogPath := filepath.Join(configDir, "openvpn.log")
+	args = append(args, "--log", ovpnLogPath)
+	log.Printf("openvpn log file: %s", ovpnLogPath)
+
 	o.cmd = exec.CommandContext(ctx, ovpnBin, args...)
-	o.cmd.Dir = dataDir
+	o.cmd.Dir = filepath.Dir(ovpnBin) // so it finds its own DLLs
 	// Hide the CMD window on Windows — both flags needed
 	o.cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
@@ -161,27 +167,45 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	profileID := profile.ID
 	connectedCh := make(chan bool, 1)
 
-	// Log stderr in separate goroutine
-	go func() {
-		sc := bufio.NewScanner(stderr)
-		for sc.Scan() {
-			log.Printf("[openvpn-err] %s", sc.Text())
-		}
-	}()
+	// Drain stdout/stderr (mostly empty with --log flag)
+	go func() { io.Copy(io.Discard, stderr) }()
+	go func() { io.Copy(io.Discard, stdout) }()
 
+	// Tail the openvpn log file for connection status
 	go func() {
-		scanner := bufio.NewScanner(stdout)
+		// Wait for openvpn to create the log file
+		time.Sleep(time.Second)
+
 		connected := false
-		for scanner.Scan() {
-			line := scanner.Text()
-			log.Printf("[openvpn] %s", line)
+		// Poll the log file — openvpn writes to file, not stdout on Windows
+		for i := 0; i < 60; i++ { // check for up to 60 seconds
+			data, err := os.ReadFile(ovpnLogPath)
+			if err != nil {
+				time.Sleep(time.Second)
+				continue
+			}
+			content := string(data)
+			if len(content) > 0 && i == 0 {
+				// First read — log everything
+				for _, line := range strings.Split(content, "\n") {
+					if line != "" {
+						log.Printf("[openvpn] %s", line)
+					}
+				}
+			}
 
-			if strings.Contains(line, "Initialization Sequence Completed") {
+			if strings.Contains(content, "Initialization Sequence Completed") && !connected {
 				connected = true
 				o.mu.Lock()
 				o.running = true
 				o.mu.Unlock()
 				connectedCh <- true
+				// Log final state
+				for _, line := range strings.Split(content, "\n") {
+					if line != "" {
+						log.Printf("[openvpn] %s", line)
+					}
+				}
 				if wailsCtx != nil {
 					wailsRuntime.EventsEmit(wailsCtx, "vpn:status", map[string]interface{}{
 						"connected":  true,
@@ -189,9 +213,10 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 						"serverName": profile.Name,
 					})
 				}
+				break
 			}
 
-			if strings.Contains(line, "AUTH_FAILED") || strings.Contains(line, "auth-failure") {
+			if strings.Contains(content, "AUTH_FAILED") || strings.Contains(content, "auth-failure") {
 				log.Println("openvpn auth failed — credentials may be wrong")
 				if wailsCtx != nil {
 					wailsRuntime.EventsEmit(wailsCtx, "ovpn:auth-failed", map[string]string{
@@ -199,15 +224,26 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 						"error":     "AUTH_FAILED",
 					})
 				}
+				break
 			}
 
-			if strings.Contains(line, "TUN/TAP adapter") && strings.Contains(line, "not found") {
-				log.Println("openvpn: TUN/TAP adapter not found")
+			if strings.Contains(content, "process exiting") || strings.Contains(content, "SIGTERM") {
+				log.Printf("[openvpn] process exited, log:\n%s", content)
+				break
 			}
+
+			time.Sleep(time.Second)
 		}
 
-		// Process exited
+		// Wait for process to finish
 		o.cmd.Wait()
+
+		// Log final openvpn output
+		if !connected {
+			if data, err := os.ReadFile(ovpnLogPath); err == nil {
+				log.Printf("[openvpn] FINAL LOG:\n%s", string(data))
+			}
+		}
 
 		wasConnected := connected
 		o.mu.Lock()
