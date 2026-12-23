@@ -17,6 +17,9 @@
     <span class="header-title">IranUnlocked</span>
   </div>
 
+  <!-- Sunray overlay (visible only when connected) -->
+  <div class="sunray-overlay" id="sunrayOverlay"></div>
+
   <!-- Connect Button Area -->
   <div class="connect-area">
     <canvas class="connect-particles" id="particleCanvas" width="200" height="200"></canvas>
@@ -55,6 +58,7 @@
       <div class="ring ring-3"></div>
       <div class="ring ring-4"></div>
     </div>
+    <div class="connect-pulse"></div>
     <button class="connect-btn" id="connectBtn" onclick="toggleConnect()">
       <svg class="power-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
         <path d="M12 2v6"/>

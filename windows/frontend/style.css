@@ -128,6 +128,49 @@ body.state-connecting .ring-2 { animation-delay: 0.4s; }
 body.state-connecting .ring-3 { animation-delay: 0.8s; }
 body.state-connecting .ring-4 { animation-delay: 1.2s; }
 
+/* Sunray overlay — fullscreen light rays from button center */
+.sunray-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 0; opacity: 0;
+  transition: opacity 1s ease;
+  background: conic-gradient(
+    from 0deg at 50% 35%,
+    transparent 0deg, rgba(232,88,74,0.06) 10deg, transparent 20deg,
+    transparent 30deg, rgba(255,152,0,0.04) 40deg, transparent 50deg,
+    transparent 60deg, rgba(232,88,74,0.06) 70deg, transparent 80deg,
+    transparent 90deg, rgba(255,152,0,0.04) 100deg, transparent 110deg,
+    transparent 120deg, rgba(232,88,74,0.06) 130deg, transparent 140deg,
+    transparent 150deg, rgba(255,152,0,0.04) 160deg, transparent 170deg,
+    transparent 180deg, rgba(232,88,74,0.06) 190deg, transparent 200deg,
+    transparent 210deg, rgba(255,152,0,0.04) 220deg, transparent 230deg,
+    transparent 240deg, rgba(232,88,74,0.06) 250deg, transparent 260deg,
+    transparent 270deg, rgba(255,152,0,0.04) 280deg, transparent 290deg,
+    transparent 300deg, rgba(232,88,74,0.06) 310deg, transparent 320deg,
+    transparent 330deg, rgba(255,152,0,0.04) 340deg, transparent 360deg
+  );
+  animation: sunray-spin 30s linear infinite;
+}
+body.state-on .sunray-overlay { opacity: 1; }
+body.state-off .sunray-overlay, body.state-connecting .sunray-overlay { opacity: 0; }
+@keyframes sunray-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Pulse ring behind button when connected */
+.connect-pulse {
+  position: absolute; width: 90px; height: 90px; border-radius: 50%;
+  z-index: 1; pointer-events: none; opacity: 0;
+}
+body.state-on .connect-pulse {
+  opacity: 1;
+  animation: btn-pulse 2.5s ease-in-out infinite;
+}
+@keyframes btn-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(232,88,74,0.5); }
+  50% { box-shadow: 0 0 0 20px rgba(232,88,74,0); }
+}
+
 /* Connected state - glowing red/orange with bloom and spinning dashed rings */
 body.state-on .connect-btn {
   border-color: var(--primary);
