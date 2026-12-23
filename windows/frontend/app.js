@@ -1511,11 +1511,10 @@ async function selectServer(id) {
     // Disconnect from old server and connect to new one
     showToast(t('server_selected'));
     await window.go.main.App.Disconnect();
-    vpnState = 'off';
-    updateUI();
-    // Small delay to let engine fully stop
-    await new Promise(r => setTimeout(r, 500));
-    toggleConnect();
+    setVpnState('off');
+    // Wait for engine to fully stop
+    await new Promise(r => setTimeout(r, 1000));
+    await toggleConnect();
   } else {
     showToast(t('server_selected'));
   }
