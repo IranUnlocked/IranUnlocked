@@ -98,6 +98,9 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	// Ensure wintun.dll is beside openvpn.exe (copy from app dir if needed)
 	ensureWintunDLL(ovpnBin)
 
+	// Install wintun/TAP network drivers if not already installed (first-time setup)
+	installNetworkDrivers()
+
 	// Kill any stale OpenVPN processes that might hold wintun adapters
 	cleanupStaleOpenVPN()
 
@@ -561,6 +564,91 @@ func ensureWintunDLL(ovpnBin string) {
 		log.Printf("[openvpn] WARNING: cannot copy wintun.dll to %s: %v", ovpnDir, err)
 	} else {
 		log.Printf("[openvpn] copied wintun.dll to %s", ovpnDir)
+	}
+}
+
+// installNetworkDrivers ensures wintun and/or TAP drivers are available.
+// Strategy:
+// 1. Try loading wintun.dll to trigger its auto-driver-install (needs admin)
+// 2. If a drivers/ folder with .inf files exists, install via pnputil
+// 3. If openvpn.msi exists, install only the driver components via msiexec
+func installNetworkDrivers() {
+	exePath, _ := os.Executable()
+	appDir := filepath.Dir(exePath)
+
+	// Diagnostic: check wintun driver service status
+	scCmd := exec.Command("sc", "query", "wintun")
+	scCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	if scOut, scErr := scCmd.CombinedOutput(); scErr != nil {
+		log.Printf("[openvpn] wintun service not found: %v — %s", scErr, strings.TrimSpace(string(scOut)))
+	} else {
+		log.Printf("[openvpn] wintun service: %s", strings.TrimSpace(string(scOut)))
+	}
+
+	// Step 1: Pre-load wintun.dll to trigger auto-install of kernel driver
+	wintunPath := filepath.Join(appDir, "wintun.dll")
+	if fileExists(wintunPath) {
+		log.Println("[openvpn] pre-loading wintun.dll to trigger driver installation...")
+		dll, err := syscall.LoadDLL(wintunPath)
+		if err != nil {
+			log.Printf("[openvpn] WARNING: failed to load wintun.dll: %v", err)
+		} else {
+			log.Println("[openvpn] wintun.dll loaded successfully — driver should be installing")
+			dll.Release()
+			// Give the driver a moment to initialize
+			time.Sleep(2 * time.Second)
+		}
+
+		// Re-check service status
+		scCmd2 := exec.Command("sc", "query", "wintun")
+		scCmd2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+		if scOut2, scErr2 := scCmd2.CombinedOutput(); scErr2 != nil {
+			log.Printf("[openvpn] wintun service still not found after DLL load: %v", scErr2)
+		} else {
+			log.Printf("[openvpn] wintun service after DLL load: %s", strings.TrimSpace(string(scOut2)))
+		}
+	}
+
+	// Step 2: If drivers/ folder with .inf files, install via pnputil
+	driversDir := filepath.Join(appDir, "drivers")
+	if _, err := os.Stat(driversDir); err == nil {
+		entries, _ := os.ReadDir(driversDir)
+		for _, e := range entries {
+			if !strings.HasSuffix(strings.ToLower(e.Name()), ".inf") {
+				continue
+			}
+			infPath := filepath.Join(driversDir, e.Name())
+			log.Printf("[openvpn] installing driver via pnputil: %s", e.Name())
+			cmd := exec.Command("pnputil", "/add-driver", infPath, "/install")
+			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				log.Printf("[openvpn] pnputil %s: %v — %s", e.Name(), err, strings.TrimSpace(string(out)))
+			} else {
+				log.Printf("[openvpn] pnputil %s: OK — %s", e.Name(), strings.TrimSpace(string(out)))
+			}
+		}
+	}
+
+	// Step 3: If openvpn.msi exists beside app, install only drivers silently
+	msiPath := filepath.Join(appDir, "openvpn.msi")
+	if fileExists(msiPath) {
+		// Check if TAP adapter already exists — skip if so
+		netshOut, _ := exec.Command("netsh", "interface", "show", "interface").CombinedOutput()
+		hasTAP := strings.Contains(string(netshOut), "TAP-") || strings.Contains(string(netshOut), "OpenVPN")
+		if !hasTAP {
+			log.Println("[openvpn] installing TAP driver from OpenVPN MSI...")
+			msiCmd := exec.Command("msiexec", "/i", msiPath, "/quiet", "/norestart",
+				"ADDLOCAL=Drivers,Drivers.TAPWindows6,Drivers.Wintun")
+			msiCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+			msiOut, msiErr := msiCmd.CombinedOutput()
+			if msiErr != nil {
+				log.Printf("[openvpn] MSI driver install: %v — %s", msiErr, strings.TrimSpace(string(msiOut)))
+			} else {
+				log.Printf("[openvpn] MSI driver install: OK")
+				time.Sleep(2 * time.Second) // let driver initialize
+			}
+		}
 	}
 }
 

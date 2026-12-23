@@ -122,6 +122,19 @@ jobs:
               Copy-Item $dll.FullName -Destination "windows/build/bin/$($dll.Name)"
               Write-Host "Bundled $($dll.Name)"
             }
+            # Also extract tapctl.exe for adapter management
+            $tapctl = Get-ChildItem -Path $binDir -Filter "tapctl.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($tapctl) {
+              Copy-Item $tapctl.FullName -Destination "windows/build/bin/tapctl.exe"
+              Write-Host "Bundled tapctl.exe"
+            }
+            # Extract driver files (wintun + TAP-Windows6) for first-time installation
+            New-Item -ItemType Directory -Force -Path "windows/build/bin/drivers"
+            $driverFiles = Get-ChildItem -Path $extractDir -Recurse -Include "*.inf","*.sys","*.cat" | Where-Object { $_.FullName -match "driver|tap|wintun" }
+            foreach ($df in $driverFiles) {
+              Copy-Item $df.FullName -Destination "windows/build/bin/drivers/$($df.Name)" -Force
+              Write-Host "Bundled driver file: $($df.Name)"
+            }
           } else {
             Write-Host "WARNING: openvpn.exe not found in MSI, trying 7z extraction"
             7z e openvpn.msi -o"$extractDir-7z" -y
@@ -129,7 +142,6 @@ jobs:
             if ($ovpnExe2) {
               Copy-Item $ovpnExe2.FullName -Destination "windows/build/bin/openvpn.exe"
               Write-Host "Bundled openvpn.exe via 7z from $($ovpnExe2.FullName)"
-              # Also copy DLLs from 7z extraction
               $dlls7z = Get-ChildItem -Path "$extractDir-7z" -Recurse -Filter "*.dll" | Where-Object { $_.Name -ne "wintun.dll" }
               foreach ($dll in $dlls7z) {
                 Copy-Item $dll.FullName -Destination "windows/build/bin/$($dll.Name)" -Force
@@ -140,6 +152,9 @@ jobs:
               exit 1
             }
           }
+          # Bundle the MSI itself for first-time driver installation
+          Copy-Item "openvpn.msi" -Destination "windows/build/bin/openvpn.msi"
+          Write-Host "Bundled openvpn.msi for driver installation"
 
       - name: Package ZIP
         shell: bash
@@ -155,7 +170,12 @@ jobs:
             case "$f" in wintun.dll) continue;; esac
             echo "$FILES" | grep -qw "$f" || FILES="$FILES $f"
           done
+          # Include drivers directory, tapctl.exe and MSI
+          [ -f "tapctl.exe" ] && FILES="$FILES tapctl.exe"
+          [ -f "openvpn.msi" ] && FILES="$FILES openvpn.msi"
           7z a -tzip ../../../IranUnlocked-Windows.zip $FILES
+          # Add drivers folder if it exists
+          [ -d "drivers" ] && 7z a -tzip ../../../IranUnlocked-Windows.zip drivers/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
