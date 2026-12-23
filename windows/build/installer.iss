@@ -88,7 +88,7 @@ Name: "{group}\Uninstall IranUnlocked"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\IranUnlocked"; Filename: "{app}\IranUnlocked.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\IranUnlocked.exe"; Description: "Launch IranUnlocked"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\IranUnlocked.exe"; Description: "Launch IranUnlocked"; Flags: nowait postinstall skipifsilent shellexec runascurrentuser
 
 [UninstallRun]
 ; Kill running instances before uninstall
