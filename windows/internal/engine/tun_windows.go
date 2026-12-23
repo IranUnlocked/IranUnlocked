@@ -93,7 +93,7 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 
 	// Wait for TUN adapter to be created by tun2socks
 	log.Println("waiting for TUN adapter to come up...")
-	tunAdapterName = "IranUnlocked" // default
+	tunAdapterName = "IranUnlocked" // default — Go interface name
 	adapterReady := false
 	// Log all interfaces for debugging
 	if ifaces, err := net.Interfaces(); err == nil {
@@ -107,7 +107,7 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 		for _, iface := range ifaces {
 			nameLower := strings.ToLower(iface.Name)
 			if strings.Contains(nameLower, "iranunlocked") || strings.Contains(nameLower, "tun") || strings.Contains(nameLower, "wintun") {
-				log.Printf("TUN adapter found: %s (flags=%v)", iface.Name, iface.Flags)
+				log.Printf("TUN adapter found (Go name): %s (flags=%v)", iface.Name, iface.Flags)
 				tunAdapterName = iface.Name
 				adapterReady = true
 				break
@@ -125,7 +125,17 @@ func startTUN(ctx context.Context, socksPort int, serverAddr string) error {
 			}
 		}
 	}
-	log.Printf("using TUN adapter name: %s", tunAdapterName)
+
+	// On Windows, netsh needs the **connection name** (e.g. "Ethernet 3"),
+	// not the Go adapter name (e.g. "IranUnlocked"). Use netsh to find it.
+	winConnName := getWinConnectionName(tunAdapterName)
+	if winConnName != "" {
+		log.Printf("Windows connection name for '%s': '%s'", tunAdapterName, winConnName)
+		tunAdapterName = winConnName
+	} else {
+		log.Printf("WARNING: could not find Windows connection name, using Go name: %s", tunAdapterName)
+	}
+	log.Printf("using adapter name for netsh: %s", tunAdapterName)
 
 	// Configure routing: set the TUN adapter as default gateway
 	if err := configureRoutes(); err != nil {
@@ -222,6 +232,57 @@ func configureRoutes() error {
 		}
 	}
 	return nil
+}
+
+// getWinConnectionName uses netsh to find the Windows connection name for a
+// network adapter. On Windows, Go's net.Interfaces() returns the adapter name
+// (e.g. "IranUnlocked") but netsh commands need the connection name
+// (e.g. "Ethernet 3" or "Local Area Connection 2").
+func getWinConnectionName(goName string) string {
+	cmd := exec.Command("netsh", "interface", "show", "interface")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("netsh show interface failed: %v", err)
+		return ""
+	}
+	log.Printf("netsh interface list:\n%s", string(out))
+
+	// Also try PowerShell to get adapter-to-connection mapping
+	psCmd := exec.Command("powershell", "-Command",
+		"Get-NetAdapter | Format-Table -Property Name,InterfaceDescription,ifIndex -AutoSize")
+	psCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	psOut, psErr := psCmd.CombinedOutput()
+	if psErr == nil {
+		log.Printf("PowerShell Get-NetAdapter:\n%s", string(psOut))
+		// Parse: Name column = connection name, InterfaceDescription = adapter name
+		for _, line := range strings.Split(string(psOut), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "Name") || strings.HasPrefix(line, "----") {
+				continue
+			}
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				// Check if any field contains our Go adapter name
+				for i := 1; i < len(fields); i++ {
+					if strings.EqualFold(fields[i], goName) ||
+						strings.Contains(strings.ToLower(fields[i]), strings.ToLower(goName)) {
+						return fields[0] // Connection name is first field
+					}
+				}
+				// Also check joined description fields
+				desc := strings.Join(fields[1:], " ")
+				if strings.Contains(strings.ToLower(desc), strings.ToLower(goName)) {
+					return fields[0]
+				}
+			}
+		}
+	} else {
+		log.Printf("PowerShell Get-NetAdapter failed: %v", psErr)
+	}
+
+	// Fallback: try the Go name directly — it may work if Windows uses it as connection name too
+	return ""
 }
 
 func restoreRoutes() {
