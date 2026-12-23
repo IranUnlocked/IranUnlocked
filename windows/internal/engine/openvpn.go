@@ -169,9 +169,31 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 	profileID := profile.ID
 	connectedCh := make(chan bool, 1)
 
-	// Drain stdout/stderr (mostly empty with --log flag)
-	go func() { io.Copy(io.Discard, stderr) }()
-	go func() { io.Copy(io.Discard, stdout) }()
+	// Capture stdout/stderr — openvpn may write errors here even with --log
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, err := stderr.Read(buf)
+			if n > 0 {
+				log.Printf("[openvpn-stderr] %s", strings.TrimSpace(string(buf[:n])))
+			}
+			if err != nil {
+				break
+			}
+		}
+	}()
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, err := stdout.Read(buf)
+			if n > 0 {
+				log.Printf("[openvpn-stdout] %s", strings.TrimSpace(string(buf[:n])))
+			}
+			if err != nil {
+				break
+			}
+		}
+	}()
 
 	// Tail the openvpn log file for connection status
 	go func() {
@@ -387,18 +409,7 @@ func (o *OpenVPNEngine) GetTraffic() (download, upload int64) {
 }
 
 func findOpenVPN(dataDir string) string {
-	// 1. Bundled with app
-	bundled := filepath.Join(dataDir, "openvpn", "openvpn.exe")
-	if fileExists(bundled) {
-		return bundled
-	}
-	// 2. Next to executable
-	exe, _ := os.Executable()
-	beside := filepath.Join(filepath.Dir(exe), "openvpn.exe")
-	if fileExists(beside) {
-		return beside
-	}
-	// 3. Common install paths
+	// 1. Prefer system-installed OpenVPN (has TAP/DCO drivers)
 	paths := []string{
 		`C:\Program Files\OpenVPN\bin\openvpn.exe`,
 		`C:\Program Files (x86)\OpenVPN\bin\openvpn.exe`,
@@ -406,13 +417,28 @@ func findOpenVPN(dataDir string) string {
 	}
 	for _, p := range paths {
 		if fileExists(p) {
+			log.Printf("[openvpn] using system-installed: %s", p)
 			return p
 		}
 	}
-	// 4. PATH
+	// 2. PATH
 	p, err := exec.LookPath("openvpn.exe")
 	if err == nil {
+		log.Printf("[openvpn] using PATH: %s", p)
 		return p
+	}
+	// 3. Bundled with app (fallback — may lack drivers)
+	bundled := filepath.Join(dataDir, "openvpn", "openvpn.exe")
+	if fileExists(bundled) {
+		log.Printf("[openvpn] using bundled (no drivers): %s", bundled)
+		return bundled
+	}
+	// 4. Next to executable
+	exe, _ := os.Executable()
+	beside := filepath.Join(filepath.Dir(exe), "openvpn.exe")
+	if fileExists(beside) {
+		log.Printf("[openvpn] using beside exe (no drivers): %s", beside)
+		return beside
 	}
 	return ""
 }

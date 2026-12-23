@@ -1615,10 +1615,7 @@ async function activateCode() {
 async function loadSettings() {
   try {
     const s = await window.go.main.App.GetSettings();
-    if (s.engine) {
-      currentProtocol = s.engine === 'openvpn' ? 'openvpn' : 'v2ray';
-      document.getElementById('protoLabel').textContent = currentProtocol === 'openvpn' ? 'OpenVPN' : 'V2Ray';
-    }
+    // Don't override currentProtocol here — default is 'openvpn' (line 8)
     if (s.language === 'en') currentLang = 'en';
     if (s.theme === 'light') currentTheme = 'light';
   } catch (e) { }
