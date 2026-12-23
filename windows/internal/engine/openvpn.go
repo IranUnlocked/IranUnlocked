@@ -279,6 +279,14 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 				o.mu.Unlock()
 				connectedCh <- true
 
+				// Config has been read — delete temp files immediately
+				o.mu.Lock()
+				for _, f := range o.tempFiles {
+					os.Remove(f)
+				}
+				o.tempFiles = nil
+				o.mu.Unlock()
+
 				// Open a persistent management connection for traffic polling.
 				// Rapid connect/disconnect causes Assertion failed at win32.c:330.
 				go o.openMgmtConn()
@@ -314,6 +322,11 @@ func (o *OpenVPNEngine) Start(profile *store.Profile, dataDir string, wailsCtx g
 		wasConnected := connected
 		o.mu.Lock()
 		o.running = false
+		// Clean up any remaining temp files
+		for _, f := range o.tempFiles {
+			os.Remove(f)
+		}
+		o.tempFiles = nil
 		o.mu.Unlock()
 
 		if !connected {
