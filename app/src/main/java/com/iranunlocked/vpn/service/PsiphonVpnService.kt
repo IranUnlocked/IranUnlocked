@@ -264,9 +264,23 @@ class PsiphonVpnService : VpnService() {
         config.put("EmitDiagnosticNotices", true)
 
         // CDN fronting overrides for Iran — routes through Akamai/Fastly edges
-        config.put("FrontedMeekDialOverrides", buildCdnFrontingOverrides())
+        val customSni = store.psiphonCdnSniHostnames.trim()
+        config.put("FrontedMeekDialOverrides", buildCdnFrontingOverrides(customSni))
         config.put("FrontedMeekDialOverridesProbability", 1.0)
         config.put("FrontedMeekCDNScanUseBuiltInSpec", true)
+
+        // User-provided CDN edge IPs for scanning (from SNI scanner or manual)
+        val customIps = store.psiphonCdnEdgeIps.trim()
+        if (customIps.isNotEmpty()) {
+            val scanSpec = JSONObject()
+            val ipList = customIps.split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
+            scanSpec.put("IPCandidates", JSONArray(ipList))
+            if (customSni.isNotEmpty()) {
+                val sniList = customSni.split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
+                scanSpec.put("SNIServerNames", JSONArray(sniList))
+            }
+            config.put("FrontedMeekCDNScanSpec", scanSpec)
+        }
 
         return config.toString()
     }
@@ -276,7 +290,7 @@ class PsiphonVpnService : VpnService() {
      * Uses Fastly (pypi.org) and Akamai edge IPs to bypass censorship.
      * Requires shirokhorshid fork of psiphon-tunnel-core for SkipCertVerify.
      */
-    private fun buildCdnFrontingOverrides(): JSONArray {
+    private fun buildCdnFrontingOverrides(customSni: String = ""): JSONArray {
         val overrides = JSONArray()
 
         // Fastly CDN fronting via pypi.org
@@ -316,12 +330,16 @@ class PsiphonVpnService : VpnService() {
             "23.73.207.8", "23.73.207.15",
             "92.123.102.43"
         )
+        // Use custom SNI if provided, otherwise use IP as SNI
+        val edgeSni = customSni.split(Regex("[\\s,;]+")).firstOrNull { it.isNotBlank() } ?: ""
+
         akamaiEdges.forEachIndexed { i, ip ->
+            val sni = edgeSni.ifEmpty { ip }
             overrides.put(JSONObject().apply {
                 put("OverrideID", "edge-${i + 1}")
                 put("MatchDialAddressRegexes", JSONArray(listOf(".*")))
                 put("DialAddresses", JSONArray(listOf(ip)))
-                put("SNIServerName", ip)
+                put("SNIServerName", sni)
                 put("SkipCertVerify", true)
                 put("ALPNProtocols", JSONArray(listOf("http/1.1")))
                 put("TLSProfile", "Chrome-83")
