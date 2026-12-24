@@ -351,10 +351,6 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, SniScannerActivity::class.java))
         })
 
-        // ---- Log viewer
-        panel.addView(quickChip("📋  " + getString(R.string.psiphon_log_viewer)) {
-            startActivity(Intent(this, LogActivity::class.java))
-        })
     }
 
     private fun quickLabel(text: String): TextView {
