@@ -155,6 +155,16 @@ class SniScannerActivity : BaseActivity() {
         presetRow.addView(iranBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginEnd = dp(4f)
         })
+        // Reset to international-only defaults
+        val defaultBtn = Button(this).apply {
+            text = "🌐 پیش‌فرض"
+            textSize = 11f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setOnClickListener { sniListInput.setText(INTL_SNI_LIST) }
+        }
+        presetRow.addView(defaultBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(4f)
+        })
         // Auto-test SNI button
         val autoTestBtn = Button(this).apply {
             setText(R.string.sni_auto_test)
