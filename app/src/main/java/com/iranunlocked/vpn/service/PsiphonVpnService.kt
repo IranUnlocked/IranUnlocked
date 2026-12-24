@@ -417,11 +417,14 @@ class PsiphonVpnService : VpnService() {
         return """
         {
           "log": {"loglevel": "warning"},
+          "dns": {
+            "servers": ["1.1.1.1"],
+            "queryStrategy": "UseIPv4"
+          },
           "inbounds": [{
             "tag": "tun-in",
-            "port": 12345,
-            "protocol": "dokodemo-door",
-            "settings": {"network": "tcp,udp", "followRedirect": true},
+            "protocol": "tun",
+            "settings": {"name": "xray0", "MTU": 1500, "userLevel": 8},
             "sniffing": {"enabled": true, "destOverride": ["http","tls"]}
           }],
           "outbounds": [{
@@ -433,10 +436,16 @@ class PsiphonVpnService : VpnService() {
             }
           },{
             "tag": "direct",
-            "protocol": "freedom"
+            "protocol": "freedom",
+            "settings": {"domainStrategy": "UseIPv4"}
+          },{
+            "tag": "dns-out",
+            "protocol": "dns"
           }],
           "routing": {
+            "domainStrategy": "AsIs",
             "rules": [
+              {"type": "field", "inboundTag": ["tun-in"], "port": "53", "network": "udp", "outboundTag": "dns-out"},
               {"type": "field", "ip": ["geoip:private"], "outboundTag": "direct"},
               {"type": "field", "port": "0-65535", "outboundTag": "psiphon-out"}
             ]
