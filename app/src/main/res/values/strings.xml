@@ -414,6 +414,7 @@
     <string name="restriction_mode_off">حالت محدودیت شدید غیرفعال</string>
     <string name="restriction_detected">اینترنت بین‌المللی مسدود به نظر می‌رسد. حالت محدودیت شدید را فعال کنید؟</string>
     <string name="sni_iran_defaults">لیست پیش‌فرض ایران</string>
+    <string name="sni_intl_defaults">پیش‌فرض (خارجی)</string>
     <string name="sni_auto_test">تست خودکار SNI</string>
     <string name="sni_testing">در حال تست…</string>
     <string name="cached_results">نتایج کش‌شده</string>

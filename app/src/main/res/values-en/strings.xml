@@ -295,6 +295,7 @@
     <string name="restriction_mode_off">Heavy Restriction Mode disabled</string>
     <string name="restriction_detected">International internet appears blocked. Enable Heavy Restriction Mode?</string>
     <string name="sni_iran_defaults">Iran Default List</string>
+    <string name="sni_intl_defaults">Default (Intl)</string>
     <string name="sni_auto_test">Auto Test SNI</string>
     <string name="sni_testing">Testing…</string>
     <string name="cached_results">Cached results</string>

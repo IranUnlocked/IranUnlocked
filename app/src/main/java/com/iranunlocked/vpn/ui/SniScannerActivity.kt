@@ -157,7 +157,7 @@ class SniScannerActivity : BaseActivity() {
         })
         // Reset to international-only defaults
         val defaultBtn = Button(this).apply {
-            text = "🌐 پیش‌فرض"
+            setText(R.string.sni_intl_defaults)
             textSize = 11f
             typeface = Ui.bold(this@SniScannerActivity)
             setOnClickListener { sniListInput.setText(INTL_SNI_LIST) }
