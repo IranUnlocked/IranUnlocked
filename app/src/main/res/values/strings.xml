@@ -209,7 +209,7 @@
     <string name="help_title">راهنما</string>
     <string name="help_intro">راهنمای کامل کار با IranUnlocked. اگه جایی گیر کردی، این بخش رو بخون.</string>
     <string name="help_t_engines">سه موتور: V2Ray، OpenVPN و Psiphon</string>
-    <string name="help_b_engines">این برنامه سه موتور داره. از نوار پایینِ صفحه‌ی اصلی بین V2Ray، OpenVPN و Psiphon جابه‌جا شو.\n\n🔹 V2Ray: پروتکل‌های مدرن مثل VMess، VLESS، Trojan و Shadowsocks. نیاز به سرور/ساب داره.\n🔹 OpenVPN: پروتکل قدیمی و قابل اعتماد. نیاز به فایل .ovpn داره.\n🔹 Psiphon: بدون نیاز به سرور شخصی! از شبکه سرورهای خود سایفون استفاده می‌کنه و با CDN Fronting از فیلترینگ سنگین ایران رد می‌شه.</string>
+    <string name="help_b_engines">این برنامه سه موتور داره. از نوار پایینِ صفحه‌ی اصلی بین V2Ray، OpenVPN و Psiphon جابه‌جا شو.\n\n🔹 V2Ray: پروتکل‌های مدرن مثل VMess، VLESS، Trojan و Shadowsocks. نیاز به سرور/ساب داره.\n🔹 OpenVPN: پروتکل قدیمی و قابل اعتماد. نیاز به فایل .ovpn داره.\n🔹 Psiphon: نیاز به سرور شخصی نداره! سایفون شبکه سرورهای خودش رو داره و با روش CDN Fronting می‌تونه فیلترینگ سنگین اینترنت ایران رو دور بزنه.</string>
     <string name="help_t_activation">فعال‌سازی</string>
     <string name="help_b_activation">برای استفاده باید برنامه رو با کد فعال‌سازی فعال کنی. هر کد مدت اعتبار مشخصی داره و بعد از انقضا باید دوباره فعال کنی. اگه تلگرام فیلتره، قبل از فعال‌سازی از بخش «پروکسی تلگرام» کمک بگیر.</string>
     <string name="help_t_servers">سرورها و اتصال خودکار</string>
