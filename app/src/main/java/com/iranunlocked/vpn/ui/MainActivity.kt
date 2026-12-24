@@ -32,6 +32,10 @@ class MainActivity : BaseActivity() {
     private lateinit var serverCard: View
     private var downWater: WaterView? = null
     private var upWater: WaterView? = null
+    private lateinit var pingText: TextView
+    private var pingBars: BarsView? = null
+    private var pingSection: View? = null
+    private var pingDivider: View? = null
     private var psiphonQuickPanel: LinearLayout? = null
     private lateinit var activationText: TextView
     private lateinit var activationIcon: ImageView
@@ -68,8 +72,12 @@ class MainActivity : BaseActivity() {
         serverInfo = findViewById(R.id.serverInfo)
         serverCard = findViewById(R.id.serverCard)
         serverName.visibility = View.GONE // home shows the flag, not the config name
+        pingText = findViewById(R.id.pingText)
         downWater = findViewById(R.id.downWater)
         upWater = findViewById(R.id.upWater)
+        pingBars = findViewById(R.id.pingBars)
+        pingSection = findViewById(R.id.pingSection)
+        pingDivider = findViewById(R.id.pingDivider)
         psiphonQuickPanel = findViewById(R.id.psiphonQuickPanel)
         downWater?.setWater(getColor(R.color.download))
         upWater?.setWater(getColor(R.color.upload))
@@ -683,6 +691,20 @@ class MainActivity : BaseActivity() {
             val ping = if (p.delay > 0) " · " + getString(R.string.ping_ms, p.delay.toInt()) else ""
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
             tintServerCard(code)
+        }
+        // Ping: show for V2Ray/OpenVPN, hide for Psiphon
+        val showPing = !isPsiphon
+        pingSection?.visibility = if (showPing) View.VISIBLE else View.GONE
+        pingDivider?.visibility = if (showPing) View.VISIBLE else View.GONE
+        if (showPing) {
+            pingBars?.setPing(if (p != null && p.delay > 0) p.delay else 0)
+            pingText.text = if (p != null && p.delay > 0) getString(R.string.ping_ms, p.delay.toInt()) else "—"
+            pingText.setTextColor(getColor(when {
+                p == null || p.delay <= 0 -> R.color.text
+                p.delay < 400 -> R.color.good
+                p.delay < 1000 -> R.color.mid
+                else -> R.color.bad
+            }))
         }
         psiphonQuickPanel?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         renderActivation()
