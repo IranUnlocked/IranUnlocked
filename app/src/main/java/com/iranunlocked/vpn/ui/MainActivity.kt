@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.service.VpnState
 import java.util.Locale
