@@ -110,9 +110,9 @@ class PsiphonVpnService : VpnService() {
                     } catch (_: Exception) {}
                 }, "psiphon-stderr").start()
 
-                var line: String?
-                while (!stopping && reader.readLine().also { line = it } != null) {
-                    handleNotice(line!!)
+                while (!stopping) {
+                    val line = reader.readLine() ?: break
+                    handleNotice(line)
                 }
 
                 // Process exited
