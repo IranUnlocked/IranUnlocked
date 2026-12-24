@@ -260,23 +260,34 @@ abstract class BaseActivity : Activity() {
                 ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
             } catch (e: Exception) { -2 }
         }
-        // UDP probe: send OpenVPN reset packet and measure response time
-        return try {
+        // UDP probe: send OpenVPN reset packet, measure any response or use ICMP echo as fallback
+        // Try 1: OpenVPN handshake probe (some servers respond)
+        try {
             val t0 = System.nanoTime()
             java.net.DatagramSocket().use { sock ->
-                sock.soTimeout = 4000
+                sock.soTimeout = 2000
                 val addr = java.net.InetSocketAddress(p.address, p.port)
-                // OpenVPN reset packet (P_CONTROL_HARD_RESET_CLIENT_V2, key_id=0, session random)
                 val probe = ByteArray(14)
-                probe[0] = 0x38.toByte()
                 java.security.SecureRandom().nextBytes(probe); probe[0] = 0x38.toByte()
                 sock.send(java.net.DatagramPacket(probe, probe.size, addr))
                 val buf = ByteArray(64)
                 sock.receive(java.net.DatagramPacket(buf, buf.size))
+                return ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
             }
+        } catch (_: Exception) {}
+        // Try 2: TCP ping to same host on port 443 (most VPS have HTTPS open)
+        return try {
+            val t0 = System.nanoTime()
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress(p.address, 443), 4000) }
             ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
-        } catch (e: java.net.SocketTimeoutException) { -2 }
-        catch (e: Exception) { -2 }
+        } catch (_: Exception) {
+            // Try 3: TCP ping on port 80
+            try {
+                val t0 = System.nanoTime()
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress(p.address, 80), 4000) }
+                ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
+            } catch (_: Exception) { -2 }
+        }
     }
 
     fun askCredentials(p: Profile, then: () -> Unit) {

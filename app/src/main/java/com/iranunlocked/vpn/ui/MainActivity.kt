@@ -657,6 +657,17 @@ class MainActivity : BaseActivity() {
         // Smaller connect button for Psiphon to leave room for quick panel
         val btnSize = Ui.dp(this, if (isPsiphon) 180f else 300f)
         connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
+
+        // Compact layout for Psiphon: smaller telemetry strip, server card, padding
+        val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
+        telemetryStrip?.layoutParams?.height = Ui.dp(this, if (isPsiphon) 56f else 88f)
+        telemetryStrip?.requestLayout()
+
+        val cardPad = Ui.dp(this, if (isPsiphon) 8f else 14f)
+        serverCard.setPadding(cardPad, cardPad, cardPad, cardPad)
+        val flagSize = Ui.dp(this, if (isPsiphon) 28f else 40f)
+        serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
+
         findViewById<View>(R.id.autoFab)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
         findViewById<View>(R.id.autoLabel)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
         findViewById<View>(R.id.refreshSubFab)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
@@ -708,6 +719,19 @@ class MainActivity : BaseActivity() {
                 p.delay < 1000 -> R.color.mid
                 else -> R.color.bad
             }))
+            // Auto-ping selected server if no result yet
+            if (p != null && p.delay <= 0 && !testing.contains(p.id)) {
+                ping(listOf(p), { pp ->
+                    pingBars?.setPing(if (pp.delay > 0) pp.delay else 0)
+                    pingText.text = if (pp.delay > 0) getString(R.string.ping_ms, pp.delay.toInt()) else "—"
+                    pingText.setTextColor(getColor(when {
+                        pp.delay <= 0 -> R.color.text
+                        pp.delay < 400 -> R.color.good
+                        pp.delay < 1000 -> R.color.mid
+                        else -> R.color.bad
+                    }))
+                })
+            }
         }
         psiphonQuickPanel?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         renderActivation()
