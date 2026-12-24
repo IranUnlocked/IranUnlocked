@@ -21,39 +21,41 @@ import com.iranunlocked.vpn.service.VpnState
 
 class SettingsActivity : BaseActivity() {
 
-    private lateinit var dns: EditText
-    private lateinit var mtu: EditText
-    private lateinit var pingUrl: EditText
-    private lateinit var fragmentLength: EditText
-    private lateinit var fragmentInterval: EditText
-    private lateinit var fragmentPackets: EditText
-    private lateinit var muxConcurrency: EditText
-    private lateinit var muxXudpConcurrency: EditText
-    private lateinit var sniSpoof: EditText
+    private var dns: EditText? = null
+    private var mtu: EditText? = null
+    private var pingUrl: EditText? = null
+    private var fragmentLength: EditText? = null
+    private var fragmentInterval: EditText? = null
+    private var fragmentPackets: EditText? = null
+    private var muxConcurrency: EditText? = null
+    private var muxXudpConcurrency: EditText? = null
+    private var sniSpoof: EditText? = null
+    private var cdnEdgeIps: EditText? = null
+    private var cdnSniHostnames: EditText? = null
     private var changed = false
 
     private fun dp(v: Float) = Ui.dp(this, v)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val engine = store.engine
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(16f), dp(4f), dp(16f), dp(24f))
 
-        // ---- appearance
+        // ---- appearance (common)
         box.addView(section(R.string.appearance))
         val appearance = card()
         appearance.addView(choiceRow(R.string.language, languageLabel()) { pickLanguage() })
         appearance.addView(divider())
         appearance.addView(choiceRow(R.string.theme, themeLabel()) { pickTheme() })
-
         appearance.addView(switchRow(R.string.show_guide, R.string.show_guide_desc, store.showGuide) {
             store.showGuide = it
             if (it) Guide.reset(this)
         })
         box.addView(appearance)
 
-        // ---- connection
+        // ---- connection (common)
         box.addView(section(R.string.connection))
         val conn = card()
         conn.addView(switchRow(R.string.bypass_iran, R.string.bypass_iran_desc, store.bypassIran) { store.bypassIran = it })
@@ -73,7 +75,7 @@ class SettingsActivity : BaseActivity() {
         conn.addView(choiceRow(R.string.per_app, "") { startActivity(Intent(this, AppsActivity::class.java)) })
         box.addView(conn)
 
-        // ---- subscriptions
+        // ---- subscriptions (common)
         box.addView(section(R.string.subscriptions))
         val subs = card()
         subs.addView(switchRow(R.string.auto_update_subs, 0, store.autoUpdateSubs) { store.autoUpdateSubs = it })
@@ -85,7 +87,7 @@ class SettingsActivity : BaseActivity() {
         })
         box.addView(subs)
 
-        // ---- backup / restore
+        // ---- backup / restore (common)
         box.addView(section(R.string.backup_restore))
         val bk = card()
         bk.addView(choiceRow(R.string.backup, "") { backupExport() })
@@ -93,37 +95,104 @@ class SettingsActivity : BaseActivity() {
         bk.addView(choiceRow(R.string.restore, "") { backupImport() })
         box.addView(bk)
 
-        // ---- anti-censorship
-        box.addView(section(R.string.anti_censorship))
-        val ac = card()
-        ac.addView(switchRow(R.string.fragment_enabled, R.string.fragment_enabled_desc, store.fragmentEnabled) { store.fragmentEnabled = it; changed = true })
-        ac.addView(divider())
-        fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT, "مثال: 10-100")
-        fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT, "مثال: 10-20")
-        fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT, "مثال: tlshello")
-        ac.addView(divider())
-        ac.addView(switchRow(R.string.mux_enabled, R.string.mux_enabled_desc, store.muxEnabled) { store.muxEnabled = it; changed = true })
-        ac.addView(divider())
-        muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 8")
-        muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 16")
-        ac.addView(choiceRow(R.string.mux_xudp_proxy_udp443, muxUdpLabel()) { pickMuxUdp() })
-        ac.addView(divider())
-        sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT, "مثال: google.com")
-        ac.addView(divider())
-        ac.addView(choiceRow(R.string.dns_method, dnsMethodLabel()) { pickDnsMethod() })
-        ac.addView(divider())
-        ac.addView(switchRow(R.string.fake_dns, R.string.fake_dns_desc, store.fakeDns) { store.fakeDns = it; changed = true })
-        box.addView(ac)
+        // ================================================================
+        // ENGINE-SPECIFIC SECTIONS
+        // ================================================================
 
-        // ---- advanced
-        box.addView(section(R.string.advanced))
-        val adv = card()
-        dns = field(adv, R.string.dns_servers, store.dns, InputType.TYPE_CLASS_TEXT)
-        mtu = field(adv, R.string.mtu, store.mtu.toString(), InputType.TYPE_CLASS_NUMBER)
-        pingUrl = field(adv, R.string.ping_url, store.pingUrl, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        box.addView(adv)
+        if (engine == "psiphon") {
+            // ---- Psiphon: Egress Region (Country)
+            box.addView(section(R.string.psiphon_region_section))
+            val regionCard = card()
+            regionCard.addView(choiceRow(R.string.psiphon_region, regionLabel()) { pickRegion() })
+            box.addView(regionCard)
 
-        // ---- about
+            // ---- Psiphon: Connection Protocol
+            box.addView(section(R.string.psiphon_protocol_section))
+            val proto = card()
+            proto.addView(choiceRow(R.string.psiphon_connection_protocol, protocolLabel()) { pickProtocol() })
+            proto.addView(divider())
+            proto.addView(switchRow(R.string.psiphon_beast_mode, R.string.psiphon_beast_mode_desc, store.psiphonBeastMode) {
+                store.psiphonBeastMode = it; changed = true
+            })
+            box.addView(proto)
+
+            // ---- Psiphon: CDN Fronting
+            box.addView(section(R.string.psiphon_cdn_fronting))
+            val cdn = card()
+            val cdnDesc = TextView(this).apply {
+                setText(R.string.psiphon_cdn_fronting_desc)
+                textSize = 11f
+                typeface = Ui.regular(this@SettingsActivity)
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(dp(14f), dp(10f), dp(14f), dp(6f))
+            }
+            cdn.addView(cdnDesc)
+            cdn.addView(divider())
+            cdnEdgeIps = multiLineField(cdn, R.string.psiphon_cdn_edge_ips, R.string.psiphon_cdn_edge_ips_desc,
+                store.psiphonCdnEdgeIps, "مثال: 104.16.0.0/16, 172.67.1.1")
+            cdn.addView(divider())
+            cdnSniHostnames = multiLineField(cdn, R.string.psiphon_cdn_sni_hostnames, R.string.psiphon_cdn_sni_hostnames_desc,
+                store.psiphonCdnSniHostnames, "مثال: google.com, bing.com")
+            box.addView(cdn)
+
+            // ---- Psiphon: SNI Scanner
+            box.addView(section(R.string.psiphon_sni_scanner))
+            val scanner = card()
+            scanner.addView(actionRow(R.string.psiphon_sni_scanner_start, R.string.psiphon_sni_scanner_desc) {
+                startActivity(Intent(this, SniScannerActivity::class.java))
+            })
+            box.addView(scanner)
+
+            // ---- Psiphon: Network Sharing
+            box.addView(section(R.string.psiphon_network_sharing))
+            val net = card()
+            val netDesc = TextView(this).apply {
+                setText(R.string.psiphon_network_sharing_desc)
+                textSize = 11f
+                typeface = Ui.regular(this@SettingsActivity)
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(dp(14f), dp(10f), dp(14f), dp(6f))
+            }
+            net.addView(netDesc)
+            net.addView(divider())
+            net.addView(switchRow(R.string.psiphon_share_proxy, R.string.psiphon_share_proxy_desc, store.psiphonNetworkShare) {
+                store.psiphonNetworkShare = it; changed = true
+            })
+            box.addView(net)
+
+        } else {
+            // ---- V2Ray / OpenVPN: Anti-censorship
+            box.addView(section(R.string.anti_censorship))
+            val ac = card()
+            ac.addView(switchRow(R.string.fragment_enabled, R.string.fragment_enabled_desc, store.fragmentEnabled) { store.fragmentEnabled = it; changed = true })
+            ac.addView(divider())
+            fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT, "مثال: 10-100")
+            fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT, "مثال: 10-20")
+            fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT, "مثال: tlshello")
+            ac.addView(divider())
+            ac.addView(switchRow(R.string.mux_enabled, R.string.mux_enabled_desc, store.muxEnabled) { store.muxEnabled = it; changed = true })
+            ac.addView(divider())
+            muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 8")
+            muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 16")
+            ac.addView(choiceRow(R.string.mux_xudp_proxy_udp443, muxUdpLabel()) { pickMuxUdp() })
+            ac.addView(divider())
+            sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT, "مثال: google.com")
+            ac.addView(divider())
+            ac.addView(choiceRow(R.string.dns_method, dnsMethodLabel()) { pickDnsMethod() })
+            ac.addView(divider())
+            ac.addView(switchRow(R.string.fake_dns, R.string.fake_dns_desc, store.fakeDns) { store.fakeDns = it; changed = true })
+            box.addView(ac)
+
+            // ---- V2Ray / OpenVPN: Advanced
+            box.addView(section(R.string.advanced))
+            val adv = card()
+            dns = field(adv, R.string.dns_servers, store.dns, InputType.TYPE_CLASS_TEXT)
+            mtu = field(adv, R.string.mtu, store.mtu.toString(), InputType.TYPE_CLASS_NUMBER)
+            pingUrl = field(adv, R.string.ping_url, store.pingUrl, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+            box.addView(adv)
+        }
+
+        // ---- about (common)
         box.addView(section(R.string.about))
         val about = card()
         val lic = com.iranunlocked.vpn.core.License.status(this)
@@ -187,7 +256,7 @@ class SettingsActivity : BaseActivity() {
             }.show()
     }
 
-    // ------------------------------------------------------------ anti-censorship pickers
+    // ------------------------------------------------------------ anti-censorship pickers (V2Ray/OpenVPN)
 
     private fun dnsMethodLabel() = getString(when (store.dnsMethod) {
         "doh" -> R.string.dns_doh
@@ -218,6 +287,79 @@ class SettingsActivity : BaseActivity() {
             .setSingleChoiceItems(labels, values.indexOf(store.muxXudpProxyUDP443).coerceAtLeast(0)) { d, i ->
                 d.dismiss()
                 if (store.muxXudpProxyUDP443 != values[i]) { store.muxXudpProxyUDP443 = values[i]; changed = true; recreate() }
+            }.show()
+    }
+
+    // ------------------------------------------------------------ Psiphon pickers
+
+    private val REGIONS = arrayOf(
+        "" to "خودکار (بهترین عملکرد)",
+        "US" to "🇺🇸 آمریکا",
+        "GB" to "🇬🇧 بریتانیا",
+        "DE" to "🇩🇪 آلمان",
+        "NL" to "🇳🇱 هلند",
+        "FR" to "🇫🇷 فرانسه",
+        "JP" to "🇯🇵 ژاپن",
+        "SG" to "🇸🇬 سنگاپور",
+        "IN" to "🇮🇳 هند",
+        "CA" to "🇨🇦 کانادا",
+        "CH" to "🇨🇭 سوئیس",
+        "SE" to "🇸🇪 سوئد",
+        "ES" to "🇪🇸 اسپانیا",
+        "IT" to "🇮🇹 ایتالیا",
+        "RO" to "🇷🇴 رومانی",
+        "BG" to "🇧🇬 بلغارستان",
+        "HK" to "🇭🇰 هنگ‌کنگ",
+        "AT" to "🇦🇹 اتریش",
+        "CZ" to "🇨🇿 چک",
+        "FI" to "🇫🇮 فنلاند",
+        "NO" to "🇳🇴 نروژ",
+        "DK" to "🇩🇰 دانمارک",
+    )
+
+    private fun regionLabel(): String {
+        val code = store.psiphonRegion
+        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) "خودکار" else code
+    }
+
+    private fun pickRegion() {
+        val labels = REGIONS.map { it.second }.toTypedArray()
+        val codes = REGIONS.map { it.first }.toTypedArray()
+        val current = codes.indexOf(store.psiphonRegion).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle(R.string.psiphon_region)
+            .setSingleChoiceItems(labels, current) { d, i ->
+                d.dismiss()
+                if (store.psiphonRegion != codes[i]) {
+                    store.psiphonRegion = codes[i]
+                    changed = true
+                    recreate()
+                }
+            }.show()
+    }
+
+    private fun protocolLabel() = getString(when (store.psiphonProtocol) {
+        "direct" -> R.string.psiphon_proto_direct
+        "cdn_fronting" -> R.string.psiphon_proto_cdn
+        "conduit" -> R.string.psiphon_proto_conduit
+        else -> R.string.psiphon_proto_auto
+    })
+
+    private fun pickProtocol() {
+        val values = arrayOf("auto", "direct", "cdn_fronting", "conduit")
+        val labels = arrayOf(
+            getString(R.string.psiphon_proto_auto),
+            getString(R.string.psiphon_proto_direct),
+            getString(R.string.psiphon_proto_cdn),
+            getString(R.string.psiphon_proto_conduit),
+        )
+        AlertDialog.Builder(this).setTitle(R.string.psiphon_connection_protocol)
+            .setSingleChoiceItems(labels, values.indexOf(store.psiphonProtocol).coerceAtLeast(0)) { d, i ->
+                d.dismiss()
+                if (store.psiphonProtocol != values[i]) {
+                    store.psiphonProtocol = values[i]
+                    changed = true
+                    recreate()
+                }
             }.show()
     }
 
@@ -305,6 +447,21 @@ class SettingsActivity : BaseActivity() {
         return row
     }
 
+    private fun actionRow(title: Int, desc: Int, onClick: () -> Unit): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(dp(14f), dp(14f), dp(10f), dp(14f))
+        row.setBackgroundResource(R.drawable.bg_row)
+        row.addView(titleView(title, desc), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val chev = ImageView(this)
+        chev.setImageResource(R.drawable.ic_chevron)
+        chev.setColorFilter(getColor(R.color.primary))
+        row.addView(chev, LinearLayout.LayoutParams(dp(22f), dp(22f)))
+        row.setOnClickListener { onClick() }
+        return row
+    }
+
     private fun infoRow(title: Int, value: String): LinearLayout {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
@@ -344,27 +501,76 @@ class SettingsActivity : BaseActivity() {
         return e
     }
 
+    private fun multiLineField(box: LinearLayout, title: Int, desc: Int, value: String, hint: String): EditText {
+        val wrap = LinearLayout(this)
+        wrap.orientation = LinearLayout.VERTICAL
+        wrap.setPadding(dp(14f), dp(10f), dp(14f), dp(4f))
+        val col = titleView(title, desc)
+        wrap.addView(col)
+        val e = EditText(this)
+        e.setText(value)
+        e.hint = hint
+        e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        e.minLines = 2
+        e.maxLines = 5
+        e.textDirection = View.TEXT_DIRECTION_LTR
+        e.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        e.typeface = Ui.regular(this)
+        e.textSize = 12f
+        wrap.addView(e)
+        box.addView(wrap)
+        return e
+    }
+
     override fun onPause() {
         super.onPause()
-        if (dns.text.toString().trim() != store.dns) { store.dns = dns.text.toString().trim(); changed = true }
-        val m = mtu.text.toString().toIntOrNull()?.coerceIn(1280, 9000)
-        if (m != null && m != store.mtu) { store.mtu = m; changed = true }
-        val u = pingUrl.text.toString().trim()
-        if (u.startsWith("http") && u != store.pingUrl) store.pingUrl = u
 
-        // Anti-censorship fields
-        val fl = fragmentLength.text.toString().trim()
-        if (fl.isNotEmpty() && fl != store.fragmentLength) { store.fragmentLength = fl; changed = true }
-        val fi = fragmentInterval.text.toString().trim()
-        if (fi.isNotEmpty() && fi != store.fragmentInterval) { store.fragmentInterval = fi; changed = true }
-        val fp = fragmentPackets.text.toString().trim()
-        if (fp.isNotEmpty() && fp != store.fragmentPackets) { store.fragmentPackets = fp; changed = true }
-        val mc = muxConcurrency.text.toString().toIntOrNull()?.coerceIn(1, 1024)
-        if (mc != null && mc != store.muxConcurrency) { store.muxConcurrency = mc; changed = true }
-        val mx = muxXudpConcurrency.text.toString().toIntOrNull()?.coerceIn(1, 1024)
-        if (mx != null && mx != store.muxXudpConcurrency) { store.muxXudpConcurrency = mx; changed = true }
-        val ss = sniSpoof.text.toString().trim()
-        if (ss != store.sniSpoof) { store.sniSpoof = ss; changed = true }
+        // V2Ray / OpenVPN fields
+        dns?.let { d ->
+            if (d.text.toString().trim() != store.dns) { store.dns = d.text.toString().trim(); changed = true }
+        }
+        mtu?.let { m ->
+            val v = m.text.toString().toIntOrNull()?.coerceIn(1280, 9000)
+            if (v != null && v != store.mtu) { store.mtu = v; changed = true }
+        }
+        pingUrl?.let { p ->
+            val u = p.text.toString().trim()
+            if (u.startsWith("http") && u != store.pingUrl) store.pingUrl = u
+        }
+        fragmentLength?.let { fl ->
+            val v = fl.text.toString().trim()
+            if (v.isNotEmpty() && v != store.fragmentLength) { store.fragmentLength = v; changed = true }
+        }
+        fragmentInterval?.let { fi ->
+            val v = fi.text.toString().trim()
+            if (v.isNotEmpty() && v != store.fragmentInterval) { store.fragmentInterval = v; changed = true }
+        }
+        fragmentPackets?.let { fp ->
+            val v = fp.text.toString().trim()
+            if (v.isNotEmpty() && v != store.fragmentPackets) { store.fragmentPackets = v; changed = true }
+        }
+        muxConcurrency?.let { mc ->
+            val v = mc.text.toString().toIntOrNull()?.coerceIn(1, 1024)
+            if (v != null && v != store.muxConcurrency) { store.muxConcurrency = v; changed = true }
+        }
+        muxXudpConcurrency?.let { mx ->
+            val v = mx.text.toString().toIntOrNull()?.coerceIn(1, 1024)
+            if (v != null && v != store.muxXudpConcurrency) { store.muxXudpConcurrency = v; changed = true }
+        }
+        sniSpoof?.let { ss ->
+            val v = ss.text.toString().trim()
+            if (v != store.sniSpoof) { store.sniSpoof = v; changed = true }
+        }
+
+        // Psiphon fields
+        cdnEdgeIps?.let { e ->
+            val v = e.text.toString().trim()
+            if (v != store.psiphonCdnEdgeIps) { store.psiphonCdnEdgeIps = v; changed = true }
+        }
+        cdnSniHostnames?.let { s ->
+            val v = s.text.toString().trim()
+            if (v != store.psiphonCdnSniHostnames) { store.psiphonCdnSniHostnames = v; changed = true }
+        }
 
         if (changed && VpnState.running) {
             Toast.makeText(this, R.string.reconnect_needed, Toast.LENGTH_LONG).show()
