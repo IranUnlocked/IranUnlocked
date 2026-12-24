@@ -1,5 +1,7 @@
 package com.iranunlocked.vpn.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -31,6 +33,9 @@ class SniScannerActivity : BaseActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var scanButton: Button
     private lateinit var saveButton: Button
+    private lateinit var copyIpButton: Button
+    private lateinit var copySniButton: Button
+    private lateinit var resultButtonsRow: LinearLayout
 
     @Volatile private var scanning = false
     private val workingSni = mutableListOf<String>()
@@ -179,6 +184,31 @@ class SniScannerActivity : BaseActivity() {
         }
         box.addView(resultsText)
 
+        // ---- Copy/Apply buttons (shown after scan) ----
+        resultButtonsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8f), 0, dp(4f))
+            visibility = View.GONE
+        }
+        copyIpButton = Button(this).apply {
+            text = "📋 کپی IP ها"
+            textSize = 12f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setOnClickListener { copyToClipboard("IP ها", workingEdges.joinToString("\n")) }
+        }
+        resultButtonsRow.addView(copyIpButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(4f)
+        })
+        copySniButton = Button(this).apply {
+            text = "📋 کپی SNI ها"
+            textSize = 12f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setOnClickListener { copyToClipboard("SNI ها", workingSni.joinToString("\n")) }
+        }
+        resultButtonsRow.addView(copySniButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(resultButtonsRow)
+
         val scroll = ScrollView(this)
         scroll.addView(box)
         setContentView(screen(R.string.sni_scanner_title, scroll))
@@ -224,6 +254,7 @@ class SniScannerActivity : BaseActivity() {
         workingEdges.clear()
         scanButton.setText(R.string.sni_scanner_stop_btn)
         saveButton.isEnabled = false
+        resultButtonsRow.visibility = View.GONE
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 0
         resultsText.text = "در حال تولید $ipCount آی‌پی تصادفی از رنج‌های CDN..."
@@ -266,9 +297,11 @@ class SniScannerActivity : BaseActivity() {
                 sb.appendLine()
                 if (workingSni.isNotEmpty() || workingEdges.isNotEmpty()) {
                     saveButton.isEnabled = true
+                    resultButtonsRow.visibility = View.VISIBLE
                     sb.appendLine(getString(R.string.sni_scanner_summary,
                         workingSni.size, workingEdges.size))
                 } else {
+                    resultButtonsRow.visibility = View.GONE
                     sb.appendLine("هیچ ترکیب فعالی پیدا نشد. تعداد رو بیشتر کنید یا SNI جدید امتحان کنید.")
                 }
                 resultsText.text = sb.toString()
@@ -320,6 +353,12 @@ class SniScannerActivity : BaseActivity() {
         override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>?, type: String?) {}
         override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>?, type: String?) {}
         override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
+    }
+
+    private fun copyToClipboard(label: String, text: String) {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(this, "$label کپی شد", Toast.LENGTH_SHORT).show()
     }
 
     private fun parseList(text: String): List<String> =
