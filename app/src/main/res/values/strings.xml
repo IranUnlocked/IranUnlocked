@@ -393,4 +393,9 @@
     <string name="sni_scanner_no_sni">لطفاً حداقل یک هاست‌نیم SNI وارد کنید</string>
     <string name="sni_scanner_summary">✅ %1$d هاست‌نیم SNI و %2$d آی‌پی CDN کار می‌کند</string>
     <string name="sni_scanner_saved">نتایج در تنظیمات Psiphon ذخیره شد</string>
+    <string name="log_title">لاگ</string>
+    <string name="log_copy">کپی</string>
+    <string name="log_clear">پاک‌کردن</string>
+    <string name="log_empty">لاگی وجود ندارد</string>
+    <string name="log_menu">مشاهده لاگ</string>
 </resources>

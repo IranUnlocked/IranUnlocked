@@ -71,17 +71,18 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
                 val config = buildPsiphonConfig(store)
 
                 // 2. Start Psiphon tunnel (runs local SOCKS + HTTP proxy)
-                Log.i(TAG, "Psiphon config: $config")
-                Log.i(TAG, "Calling Psi.start()...")
+                log("Config: $config")
+                log("Calling Psi.start()...")
                 Psi.start(config, "", "", this, false, false, false)
                 tunnelStarted.set(true)
-                Log.i(TAG, "Psiphon tunnel starting, waiting for notices...")
+                log("Psiphon tunnel starting, waiting for notices...")
 
             } catch (e: Throwable) {
-                Log.e(TAG, "Psiphon start failed: ${e.javaClass.name}: ${e.message}", e)
+                val errMsg = "${e.javaClass.name}: ${e.message}"
+                Log.e(TAG, "Psiphon start failed: $errMsg", e)
+                logErr("Start failed: $errMsg")
                 tunnelStarted.set(false)
-                val errMsg = e.message?.take(100) ?: e.javaClass.simpleName
-                VpnState.set(VpnState.Status.STOPPED, "Psiphon", errMsg)
+                VpnState.set(VpnState.Status.STOPPED, "Psiphon", e.message?.take(100) ?: e.javaClass.simpleName)
                 stopForegroundCompat()
                 stopSelf()
             }
@@ -276,35 +277,36 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
             val notice = JSONObject(noticeJSON)
             val type = notice.optString("noticeType", "")
             val data = notice.optJSONObject("data")
+            log("Notice: $type ${data?.toString()?.take(200) ?: ""}")
 
             when (type) {
                 "ListeningSocksProxyPort" -> {
                     localSocksPort = data?.optInt("port", 0) ?: 0
-                    Log.i(TAG, "Psiphon SOCKS port: $localSocksPort")
+                    log("SOCKS port: $localSocksPort")
                 }
                 "ListeningHttpProxyPort" -> {
                     localHttpPort = data?.optInt("port", 0) ?: 0
-                    Log.i(TAG, "Psiphon HTTP port: $localHttpPort")
+                    log("HTTP port: $localHttpPort")
                 }
                 "Tunnels" -> {
                     val count = data?.optInt("count", 0) ?: 0
+                    log("Tunnels: $count")
                     if (count > 0 && !stopping) {
-                        Log.i(TAG, "Psiphon tunnel established ($count tunnels)")
+                        log("✅ Tunnel established!")
                         worker.execute { establishVpn() }
                     }
                 }
                 "Exiting" -> {
-                    if (!stopping) {
-                        Log.w(TAG, "Psiphon exiting unexpectedly")
-                        main.post { stopTunnel() }
-                    }
+                    logErr("Psiphon exiting unexpectedly")
+                    if (!stopping) main.post { stopTunnel() }
                 }
-                else -> {
-                    Log.d(TAG, "Psiphon notice: $type")
+                "Alert" -> {
+                    val msg = data?.optString("message", "") ?: ""
+                    logErr("Alert: $msg")
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "notice parse error", e)
+            logErr("notice parse: ${e.message}")
         }
     }
 
@@ -357,6 +359,18 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
     private fun stopForegroundCompat() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
         else @Suppress("DEPRECATION") stopForeground(true)
+    }
+
+    // ---------------------------------------------------------------- in-app logging
+
+    private fun log(msg: String) {
+        Log.i(TAG, msg)
+        com.iranunlocked.vpn.ui.LogActivity.append("[PSI] $msg")
+    }
+
+    private fun logErr(msg: String) {
+        Log.e(TAG, msg)
+        com.iranunlocked.vpn.ui.LogActivity.appendError("[PSI] $msg")
     }
 
     companion object {

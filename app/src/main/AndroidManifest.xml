@@ -77,6 +77,7 @@
         <activity android:name=".ui.SettingsActivity" android:exported="false" android:label="@string/settings" />
         <activity android:name=".ui.PsiphonSettingsActivity" android:exported="false" android:label="@string/psiphon_settings_title" />
         <activity android:name=".ui.SniScannerActivity" android:exported="false" android:label="@string/sni_scanner_title" />
+        <activity android:name=".ui.LogActivity" android:exported="false" android:label="@string/log_title" />
         <activity android:name=".ui.HelpActivity" android:exported="false" android:label="@string/help_title" />
         <activity android:name=".ui.AppsActivity" android:exported="false" android:label="@string/per_app" />
         <activity android:name=".ui.TelegramProxyActivity" android:exported="false" android:label="@string/telegram_proxy" />

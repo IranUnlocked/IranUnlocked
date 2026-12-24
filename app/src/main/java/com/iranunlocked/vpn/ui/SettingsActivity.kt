@@ -135,6 +135,14 @@ class SettingsActivity : BaseActivity() {
                 store.psiphonCdnSniHostnames, "مثال: google.com, bing.com")
             box.addView(cdn)
 
+            // ---- Psiphon: Log Viewer
+            box.addView(section(R.string.log_title))
+            val logCard = card()
+            logCard.addView(actionRow(R.string.log_menu, 0) {
+                startActivity(Intent(this, LogActivity::class.java))
+            })
+            box.addView(logCard)
+
             // ---- Psiphon: SNI Scanner
             box.addView(section(R.string.psiphon_sni_scanner))
             val scanner = card()
