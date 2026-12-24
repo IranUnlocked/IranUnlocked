@@ -44,8 +44,12 @@ for jarfile in "${WORK}/aar/"*.jar; do
     rm -rf "${WORK}/jar_tmp"
 done
 
-# Remove libgojni.so from all ABIs
-find "${WORK}/aar" -name "libgojni.so" -delete 2>/dev/null || true
+# Rename libgojni.so to libpsiphon.so (keep Psiphon's native methods, avoid clash with V2Ray's libgojni.so)
+find "${WORK}/aar" -name "libgojni.so" | while read f; do
+    dir=$(dirname "$f")
+    echo "  Renaming $f -> ${dir}/libpsiphon.so"
+    mv "$f" "${dir}/libpsiphon.so"
+done
 
 # Also check for libs/ directory inside AAR (some AARs use libs/ instead of jni/)
 if [ -d "${WORK}/aar/libs" ]; then

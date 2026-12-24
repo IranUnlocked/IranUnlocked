@@ -70,7 +70,15 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
                 // 1. Build Psiphon config
                 val config = buildPsiphonConfig(store)
 
-                // 2. Start Psiphon tunnel (runs local SOCKS + HTTP proxy)
+                // 2. Load Psiphon native library (renamed from libgojni.so to avoid V2Ray clash)
+                try {
+                    System.loadLibrary("psiphon")
+                    log("Loaded libpsiphon.so")
+                } catch (e: UnsatisfiedLinkError) {
+                    log("libpsiphon.so load note: ${e.message}")
+                }
+
+                // 3. Start Psiphon tunnel (runs local SOCKS + HTTP proxy)
                 log("Config: $config")
                 log("Calling Psi.start()...")
                 Psi.start(config, "", "", this, false, false, false)
