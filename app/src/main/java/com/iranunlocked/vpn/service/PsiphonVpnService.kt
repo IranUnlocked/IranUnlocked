@@ -200,7 +200,8 @@ class PsiphonVpnService : VpnService() {
                     log("Tunnels: $count")
                     if (count > 0 && !stopping) {
                         log("✅ Tunnel established!")
-                        worker.execute { establishVpn() }
+                        // Run on a NEW thread — worker is busy reading stderr
+                        Thread({ establishVpn() }, "psiphon-vpn").start()
                     }
                 }
                 "Exiting" -> {
