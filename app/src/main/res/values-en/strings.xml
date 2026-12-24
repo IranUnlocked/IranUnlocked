@@ -287,4 +287,18 @@
     <string name="log_clear">Clear</string>
     <string name="log_empty">No logs yet</string>
     <string name="log_menu">View Log</string>
+
+    <!-- Restriction mode -->
+    <string name="restriction_mode">Heavy Restriction Mode</string>
+    <string name="restriction_mode_desc">Optimized settings for Iran\'s internet restrictions</string>
+    <string name="restriction_mode_on">Heavy Restriction Mode enabled</string>
+    <string name="restriction_mode_off">Heavy Restriction Mode disabled</string>
+    <string name="restriction_detected">International internet appears blocked. Enable Heavy Restriction Mode?</string>
+    <string name="sni_iran_defaults">Iran Default List</string>
+    <string name="sni_auto_test">Auto Test SNI</string>
+    <string name="sni_testing">Testing…</string>
+    <string name="cached_results">Cached results</string>
+    <string name="hours_ago">%d hours ago</string>
+    <string name="rescan">Rescan</string>
+    <string name="enable">Enable</string>
 </resources>

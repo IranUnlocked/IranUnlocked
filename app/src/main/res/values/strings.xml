@@ -406,4 +406,18 @@
     <string name="log_clear">پاک‌کردن</string>
     <string name="log_empty">لاگی وجود ندارد</string>
     <string name="log_menu">مشاهده لاگ</string>
+
+    <!-- Restriction mode -->
+    <string name="restriction_mode">حالت محدودیت شدید</string>
+    <string name="restriction_mode_desc">تنظیمات بهینه برای زمان محدودیت اینترنت ایران</string>
+    <string name="restriction_mode_on">حالت محدودیت شدید فعال است</string>
+    <string name="restriction_mode_off">حالت محدودیت شدید غیرفعال</string>
+    <string name="restriction_detected">اینترنت بین‌المللی مسدود به نظر می‌رسد. حالت محدودیت شدید را فعال کنید؟</string>
+    <string name="sni_iran_defaults">لیست پیش‌فرض ایران</string>
+    <string name="sni_auto_test">تست خودکار SNI</string>
+    <string name="sni_testing">در حال تست…</string>
+    <string name="cached_results">نتایج کش‌شده</string>
+    <string name="hours_ago">%d ساعت پیش</string>
+    <string name="rescan">اسکن مجدد</string>
+    <string name="enable">فعال</string>
 </resources>

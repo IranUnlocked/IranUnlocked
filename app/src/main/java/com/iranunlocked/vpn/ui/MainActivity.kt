@@ -200,6 +200,10 @@ class MainActivity : BaseActivity() {
         classify()
         main.post(ticker)
         forceUpdateCheck()
+        // Auto-detect restriction when Psiphon engine is selected
+        if (store.engine == "psiphon" && !store.psiphonRestrictionMode) {
+            checkRestriction()
+        }
     }
 
     override fun onPause() {
@@ -215,6 +219,41 @@ class MainActivity : BaseActivity() {
         if (list.none { it.geoCountry.isEmpty() }) return
         Thread {
             if (com.iranunlocked.vpn.core.CountryDetector.classifyOffline(this, list)) main.post { if (!isFinishing) renderState() }
+        }.start()
+    }
+
+    /** Check if international internet is blocked (national internet) */
+    private fun checkRestriction() {
+        Thread {
+            val blocked = try {
+                val sock = java.net.Socket()
+                sock.connect(java.net.InetSocketAddress("google.com", 443), 5000)
+                sock.close()
+                false
+            } catch (_: Exception) { true }
+            if (blocked) {
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    android.app.AlertDialog.Builder(this)
+                        .setMessage(R.string.restriction_detected)
+                        .setPositiveButton(R.string.enable) { _, _ ->
+                            store.psiphonRestrictionMode = true
+                            store.psiphonBeastMode = true
+                            store.psiphonProtocol = "FRONTED-MEEK-CDN-OSSH"
+                            if (store.psiphonCdnEdgeIps.isBlank() && store.cachedEdgeIps.isNotBlank()) {
+                                store.psiphonCdnEdgeIps = store.cachedEdgeIps
+                            }
+                            if (store.psiphonCdnSniHostnames.isBlank() && store.cachedSniList.isNotBlank()) {
+                                store.psiphonCdnSniHostnames = store.cachedSniList
+                            }
+                            psiphonPanelBuilt = false
+                            buildPsiphonQuickPanel()
+                            Toast.makeText(this, R.string.restriction_mode_on, Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
         }.start()
     }
 
@@ -313,6 +352,53 @@ class MainActivity : BaseActivity() {
 
         val d = resources.displayMetrics.density
         fun dp(v: Float) = (v * d + 0.5f).toInt()
+
+        // ---- Heavy restriction mode toggle
+        val restrictRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6f), 0, dp(6f))
+            setBackgroundColor(if (store.psiphonRestrictionMode) 0x1AFF5722.toInt() else 0)
+        }
+        restrictRow.addView(TextView(this).apply {
+            text = "🛡️ " + getString(R.string.restriction_mode)
+            textSize = 13f; setTextColor(getColor(R.color.text))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val restrictSwitch = android.widget.Switch(this).apply {
+            isChecked = store.psiphonRestrictionMode
+            setOnCheckedChangeListener { _, c ->
+                store.psiphonRestrictionMode = c
+                restrictRow.setBackgroundColor(if (c) 0x1AFF5722.toInt() else 0)
+                if (c) {
+                    // Auto-enable beast mode + set CDN fronting protocol
+                    store.psiphonBeastMode = true
+                    store.psiphonProtocol = "FRONTED-MEEK-CDN-OSSH"
+                    // Load cached results if available and no manual IPs
+                    if (store.psiphonCdnEdgeIps.isBlank() && store.cachedEdgeIps.isNotBlank()) {
+                        store.psiphonCdnEdgeIps = store.cachedEdgeIps
+                    }
+                    if (store.psiphonCdnSniHostnames.isBlank() && store.cachedSniList.isNotBlank()) {
+                        store.psiphonCdnSniHostnames = store.cachedSniList
+                    }
+                    Toast.makeText(this@MainActivity, R.string.restriction_mode_on, Toast.LENGTH_SHORT).show()
+                    // Rebuild panel to reflect changes
+                    psiphonPanelBuilt = false
+                    buildPsiphonQuickPanel()
+                } else {
+                    Toast.makeText(this@MainActivity, R.string.restriction_mode_off, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        restrictRow.addView(restrictSwitch)
+        panel.addView(restrictRow)
+
+        // ---- divider after restriction mode
+        panel.addView(View(this).apply {
+            setBackgroundColor(getColor(R.color.divider))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
+            topMargin = dp(4f); bottomMargin = dp(4f)
+        })
 
         // ---- Protocol selector
         panel.addView(quickLabel("پروتکل اتصال"))

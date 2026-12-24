@@ -281,8 +281,32 @@ class PsiphonVpnService : VpnService() {
             config.put("ListenInterface", "any")
         }
 
-        config.put("EstablishTunnelTimeoutSeconds", 120)
-        config.put("ConnectionWorkerPoolSize", 20)
+        // Aggressive reconnection when restriction mode is on
+        if (store.psiphonRestrictionMode) {
+            config.put("EstablishTunnelTimeoutSeconds", 300)
+            config.put("ConnectionWorkerPoolSize", 50)
+            config.put("TunnelPoolSize", 3)
+            config.put("FetchRemoteServerListRetryPeriodMilliseconds", 5_000)
+            config.put("EstablishTunnelPausePeriodSeconds", 2)
+            config.put("TransformHostNameProbability", 1.0)
+            config.put("FragmentorProbability", 1.0)
+            // Use cached Edge IPs/SNI as fallback
+            if (store.psiphonCdnEdgeIps.isBlank() && store.cachedEdgeIps.isNotBlank()) {
+                val age = System.currentTimeMillis() - store.scanCacheTime
+                if (age < 24 * 3600_000L) {
+                    store.psiphonCdnEdgeIps = store.cachedEdgeIps
+                }
+            }
+            if (store.psiphonCdnSniHostnames.isBlank() && store.cachedSniList.isNotBlank()) {
+                val age = System.currentTimeMillis() - store.scanCacheTime
+                if (age < 24 * 3600_000L) {
+                    store.psiphonCdnSniHostnames = store.cachedSniList
+                }
+            }
+        } else {
+            config.put("EstablishTunnelTimeoutSeconds", 120)
+            config.put("ConnectionWorkerPoolSize", 20)
+        }
         config.put("EmitDiagnosticNotices", true)
 
         // CDN fronting overrides for Iran — routes through Akamai/Fastly edges

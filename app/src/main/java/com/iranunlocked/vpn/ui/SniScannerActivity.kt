@@ -132,6 +132,63 @@ class SniScannerActivity : BaseActivity() {
         }
         box.addView(sniListInput)
 
+        // ---- SNI preset buttons row ----
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6f), 0, dp(4f))
+        }
+        // Iran defaults button
+        val iranBtn = Button(this).apply {
+            setText(R.string.sni_iran_defaults)
+            textSize = 11f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setOnClickListener { sniListInput.setText(IRAN_SNI_LIST) }
+        }
+        presetRow.addView(iranBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(4f)
+        })
+        // Auto-test SNI button
+        val autoTestBtn = Button(this).apply {
+            setText(R.string.sni_auto_test)
+            textSize = 11f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setOnClickListener { autoTestSni() }
+        }
+        presetRow.addView(autoTestBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(presetRow)
+
+        // ---- Cached results banner ----
+        val cacheAge = System.currentTimeMillis() - store.scanCacheTime
+        if (store.scanCacheTime > 0 && cacheAge < 24 * 3600_000L) {
+            val hours = (cacheAge / 3600_000L).toInt().coerceAtLeast(0)
+            val cachedIps = store.cachedEdgeIps.split(Regex("[,\\s]+")).filter { it.isNotBlank() }
+            val cachedSnis = store.cachedSniList.split(Regex("[,\\s]+")).filter { it.isNotBlank() }
+            if (cachedIps.isNotEmpty() || cachedSnis.isNotEmpty()) {
+                val cacheCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundColor(0x1A4CAF50.toInt())
+                    setPadding(dp(12f), dp(8f), dp(12f), dp(8f))
+                }
+                cacheCard.addView(TextView(this).apply {
+                    text = "📦 " + getString(R.string.cached_results) + " (" + getString(R.string.hours_ago, hours) + ")"
+                    textSize = 12f
+                    typeface = Ui.bold(this@SniScannerActivity)
+                    setTextColor(getColor(R.color.good))
+                })
+                cacheCard.addView(TextView(this).apply {
+                    text = "IP: ${cachedIps.size} · SNI: ${cachedSnis.size}"
+                    textSize = 11f
+                    typeface = Ui.regular(this@SniScannerActivity)
+                    setTextColor(getColor(R.color.text_secondary))
+                })
+                box.addView(cacheCard, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(8f); bottomMargin = dp(4f)
+                })
+            }
+        }
+
         // ---- Buttons row ----
         val btnRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -321,7 +378,59 @@ class SniScannerActivity : BaseActivity() {
         if (workingEdges.isNotEmpty()) {
             store.psiphonCdnEdgeIps = workingEdges.joinToString(", ")
         }
+        // Cache results with timestamp (24hr expiry)
+        store.cachedEdgeIps = workingEdges.joinToString(", ")
+        store.cachedSniList = workingSni.joinToString(", ")
+        store.scanCacheTime = System.currentTimeMillis()
         Toast.makeText(this, R.string.sni_scanner_saved, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Quick auto-test: test Iranian SNIs against 10 random CDN IPs */
+    private fun autoTestSni() {
+        if (scanning) return
+        scanning = true
+        scanButton.isEnabled = false
+        resultsText.text = getString(R.string.sni_testing)
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 0
+
+        Thread {
+            val snis = IRAN_SNI_LIST.split("\n").filter { it.isNotBlank() }
+            val edges = generateEdgeIps(10)
+            val total = edges.size * snis.size
+            var done = 0
+            val foundSni = mutableListOf<String>()
+            val foundIps = mutableListOf<String>()
+
+            for (ip in edges) {
+                if (!scanning) break
+                for (sni in snis) {
+                    if (!scanning) break
+                    val r = testTls(ip, 443, sni, TIMEOUT_MS)
+                    done++
+                    if (r.success) {
+                        if (sni !in foundSni) foundSni.add(sni)
+                        if (ip !in foundIps) foundIps.add(ip)
+                    }
+                    runOnUiThread { progressBar.progress = (done * 100) / total }
+                }
+            }
+            runOnUiThread {
+                scanning = false
+                scanButton.isEnabled = true
+                progressBar.visibility = View.GONE
+                if (foundSni.isNotEmpty()) {
+                    sniListInput.setText(foundSni.joinToString("\n"))
+                    workingSni.clear(); workingSni.addAll(foundSni)
+                    workingEdges.clear(); workingEdges.addAll(foundIps)
+                    saveButton.isEnabled = true
+                    resultButtonsRow.visibility = View.VISIBLE
+                    resultsText.text = "✅ ${foundSni.size} SNI فعال · ${foundIps.size} IP کارآمد"
+                } else {
+                    resultsText.text = "❌ هیچ SNI فعالی پیدا نشد"
+                }
+            }
+        }.start()
     }
 
     private data class TlsResult(val success: Boolean, val ms: Long)
@@ -368,8 +477,21 @@ class SniScannerActivity : BaseActivity() {
 
     companion object {
         private const val TIMEOUT_MS = 5000
-        private const val DEFAULT_SNI_LIST =
-            "google.com\nbing.com\ncloudflare.com\namazon.com\nmicrosoft.com\napple.com\nyahoo.com\nwikipedia.org\ntwitter.com\nfacebook.com"
+
+        /** Iranian domestic domains (CDN-fronted, work during national internet) */
+        private const val IRAN_SNI_LIST =
+            "digikala.com\nshaparak.ir\nsnapp.ir\nirancell.ir\nmci.ir\ndivar.ir\n" +
+            "bmi.ir\nbpi.ir\nmellat.ir\nsaman.ir\nparsian-bank.ir\nsaderat.ir\n" +
+            "eitaa.com\nrubika.ir\naparat.com\nfilimo.ir\nnamnak.com\nzoomit.ir\n" +
+            "varzesh3.com\nisna.ir\nirna.ir\ntasnimnews.com\nmehrnews.com\n" +
+            "khabaronline.ir\ntabnak.ir\nfarsnews.ir\nyjc.ir\nsharif.edu\nut.ac.ir\nmodares.ac.ir"
+
+        /** International SNI list */
+        private const val INTL_SNI_LIST =
+            "google.com\nbing.com\ncloudflare.com\namazon.com\nmicrosoft.com\napple.com\nyahoo.com\nwikipedia.org"
+
+        /** Combined: Iranian first, then international */
+        private const val DEFAULT_SNI_LIST = IRAN_SNI_LIST + "\n" + INTL_SNI_LIST
 
         /** Known CDN CIDR ranges — IPs are generated randomly from these */
         private val CDN_RANGES = arrayOf(

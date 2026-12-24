@@ -363,6 +363,24 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("psiphon_nfc_bump", false)
         set(v) = prefs.edit().putBoolean("psiphon_nfc_bump", v).apply()
 
+    /** Heavy restriction mode — optimized for Iran national internet */
+    var psiphonRestrictionMode: Boolean
+        get() = prefs.getBoolean("psiphon_restriction_mode", false)
+        set(v) = prefs.edit().putBoolean("psiphon_restriction_mode", v).apply()
+
+    // ---- Scanner result cache
+    var cachedEdgeIps: String
+        get() = prefs.getString("cached_edge_ips", "") ?: ""
+        set(v) = prefs.edit().putString("cached_edge_ips", v).apply()
+
+    var cachedSniList: String
+        get() = prefs.getString("cached_sni_list", "") ?: ""
+        set(v) = prefs.edit().putString("cached_sni_list", v).apply()
+
+    var scanCacheTime: Long
+        get() = prefs.getLong("scan_cache_time", 0)
+        set(v) = prefs.edit().putLong("scan_cache_time", v).apply()
+
     fun coreOptions() = CoreOptions(
         bypassIran = bypassIran,
         blockAds = blockAds,
