@@ -487,11 +487,36 @@ class SniScannerActivity : BaseActivity() {
 
         /** Iranian domestic domains (CDN-fronted, work during national internet) */
         private const val IRAN_SNI_LIST =
-            "digikala.com\nshaparak.ir\nsnapp.ir\nirancell.ir\nmci.ir\ndivar.ir\n" +
-            "bmi.ir\nbpi.ir\nmellat.ir\nsaman.ir\nparsian-bank.ir\nsaderat.ir\n" +
-            "eitaa.com\nrubika.ir\naparat.com\nfilimo.ir\nnamnak.com\nzoomit.ir\n" +
+            // فروشگاه و خرید
+            "digikala.com\ntorob.com\nbasalam.com\nsnappmarket.com\nemalls.ir\n" +
+            "snapp.ir\ntapsi.ir\ndivar.ir\nsheypoor.com\n" +
+            // بانک‌ها و پرداخت
+            "shaparak.ir\nbmi.ir\nbpi.ir\nmellat.ir\nsaman.ir\nparsian-bank.ir\n" +
+            "saderat.ir\ntejarat-bank.ir\nrefah-bank.ir\npostbank.ir\n" +
+            "keshavarzi.ir\nbnr.ir\nenibank.ir\n" +
+            "sep.ir\nfanap.ir\njibit.ir\n" +
+            // پیام‌رسان‌ها
+            "eitaa.com\nrubika.ir\nbale.ai\nigap.net\ngap.im\nsoroush-plus.ir\n" +
+            // هوش مصنوعی ایرانی
+            "chat.part.ai\nhooshyar.ai\none.ai\n" +
+            // موتور جستجو
+            "parsijoo.ir\nyooz.ir\n" +
+            // ویدیو و سرگرمی
+            "aparat.com\nfilimo.ir\nnamava.ir\ntv.ir\ntelewebion.com\n" +
+            // اخبار و رسانه
             "varzesh3.com\nisna.ir\nirna.ir\ntasnimnews.com\nmehrnews.com\n" +
-            "khabaronline.ir\ntabnak.ir\nfarsnews.ir\nyjc.ir\nsharif.edu\nut.ac.ir\nmodares.ac.ir"
+            "khabaronline.ir\ntabnak.ir\nfarsnews.ir\nyjc.ir\n" +
+            // فروشگاه اپ
+            "myket.ir\ncafebazaar.ir\nanardoni.com\n" +
+            // اپراتور و مخابرات
+            "irancell.ir\nmci.ir\nrightel.ir\nshatel.ir\nasiatech.ir\n" +
+            // سایت‌های دولتی و خدمات
+            "dolat.ir\nepolice.ir\nthmporg.ir\nmyeservices.ir\n" +
+            "enamad.ir\npost.ir\ntic.ir\nsci.org.ir\n" +
+            // تکنولوژی و فناوری
+            "zoomit.ir\nnamnak.com\ndigiato.com\ngadgetnews.net\n" +
+            // دانشگاه
+            "sharif.edu\nut.ac.ir\nmodares.ac.ir\niust.ac.ir\namu.ac.ir"
 
         /** International SNI list */
         private const val INTL_SNI_LIST =
