@@ -495,7 +495,31 @@ class SniScannerActivity : BaseActivity() {
 
         /** International SNI list */
         private const val INTL_SNI_LIST =
-            "google.com\nbing.com\ncloudflare.com\namazon.com\nmicrosoft.com\napple.com\nyahoo.com\nwikipedia.org"
+            // Search & portals
+            "google.com\nbing.com\nyahoo.com\nduckduckgo.com\nwikipedia.org\n" +
+            // Cloud & CDN
+            "cloudflare.com\nfastly.com\nakamai.com\naws.amazon.com\nazure.microsoft.com\n" +
+            "cloud.google.com\ncloudfront.net\n" +
+            // Big tech
+            "microsoft.com\napple.com\namazon.com\n" +
+            // Dev & code
+            "github.com\ngitlab.com\nstackoverflow.com\nnpmjs.com\npypi.org\n" +
+            "docker.com\nbitbucket.org\n" +
+            // Email
+            "gmail.com\noutlook.com\nprotonmail.com\nmail.yahoo.com\nicloud.com\n" +
+            // AI
+            "openai.com\nanthropic.com\nclaude.ai\nchat.openai.com\ngemini.google.com\n" +
+            "huggingface.co\nperplexity.ai\n" +
+            // Social & messaging
+            "twitter.com\nx.com\ninstagram.com\nfacebook.com\nlinkedin.com\n" +
+            "reddit.com\ndiscord.com\nwhatsapp.com\ntelegram.org\nsignal.org\n" +
+            // Video & media
+            "youtube.com\nnetflix.com\nspotify.com\ntwitch.tv\nsoundcloud.com\n" +
+            // News & weather
+            "bbc.com\ncnn.com\nreuters.com\nweather.com\naccuweather.com\n" +
+            // Utility & tools
+            "speedtest.net\nvirustotal.com\narchive.org\nmedium.com\nnotion.so\n" +
+            "zoom.us\nslack.com\ndropbox.com\ndrive.google.com"
 
         /** Combined: Iranian first, then international */
         private const val DEFAULT_SNI_LIST = IRAN_SNI_LIST + "\n" + INTL_SNI_LIST
