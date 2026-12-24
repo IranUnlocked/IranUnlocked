@@ -354,6 +354,8 @@
     <!-- Psiphon Settings -->
     <string name="psiphon_settings_title">تنظیمات Psiphon</string>
     <string name="psiphon_auto_server">سرور خودکار</string>
+    <string name="psiphon_region_section">انتخاب کشور</string>
+    <string name="psiphon_region">کشور سرور</string>
     <string name="psiphon_protocol_section">پروتکل اتصال</string>
     <string name="psiphon_connection_protocol">پروتکل اتصال</string>
     <string name="psiphon_proto_auto">خودکار (پیشنهادی)</string>

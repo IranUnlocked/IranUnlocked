@@ -31,6 +31,12 @@ class PsiphonSettingsActivity : BaseActivity() {
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(16f), dp(4f), dp(24f), dp(24f))
 
+        // ---- Egress Region (Country)
+        box.addView(section(R.string.psiphon_region_section))
+        val regionCard = card()
+        regionCard.addView(choiceRow(R.string.psiphon_region, regionLabel()) { pickRegion() })
+        box.addView(regionCard)
+
         // ---- Connection Protocol
         box.addView(section(R.string.psiphon_protocol_section))
         val proto = card()
@@ -88,6 +94,54 @@ class PsiphonSettingsActivity : BaseActivity() {
         val scroll = ScrollView(this)
         scroll.addView(box)
         setContentView(screen(R.string.psiphon_settings_title, scroll))
+    }
+
+    // ------------------------------------------------------------ region picker
+
+    // Psiphon-supported egress regions
+    private val REGIONS = arrayOf(
+        "" to "خودکار (بهترین عملکرد)",
+        "US" to "🇺🇸 آمریکا",
+        "GB" to "🇬🇧 بریتانیا",
+        "DE" to "🇩🇪 آلمان",
+        "NL" to "🇳🇱 هلند",
+        "FR" to "🇫🇷 فرانسه",
+        "JP" to "🇯🇵 ژاپن",
+        "SG" to "🇸🇬 سنگاپور",
+        "IN" to "🇮🇳 هند",
+        "CA" to "🇨🇦 کانادا",
+        "CH" to "🇨🇭 سوئیس",
+        "SE" to "🇸🇪 سوئد",
+        "ES" to "🇪🇸 اسپانیا",
+        "IT" to "🇮🇹 ایتالیا",
+        "RO" to "🇷🇴 رومانی",
+        "BG" to "🇧🇬 بلغارستان",
+        "HK" to "🇭🇰 هنگ‌کنگ",
+        "AT" to "🇦🇹 اتریش",
+        "CZ" to "🇨🇿 چک",
+        "FI" to "🇫🇮 فنلاند",
+        "NO" to "🇳🇴 نروژ",
+        "DK" to "🇩🇰 دانمارک",
+    )
+
+    private fun regionLabel(): String {
+        val code = store.psiphonRegion
+        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) "خودکار" else code
+    }
+
+    private fun pickRegion() {
+        val labels = REGIONS.map { it.second }.toTypedArray()
+        val codes = REGIONS.map { it.first }.toTypedArray()
+        val current = codes.indexOf(store.psiphonRegion).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle(R.string.psiphon_region)
+            .setSingleChoiceItems(labels, current) { d, i ->
+                d.dismiss()
+                if (store.psiphonRegion != codes[i]) {
+                    store.psiphonRegion = codes[i]
+                    changed = true
+                    recreate()
+                }
+            }.show()
     }
 
     // ------------------------------------------------------------ protocol picker

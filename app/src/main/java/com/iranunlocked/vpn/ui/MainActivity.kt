@@ -503,8 +503,20 @@ class MainActivity : BaseActivity() {
         val p = store.profile(store.selectedId)
         if (store.engine == "psiphon") {
             // Psiphon uses its own server network — show branded card
-            serverFlag.emoji = "🛡️"
-            serverInfo.text = "Psiphon · " + getString(R.string.psiphon_auto_server)
+            val region = store.psiphonRegion
+            val regionMap = mapOf("US" to "🇺🇸", "GB" to "🇬🇧", "DE" to "🇩🇪", "NL" to "🇳🇱",
+                "FR" to "🇫🇷", "JP" to "🇯🇵", "SG" to "🇸🇬", "IN" to "🇮🇳", "CA" to "🇨🇦",
+                "CH" to "🇨🇭", "SE" to "🇸🇪", "ES" to "🇪🇸", "IT" to "🇮🇹", "RO" to "🇷🇴",
+                "BG" to "🇧🇬", "HK" to "🇭🇰", "AT" to "🇦🇹", "CZ" to "🇨🇿", "FI" to "🇫🇮",
+                "NO" to "🇳🇴", "DK" to "🇩🇰")
+            val regionNames = mapOf("US" to "آمریکا", "GB" to "بریتانیا", "DE" to "آلمان",
+                "NL" to "هلند", "FR" to "فرانسه", "JP" to "ژاپن", "SG" to "سنگاپور",
+                "IN" to "هند", "CA" to "کانادا", "CH" to "سوئیس", "SE" to "سوئد",
+                "ES" to "اسپانیا", "IT" to "ایتالیا", "RO" to "رومانی", "BG" to "بلغارستان",
+                "HK" to "هنگ‌کنگ", "AT" to "اتریش", "CZ" to "چک", "FI" to "فنلاند",
+                "NO" to "نروژ", "DK" to "دانمارک")
+            serverFlag.emoji = if (region.isNotEmpty()) regionMap[region] ?: "🛡️" else "🛡️"
+            serverInfo.text = "Psiphon · " + if (region.isNotEmpty()) (regionNames[region] ?: region) else getString(R.string.psiphon_auto_server)
             serverInfo.setTextColor(getColor(0xFFE0A23A.toInt()))
             serverInfo.setShadowLayer(0f, 0f, 0f, 0)
             serverCard.setBackgroundResource(R.drawable.bg_ticket)

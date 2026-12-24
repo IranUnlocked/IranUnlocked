@@ -345,6 +345,11 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("psiphon_net_share", false)
         set(v) = prefs.edit().putBoolean("psiphon_net_share", v).apply()
 
+    /** Psiphon egress region (ISO country code, empty = auto/best performance) */
+    var psiphonRegion: String
+        get() = prefs.getString("psiphon_region", "") ?: ""
+        set(v) = prefs.edit().putString("psiphon_region", v).apply()
+
     /** Enable NFC bump for sharing connection data */
     var psiphonNfcBump: Boolean
         get() = prefs.getBoolean("psiphon_nfc_bump", false)

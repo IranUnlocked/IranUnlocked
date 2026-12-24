@@ -133,6 +133,12 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
             }
         }
 
+        // Egress region (country selection)
+        val region = store.psiphonRegion.trim().uppercase()
+        if (region.isNotEmpty()) {
+            config.put("EgressRegion", region)
+        }
+
         // Network sharing (expose proxy on LAN)
         if (store.psiphonNetworkShare) {
             config.put("ListenInterface", "any")

@@ -235,6 +235,8 @@
     <!-- Psiphon Settings -->
     <string name="psiphon_settings_title">Psiphon Settings</string>
     <string name="psiphon_auto_server">Auto Server</string>
+    <string name="psiphon_region_section">Select Country</string>
+    <string name="psiphon_region">Server Region</string>
     <string name="psiphon_protocol_section">Connection Protocol</string>
     <string name="psiphon_connection_protocol">Connection Protocol</string>
     <string name="psiphon_proto_auto">Auto (Recommended)</string>
