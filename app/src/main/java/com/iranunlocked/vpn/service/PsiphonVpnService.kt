@@ -71,17 +71,17 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
                 val config = buildPsiphonConfig(store)
 
                 // 2. Start Psiphon tunnel (runs local SOCKS + HTTP proxy)
+                Log.i(TAG, "Psiphon config: $config")
+                Log.i(TAG, "Calling Psi.start()...")
                 Psi.start(config, "", "", this, false, false, false)
                 tunnelStarted.set(true)
-
-                // Wait for tunnel to establish (listen for onConnected via notices)
-                // The notice callback will set the ports and update state
-                Log.i(TAG, "Psiphon tunnel starting...")
+                Log.i(TAG, "Psiphon tunnel starting, waiting for notices...")
 
             } catch (e: Throwable) {
-                Log.e(TAG, "Psiphon start failed", e)
+                Log.e(TAG, "Psiphon start failed: ${e.javaClass.name}: ${e.message}", e)
                 tunnelStarted.set(false)
-                VpnState.set(VpnState.Status.STOPPED, "Psiphon", e.message ?: e.javaClass.simpleName)
+                val errMsg = e.message?.take(100) ?: e.javaClass.simpleName
+                VpnState.set(VpnState.Status.STOPPED, "Psiphon", errMsg)
                 stopForegroundCompat()
                 stopSelf()
             }

@@ -500,7 +500,14 @@ class MainActivity : BaseActivity() {
         }
 
         val p = store.profile(store.selectedId)
-        if (store.engine == "psiphon") {
+        // Hide auto-connect and sub-refresh for Psiphon (it has its own servers)
+        val isPsiphon = store.engine == "psiphon"
+        findViewById<View>(R.id.autoFab)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.autoLabel)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.refreshSubFab)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.refreshSubLabel)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
+
+        if (isPsiphon) {
             // Psiphon uses its own server network — show branded card
             val region = store.psiphonRegion
             val regionMap = mapOf("US" to "🇺🇸", "GB" to "🇬🇧", "DE" to "🇩🇪", "NL" to "🇳🇱",
