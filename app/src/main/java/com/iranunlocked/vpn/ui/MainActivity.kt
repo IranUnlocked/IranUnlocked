@@ -741,19 +741,27 @@ class MainActivity : BaseActivity() {
         val p = store.profile(store.selectedId)
         // Hide auto-connect and sub-refresh for Psiphon (it has its own servers)
         val isPsiphon = store.engine == "psiphon"
-        // Smaller connect button for Psiphon to leave room for quick panel
-        val btnSize = Ui.dp(this, if (isPsiphon) 140f else 180f)
-        connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
-
-        // Compact layout for Psiphon: smaller telemetry strip, server card, padding
-        val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-        telemetryStrip?.layoutParams?.height = Ui.dp(this, if (isPsiphon) 48f else 72f)
-        telemetryStrip?.requestLayout()
-
-        val cardPad = Ui.dp(this, if (isPsiphon) 8f else 14f)
-        serverCard.setPadding(cardPad, cardPad, cardPad, cardPad)
-        val flagSize = Ui.dp(this, if (isPsiphon) 28f else 40f)
-        serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
+        // Compact layout only for Psiphon to leave room for quick panel
+        if (isPsiphon) {
+            val btnSize = Ui.dp(this, 140f)
+            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
+            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
+            telemetryStrip?.layoutParams?.height = Ui.dp(this, 48f)
+            telemetryStrip?.requestLayout()
+            serverCard.setPadding(Ui.dp(this, 8f), Ui.dp(this, 8f), Ui.dp(this, 8f), Ui.dp(this, 8f))
+            val flagSize = Ui.dp(this, 28f)
+            serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
+        } else {
+            // Restore default sizes from XML
+            val btnSize = Ui.dp(this, 300f)
+            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
+            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
+            telemetryStrip?.layoutParams?.height = Ui.dp(this, 88f)
+            telemetryStrip?.requestLayout()
+            serverCard.setPadding(Ui.dp(this, 14f), Ui.dp(this, 14f), Ui.dp(this, 14f), Ui.dp(this, 14f))
+            val flagSize = Ui.dp(this, 40f)
+            serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
+        }
 
         findViewById<View>(R.id.autoFab)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
         findViewById<View>(R.id.autoLabel)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
