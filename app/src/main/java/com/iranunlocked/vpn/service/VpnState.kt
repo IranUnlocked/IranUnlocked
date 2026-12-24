@@ -16,6 +16,9 @@ object VpnState {
         private set
     @Volatile var lastError: String? = null
         private set
+    /** Detail line shown under "در حال اتصال" (e.g. which CDN/IP is being tried). */
+    @Volatile var statusDetail: String? = null
+        private set
 
     val running: Boolean get() = status == Status.CONNECTED
 
@@ -38,10 +41,16 @@ object VpnState {
     fun addListener(l: () -> Unit) { listeners.add(l) }
     fun removeListener(l: () -> Unit) { listeners.remove(l) }
 
+    fun setDetail(detail: String?) {
+        statusDetail = detail
+        main.post { listeners.forEach { it() } }
+    }
+
     fun set(s: Status, name: String = profileName, error: String? = null) {
         status = s
         profileName = name
         lastError = error
+        if (s != Status.CONNECTING) statusDetail = null
         if (s == Status.CONNECTED) {
             connectedAt = System.currentTimeMillis()
             val uid = android.os.Process.myUid()

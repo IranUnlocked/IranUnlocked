@@ -180,6 +180,21 @@ class PsiphonVpnService : VpnService() {
                     localHttpPort = data?.optInt("port", 0) ?: 0
                     log("HTTP port: $localHttpPort")
                 }
+                "ConnectingServer" -> {
+                    val region = data?.optString("region", "") ?: ""
+                    val protocol = data?.optString("protocol", "") ?: ""
+                    val detail = if (region.isNotEmpty()) "$protocol · $region" else protocol
+                    if (detail.isNotEmpty()) VpnState.setDetail(detail)
+                }
+                "ActiveTunnel" -> {
+                    val region = data?.optString("serverRegion", "") ?: ""
+                    val protocol = data?.optString("protocol", "") ?: ""
+                    val detail = buildString {
+                        if (protocol.isNotEmpty()) append(protocol)
+                        if (region.isNotEmpty()) { if (isNotEmpty()) append(" · "); append(region.uppercase()) }
+                    }
+                    if (detail.isNotEmpty()) VpnState.setDetail(detail)
+                }
                 "Tunnels" -> {
                     val count = data?.optInt("count", 0) ?: 0
                     log("Tunnels: $count")
@@ -356,18 +371,26 @@ class PsiphonVpnService : VpnService() {
     }
 
     private fun establishVpn() {
-        if (localSocksPort <= 0) return
+        if (localSocksPort <= 0) {
+            logErr("establishVpn: no SOCKS port")
+            return
+        }
         try {
+            log("establishVpn: creating TUN interface...")
             val store = Store.get(this)
             val fd = tun ?: establishTun(store).also { tun = it }
+            log("establishVpn: TUN fd=${fd.fd}")
 
+            log("establishVpn: starting XrayCore bridge to SOCKS=$localSocksPort...")
             val xrayConfig = buildXrayBridgeConfig(localSocksPort, localHttpPort)
             com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, fd.fd)
+            log("establishVpn: XrayCore started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
 
             VpnState.set(VpnState.Status.CONNECTED, "Psiphon")
             goForeground("Psiphon", connected = true)
-            Log.i(TAG, "Psiphon VPN established (SOCKS=$localSocksPort, HTTP=$localHttpPort)")
+            log("✅ VPN established (SOCKS=$localSocksPort, HTTP=$localHttpPort)")
         } catch (e: Throwable) {
+            logErr("❌ VPN establish failed: ${e.javaClass.simpleName}: ${e.message}")
             Log.e(TAG, "VPN establish failed", e)
             VpnState.set(VpnState.Status.STOPPED, "Psiphon", e.message ?: "VPN failed")
             stopTunnel()

@@ -21,6 +21,7 @@ class MainActivity : BaseActivity() {
 
     private lateinit var connectButton: ConnectButton
     private lateinit var statusText: TextView
+    private lateinit var statusDetailText: TextView
     private lateinit var timer: TextView
     private lateinit var errorText: TextView
     private lateinit var downText: TextView
@@ -58,6 +59,7 @@ class MainActivity : BaseActivity() {
 
         connectButton = findViewById(R.id.connectButton)
         statusText = findViewById(R.id.statusText)
+        statusDetailText = findViewById(R.id.statusDetailText)
         timer = findViewById(R.id.timer)
         errorText = findViewById(R.id.errorText)
         downText = findViewById(R.id.downText)
@@ -512,6 +514,15 @@ class MainActivity : BaseActivity() {
                 statusText.setTextColor(getColor(R.color.text_secondary))
             }
         }
+        // Show connection detail under "در حال اتصال"
+        val detail = VpnState.statusDetail
+        if (VpnState.status == VpnState.Status.CONNECTING && detail != null) {
+            statusDetailText.text = detail
+            statusDetailText.visibility = View.VISIBLE
+        } else {
+            statusDetailText.visibility = View.GONE
+        }
+
         val err = VpnState.lastError
         if (VpnState.status == VpnState.Status.STOPPED && err != null) {
             errorText.text = err
