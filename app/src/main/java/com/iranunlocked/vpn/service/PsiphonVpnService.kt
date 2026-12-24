@@ -428,7 +428,8 @@ class PsiphonVpnService : VpnService() {
             "tag": "psiphon-out",
             "protocol": "socks",
             "settings": {
-              "servers": [{"address": "127.0.0.1", "port": $socksPort}]
+              "address": "127.0.0.1",
+              "port": $socksPort
             }
           },{
             "tag": "direct",
