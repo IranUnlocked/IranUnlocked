@@ -10,7 +10,9 @@
 # applicationInfo.nativeLibraryDir and execs it as a subprocess.
 set -euo pipefail
 
-OUT="${1:?usage: build-psiphon-cli.sh <output-dir>}"
+OUT_ARG="${1:?usage: build-psiphon-cli.sh <output-dir>}"
+mkdir -p "$OUT_ARG"
+OUT="$(cd "$OUT_ARG" && pwd)"
 PSIPHON_REPO="https://github.com/Psiphon-Labs/psiphon-tunnel-core.git"
 
 echo "=== Building Psiphon ConsoleClient for Android ==="
@@ -39,8 +41,6 @@ fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-
-mkdir -p "$OUT"
 
 # Clone psiphon-tunnel-core (shallow, master branch — tags don't work with go modules)
 echo "Cloning psiphon-tunnel-core..."
