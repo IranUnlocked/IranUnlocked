@@ -204,8 +204,25 @@ class PsiphonVpnService : VpnService() {
     private fun buildPsiphonConfig(store: Store): String {
         val config = JSONObject()
 
-        config.put("PropagationChannelId", "24BCA4EE20BEB92C")
-        config.put("SponsorId", "721AE60D76700F5A")
+        config.put("PropagationChannelId", "FFFFFFFFFFFFFFFF")
+        config.put("SponsorId", "FFFFFFFFFFFFFFFF")
+
+        // Remote server list — allows ConsoleClient to fetch server entries
+        config.put("RemoteServerListUrl", "https://s3.amazonaws.com//psiphon/web/mjr4-p23r-puwl/server_list_compressed")
+        config.put("RemoteServerListDownloadFilename", "remote_server_list")
+        config.put("RemoteServerListSignaturePublicKey",
+            "MIICIDANBgkqhkiG9w0BAQEFAAOCAg0AMIICCAKCAgEAt7Ls+/39r+T6zNW7GiVpJfzq" +
+            "/xvL9SBH5rIFnk0RXYEYavax3WS6HOD35eTAqn8AniOwiH+DOkvgSKF2caqk/y1dfq47" +
+            "Pdymtwzp9ikpB1C5OfAysXzBiwVJlCdajBKvBZDerV1cMvRzCKvKwRmvDmHgphQQ7WfXI" +
+            "GbRbmmk6opMBh3roE42KcotLFtqp0RRwLtcBRNtCdsrVsjiI1Lqz/lH+T61sGjSjQ3CH" +
+            "MuZYSQJZo/KrvzgQXpkaCTdbObxHqb6/+i1qaVOfEsvjoiyzTxJADvSytVtcTjijhPEV6" +
+            "XskJVHE1Zgl+7rATr/pDQkw6DPCNBS1+Y6fy7GstZALQXwEDN/qhQI9kWkHijT8ns+i1" +
+            "vGg00Mk/6J75arLhqcodWsdeG/M/moWgqQAnlZAGVtJI1OgeF5fsPpXu4kctOfuZlGjVZ" +
+            "XQNw34aOzm8r8S0eVZitPlbhcPiR4gT/aSMz/wd8lZlzZYsje/Jr8u/YtlwjjreZrGRm" +
+            "G8KMOzukV3lLmMppXFMvl4bxv6YFEmIuTsOhbLTwFgh7KYNjodLj/LsqRVfwz31PgWQFT" +
+            "EPICV7GCvgVlPRxnofqKSjgTWI4mxDhBpVcATvaoBl1L/6WLbFvBsoAUBItWwctO2xalK" +
+            "xF5szhGm8lccoc5MZr8kfE0uxMgsxz4er68iCID+rsCAQM="
+        )
 
         val dataDir = File(filesDir, "psiphon_data").apply { mkdirs() }
         config.put("DataRootDirectory", dataDir.absolutePath)
