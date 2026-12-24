@@ -7,36 +7,38 @@ import android.net.VpnService
 import android.os.Build
 import com.iranunlocked.vpn.data.Store
 
-/** Starts/stops the right VPN service (Xray or OpenVPN) for the selected server. */
+/** Starts/stops the right VPN service for the selected engine/server. */
 object Tunnel {
+
+    private fun stopAll(ctx: Context) {
+        stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)
+        stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
+        stopService(ctx, PsiphonVpnService::class.java, PsiphonVpnService.ACTION_STOP)
+        stopService(ctx, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+    }
 
     fun start(ctx: Context) {
         val store = Store.get(ctx)
         val p = store.profile(store.selectedId)
+        stopAll(ctx)
         when {
+            store.engine == "aether" -> {
+                launch(ctx, Intent(ctx, AetherVpnService::class.java).setAction(AetherVpnService.ACTION_START))
+            }
             store.engine == "psiphon" -> {
-                stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)
-                stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
-                stopService(ctx, PsiphonVpnService::class.java, PsiphonVpnService.ACTION_STOP)
                 launch(ctx, Intent(ctx, PsiphonVpnService::class.java).setAction(PsiphonVpnService.ACTION_START))
             }
             p?.isOpenVpn == true -> {
-                stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)
-                stopService(ctx, PsiphonVpnService::class.java, PsiphonVpnService.ACTION_STOP)
                 launch(ctx, Intent(ctx, OpenVpnService::class.java).setAction(OpenVpnService.ACTION_START))
             }
             else -> {
-                stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
-                stopService(ctx, PsiphonVpnService::class.java, PsiphonVpnService.ACTION_STOP)
                 launch(ctx, Intent(ctx, XrayVpnService::class.java).setAction(XrayVpnService.ACTION_START))
             }
         }
     }
 
     fun stop(ctx: Context) {
-        stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)
-        stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
-        stopService(ctx, PsiphonVpnService::class.java, PsiphonVpnService.ACTION_STOP)
+        stopAll(ctx)
     }
 
     private fun launch(ctx: Context, i: Intent) {
@@ -49,6 +51,7 @@ object Tunnel {
             XrayVpnService::class.java -> XrayVpnService.running
             OpenVpnService::class.java -> OpenVpnService.running
             PsiphonVpnService::class.java -> PsiphonVpnService.running
+            AetherVpnService::class.java -> AetherVpnService.running
             else -> false
         }
         if (!running) return

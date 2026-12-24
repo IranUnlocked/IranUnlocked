@@ -421,4 +421,21 @@
     <string name="hours_ago">%d ساعت پیش</string>
     <string name="rescan">اسکن مجدد</string>
     <string name="enable">فعال</string>
+
+    <!-- Aether Core -->
+    <string name="aether_mode">حالت اتصال</string>
+    <string name="aether_mode_masque_desc">سریع‌ترین، HTTP/3 QUIC</string>
+    <string name="aether_mode_gool_desc">WireGuard از طریق MASQUE با NAT64</string>
+    <string name="aether_mode_mim_desc">MASQUE دوبل، سخت‌ترین تشخیص</string>
+    <string name="aether_scan">حالت اسکن</string>
+    <string name="aether_scan_balanced">متعادل</string>
+    <string name="aether_scan_thorough">دقیق</string>
+    <string name="aether_scan_turbo_desc">سریع‌ترین اتصال</string>
+    <string name="aether_scan_balanced_desc">تعادل سرعت و پایداری</string>
+    <string name="aether_scan_thorough_desc">بررسی دقیق‌تر endpoint ها</string>
+    <string name="aether_scan_stealth_desc">پنهان‌کاری بیشتر</string>
+    <string name="aether_scan_ironclad_desc">امن‌ترین، کندترین</string>
+    <string name="aether_force_h2">اجبار HTTP/2 (وقتی UDP مسدود است)</string>
+    <string name="aether_noise">پروفایل ضد DPI</string>
+    <string name="aether_noise_none">خاموش</string>
 </resources>

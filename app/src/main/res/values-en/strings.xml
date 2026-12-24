@@ -302,4 +302,21 @@
     <string name="hours_ago">%d hours ago</string>
     <string name="rescan">Rescan</string>
     <string name="enable">Enable</string>
+
+    <!-- Aether Core -->
+    <string name="aether_mode">Connection Mode</string>
+    <string name="aether_mode_masque_desc">Fastest, HTTP/3 QUIC</string>
+    <string name="aether_mode_gool_desc">WireGuard over MASQUE with NAT64</string>
+    <string name="aether_mode_mim_desc">Double MASQUE, hardest to detect</string>
+    <string name="aether_scan">Scan Mode</string>
+    <string name="aether_scan_balanced">Balanced</string>
+    <string name="aether_scan_thorough">Thorough</string>
+    <string name="aether_scan_turbo_desc">Fastest connection</string>
+    <string name="aether_scan_balanced_desc">Balance of speed and stability</string>
+    <string name="aether_scan_thorough_desc">More thorough endpoint check</string>
+    <string name="aether_scan_stealth_desc">More stealth</string>
+    <string name="aether_scan_ironclad_desc">Most secure, slowest</string>
+    <string name="aether_force_h2">Force HTTP/2 (when UDP is blocked)</string>
+    <string name="aether_noise">Anti-DPI Profile</string>
+    <string name="aether_noise_none">Off</string>
 </resources>

@@ -38,6 +38,7 @@ class MainActivity : BaseActivity() {
     private var pingSection: View? = null
     private var pingDivider: View? = null
     private var psiphonQuickPanel: LinearLayout? = null
+    private var aetherQuickPanel: LinearLayout? = null
     private lateinit var activationText: TextView
     private lateinit var activationIcon: ImageView
     private var protocolText: TextView? = null
@@ -80,6 +81,7 @@ class MainActivity : BaseActivity() {
         pingSection = findViewById(R.id.pingSection)
         pingDivider = findViewById(R.id.pingDivider)
         psiphonQuickPanel = findViewById(R.id.psiphonQuickPanel)
+        aetherQuickPanel = findViewById(R.id.aetherQuickPanel)
         downWater?.setWater(getColor(R.color.download))
         upWater?.setWater(getColor(R.color.upload))
         activationText = findViewById(R.id.activationText)
@@ -474,6 +476,127 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    // ------------------------------------------------------------ Aether quick panel
+
+    private var aetherPanelBuilt = false
+
+    private fun buildAetherQuickPanel() {
+        val panel = aetherQuickPanel ?: return
+        if (aetherPanelBuilt) return
+        aetherPanelBuilt = true
+        panel.removeAllViews()
+        val d = resources.displayMetrics.density
+
+        // ---- Mode selector chip
+        fun modeLabel(): String = when (store.aetherMode) {
+            "gool" -> "Gool"
+            "mim" -> "MiM"
+            else -> "MASQUE"
+        }
+        panel.addView(quickChip("⚡  " + getString(R.string.aether_mode) + ": " + modeLabel()) {
+            pickAetherMode()
+        })
+
+        // ---- Scan mode selector
+        fun scanLabel(): String = when (store.aetherScanMode) {
+            "turbo" -> "Turbo"
+            "thorough" -> getString(R.string.aether_scan_thorough)
+            "stealth" -> "Stealth"
+            "ironclad" -> "Ironclad"
+            else -> getString(R.string.aether_scan_balanced)
+        }
+        panel.addView(quickChip("🔍  " + getString(R.string.aether_scan) + ": " + scanLabel()) {
+            pickAetherScanMode()
+        })
+
+        // ---- Force H2 toggle (for when UDP/QUIC is blocked)
+        val h2Switch = android.widget.Switch(this).apply {
+            text = getString(R.string.aether_force_h2)
+            setTextColor(0xFFCCCCCC.toInt())
+            textSize = 13f
+            isChecked = store.aetherForceH2
+            setOnCheckedChangeListener { _, c ->
+                store.aetherForceH2 = c
+            }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = (4 * d).toInt()
+            layoutParams = lp
+        }
+        panel.addView(h2Switch)
+
+        // ---- Noise profile chip
+        fun noiseLabel(): String = when (store.aetherNoiseProfile) {
+            "none" -> getString(R.string.aether_noise_none)
+            "iran" -> "Iran"
+            else -> "Firewall"
+        }
+        panel.addView(quickChip("🛡️  " + getString(R.string.aether_noise) + ": " + noiseLabel()) {
+            pickAetherNoise()
+        })
+    }
+
+    private fun pickAetherMode() {
+        val modes = arrayOf(
+            "masque" to "MASQUE — " + getString(R.string.aether_mode_masque_desc),
+            "gool" to "Gool — " + getString(R.string.aether_mode_gool_desc),
+            "mim" to "MiM — " + getString(R.string.aether_mode_mim_desc)
+        )
+        val labels = modes.map { it.second }.toTypedArray()
+        val codes = modes.map { it.first }.toTypedArray()
+        val current = codes.indexOf(store.aetherMode).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.aether_mode))
+            .setSingleChoiceItems(labels, current) { d, i ->
+                store.aetherMode = codes[i]
+                aetherPanelBuilt = false
+                renderState()
+                d.dismiss()
+            }.show()
+    }
+
+    private fun pickAetherScanMode() {
+        val modes = arrayOf(
+            "turbo" to "Turbo — " + getString(R.string.aether_scan_turbo_desc),
+            "balanced" to getString(R.string.aether_scan_balanced) + " — " + getString(R.string.aether_scan_balanced_desc),
+            "thorough" to getString(R.string.aether_scan_thorough) + " — " + getString(R.string.aether_scan_thorough_desc),
+            "stealth" to "Stealth — " + getString(R.string.aether_scan_stealth_desc),
+            "ironclad" to "Ironclad — " + getString(R.string.aether_scan_ironclad_desc)
+        )
+        val labels = modes.map { it.second }.toTypedArray()
+        val codes = modes.map { it.first }.toTypedArray()
+        val current = codes.indexOf(store.aetherScanMode).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.aether_scan))
+            .setSingleChoiceItems(labels, current) { d, i ->
+                store.aetherScanMode = codes[i]
+                aetherPanelBuilt = false
+                renderState()
+                d.dismiss()
+            }.show()
+    }
+
+    private fun pickAetherNoise() {
+        val modes = arrayOf(
+            "none" to getString(R.string.aether_noise_none),
+            "firewall" to "Firewall",
+            "iran" to "Iran"
+        )
+        val labels = modes.map { it.second }.toTypedArray()
+        val codes = modes.map { it.first }.toTypedArray()
+        val current = codes.indexOf(store.aetherNoiseProfile).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.aether_noise))
+            .setSingleChoiceItems(labels, current) { d, i ->
+                store.aetherNoiseProfile = codes[i]
+                aetherPanelBuilt = false
+                renderState()
+                d.dismiss()
+            }.show()
+    }
+
+    // ------------------------------------------------------------ Psiphon helpers
+
     private fun protocolLabel(): String {
         return when (store.psiphonProtocol) {
             "FRONTED-MEEK-CDN-OSSH" -> "CDN-OSSH"
@@ -569,6 +692,7 @@ class MainActivity : BaseActivity() {
         protocolText?.text = when (store.engine) {
             "openvpn" -> "OpenVPN"
             "psiphon" -> "Psiphon"
+            "aether" -> "Aether"
             else -> "V2Ray"
         }
     }
@@ -579,6 +703,7 @@ class MainActivity : BaseActivity() {
             SheetItem(R.drawable.ic_shield_check, 0xFF5BA6EE.toInt(), "V2Ray", null) { switchEngine("v2ray") },
             SheetItem(R.drawable.ic_shield_check, 0xFF43C49E.toInt(), "OpenVPN", null) { switchEngine("openvpn") },
             SheetItem(R.drawable.ic_shield_check, 0xFFE0A23A.toInt(), "Psiphon", null) { switchEngine("psiphon") },
+            SheetItem(R.drawable.ic_shield_check, 0xFFCF6EF0.toInt(), "Aether (WARP)", null) { switchEngine("aether") },
         ))
     }
 
@@ -739,10 +864,12 @@ class MainActivity : BaseActivity() {
         }
 
         val p = store.profile(store.selectedId)
-        // Hide auto-connect and sub-refresh for Psiphon (it has its own servers)
+        // Hide auto-connect and sub-refresh for Psiphon/Aether (they have their own servers)
         val isPsiphon = store.engine == "psiphon"
-        // Compact layout only for Psiphon to leave room for quick panel
-        if (isPsiphon) {
+        val isAether = store.engine == "aether"
+        val isServerless = isPsiphon || isAether
+        // Compact layout for Psiphon/Aether to leave room for quick panel
+        if (isServerless) {
             val btnSize = Ui.dp(this, 140f)
             connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
             val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
@@ -763,12 +890,25 @@ class MainActivity : BaseActivity() {
             serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
         }
 
-        findViewById<View>(R.id.autoFab)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.autoLabel)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.refreshSubFab)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.refreshSubLabel)?.visibility = if (isPsiphon) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.autoFab)?.visibility = if (isServerless) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.autoLabel)?.visibility = if (isServerless) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.refreshSubFab)?.visibility = if (isServerless) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.refreshSubLabel)?.visibility = if (isServerless) View.GONE else View.VISIBLE
 
-        if (isPsiphon) {
+        if (isAether) {
+            // Aether uses Cloudflare WARP — show branded card
+            val modeLabel = when (store.aetherMode) {
+                "gool" -> "Gool (WG+MASQUE)"
+                "mim" -> "MiM (MASQUE²)"
+                else -> "MASQUE"
+            }
+            serverFlag.emoji = "⚡"
+            serverInfo.text = "Aether · $modeLabel"
+            serverInfo.setTextColor(0xFFCF6EF0.toInt())
+            serverInfo.setShadowLayer(0f, 0f, 0f, 0)
+            serverCard.setBackgroundResource(R.drawable.bg_ticket)
+            buildAetherQuickPanel()
+        } else if (isPsiphon) {
             // Psiphon uses its own server network — show branded card
             val region = store.psiphonRegion
             val regionMap = mapOf("US" to "🇺🇸", "GB" to "🇬🇧", "DE" to "🇩🇪", "NL" to "🇳🇱",
@@ -801,8 +941,8 @@ class MainActivity : BaseActivity() {
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
             tintServerCard(code)
         }
-        // Ping: show for V2Ray/OpenVPN, hide for Psiphon
-        val showPing = !isPsiphon
+        // Ping: show for V2Ray/OpenVPN, hide for Psiphon/Aether
+        val showPing = !isServerless
         pingSection?.visibility = if (showPing) View.VISIBLE else View.GONE
         pingDivider?.visibility = if (showPing) View.VISIBLE else View.GONE
         if (showPing) {
@@ -828,10 +968,12 @@ class MainActivity : BaseActivity() {
                 })
             }
         }
-        // Toggle the ScrollView wrapper, not just the panel
+        // Toggle the ScrollView wrapper for quick panels
         val psiphonScroll = findViewById<View>(R.id.psiphonQuickScroll)
         psiphonScroll?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         psiphonQuickPanel?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
+        val aetherScroll = findViewById<View>(R.id.aetherQuickScroll)
+        aetherScroll?.visibility = if (isAether) View.VISIBLE else View.GONE
         renderActivation()
         renderProtocol()
         renderTicker()

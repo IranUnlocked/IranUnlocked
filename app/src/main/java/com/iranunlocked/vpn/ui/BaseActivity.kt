@@ -138,8 +138,8 @@ abstract class BaseActivity : Activity() {
     }
 
     private fun doConnect() {
-        // Psiphon engine uses its own servers — no profile needed
-        if (store.engine == "psiphon") {
+        // Aether and Psiphon engines use their own servers — no profile needed
+        if (store.engine == "aether" || store.engine == "psiphon") {
             val prepare = VpnService.prepare(this)
             if (prepare != null) {
                 pendingConnect = true

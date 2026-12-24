@@ -1,0 +1,419 @@
+package com.iranunlocked.vpn.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import com.iranunlocked.vpn.R
+import com.iranunlocked.vpn.data.Store
+import com.iranunlocked.vpn.ui.MainActivity
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * VPN service that runs Aether Core as a subprocess.
+ *
+ * Aether is a Rust-based anti-censorship engine that tunnels traffic through
+ * Cloudflare WARP via MASQUE (HTTP/3 QUIC or HTTP/2), WireGuard, or nested
+ * combinations.  The binary serves a local SOCKS5 proxy on 127.0.0.1:1819.
+ * We route device traffic through Xray TUN → Aether SOCKS5.
+ *
+ * Three user-facing modes:
+ *   • MASQUE  — fastest, HTTP/3 QUIC (or HTTP/2 fallback)
+ *   • Gool   — WireGuard-over-MASQUE with NAT64 foreign exit
+ *   • MiM    — MASQUE-in-MASQUE, double encryption
+ */
+class AetherVpnService : VpnService() {
+
+    @Volatile private var tun: ParcelFileDescriptor? = null
+    @Volatile private var stopping = false
+    @Volatile private var aetherProcess: Process? = null
+    private val tunnelStarted = AtomicBoolean(false)
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.iranunlocked.vpn.ui.LocaleHelper.wrap(newBase))
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopTunnel()
+                return START_NOT_STICKY
+            }
+            else -> startTunnel()
+        }
+        return START_STICKY
+    }
+
+    // ---------------------------------------------------------------- tunnel lifecycle
+
+    private fun startTunnel() {
+        val store = Store.get(this)
+        goForeground("Aether", connected = false)
+        VpnState.set(VpnState.Status.CONNECTING, "Aether")
+        stopping = false
+
+        worker.execute {
+            try {
+                // 1. Find the Aether binary (bundled as libaether.so)
+                val binary = findAetherBinary()
+                if (binary == null) {
+                    logErr("Aether binary not found")
+                    VpnState.set(VpnState.Status.STOPPED, "Aether", "Binary missing")
+                    stopForegroundCompat()
+                    stopSelf()
+                    return@execute
+                }
+                log("Found binary: ${binary.absolutePath}")
+
+                // 2. Build command line based on selected mode
+                val cmd = buildCommand(binary, store)
+                log("Command: ${cmd.joinToString(" ")}")
+
+                // 3. Start Aether subprocess
+                log("Starting Aether subprocess...")
+                val pb = ProcessBuilder(cmd)
+                    .redirectErrorStream(true)
+                pb.environment()["HOME"] = filesDir.absolutePath
+                // Non-interactive mode — skip prompts
+                pb.environment()["AETHER_SCAN"] = store.aetherScanMode
+                val proc = pb.start()
+                aetherProcess = proc
+                tunnelStarted.set(true)
+
+                // 4. Read combined stdout+stderr for status messages
+                val reader = BufferedReader(InputStreamReader(proc.inputStream))
+                var socksReady = false
+                while (!stopping) {
+                    val line = reader.readLine() ?: break
+                    log("aether: ${line.take(300)}")
+                    handleOutput(line)
+
+                    // Once we see SOCKS proxy is ready, establish VPN
+                    if (!socksReady && isProxyReady(line)) {
+                        socksReady = true
+                        Thread({ establishVpn(store) }, "aether-vpn").start()
+                    }
+                }
+
+                // Process exited
+                val exit = try { proc.waitFor() } catch (_: Exception) { -1 }
+                log("Aether process exited with code $exit")
+                if (!stopping) {
+                    logErr("Aether exited unexpectedly (code $exit)")
+                    main.post { stopTunnel() }
+                }
+
+            } catch (e: Throwable) {
+                val errMsg = "${e.javaClass.name}: ${e.message}"
+                Log.e(TAG, "Aether start failed: $errMsg", e)
+                logErr("Start failed: $errMsg")
+                tunnelStarted.set(false)
+                VpnState.set(VpnState.Status.STOPPED, "Aether", e.message?.take(100) ?: e.javaClass.simpleName)
+                stopForegroundCompat()
+                stopSelf()
+            }
+        }
+    }
+
+    /**
+     * Find the Aether binary bundled as a native lib.
+     * Android extracts it to applicationInfo.nativeLibraryDir.
+     */
+    private fun findAetherBinary(): File? {
+        val nativeDir = applicationInfo.nativeLibraryDir
+        val binary = File(nativeDir, "libaether.so")
+        if (binary.exists() && binary.canExecute()) return binary
+
+        if (binary.exists()) {
+            binary.setExecutable(true)
+            if (binary.canExecute()) return binary
+        }
+
+        // Fallback: check in app files
+        val fallback = File(filesDir, "aether")
+        if (fallback.exists() && fallback.canExecute()) return fallback
+
+        log("Binary not at $binary")
+        return null
+    }
+
+    /**
+     * Build the command line for Aether based on user-selected mode.
+     *
+     * Modes:
+     *   masque → --masque -4 --scan <scanMode> --bind 127.0.0.1:1819
+     *   gool   → --gool -4 --scan <scanMode> --bind 127.0.0.1:1819
+     *   mim    → --mim -4 --scan <scanMode> --bind 127.0.0.1:1819
+     */
+    private fun buildCommand(binary: File, store: Store): List<String> {
+        val cmd = mutableListOf(binary.absolutePath)
+
+        when (store.aetherMode) {
+            "gool" -> cmd.add("--gool")
+            "mim" -> cmd.add("--mim")
+            else -> cmd.add("--masque")
+        }
+
+        // IPv4
+        cmd.add("-4")
+
+        // Scan mode for endpoint discovery
+        cmd.add("--scan")
+        cmd.add(store.aetherScanMode)
+
+        // Bind SOCKS5 proxy
+        cmd.add("--bind")
+        cmd.add("$SOCKS_HOST:$SOCKS_PORT")
+
+        // Anti-DPI noise profile if set
+        val noise = store.aetherNoiseProfile
+        if (noise.isNotEmpty() && noise != "none") {
+            cmd.add("--noize")
+            cmd.add(noise)
+        }
+
+        // HTTP/2 fallback if QUIC is blocked
+        if (store.aetherForceH2) {
+            cmd.add("--h2")
+        }
+
+        return cmd
+    }
+
+    /**
+     * Check if Aether has started the SOCKS5 proxy.
+     * Aether prints a line when the proxy is ready.
+     */
+    private fun isProxyReady(line: String): Boolean {
+        val l = line.lowercase()
+        return l.contains("socks") && (l.contains("listening") || l.contains("ready") || l.contains("1819")) ||
+            l.contains("proxy ready") ||
+            l.contains("serving") && l.contains("1819")
+    }
+
+    private fun handleOutput(line: String) {
+        val l = line.lowercase()
+        when {
+            l.contains("endpoint") && l.contains("found") -> {
+                VpnState.setDetail("Endpoint found")
+            }
+            l.contains("connected") && l.contains("warp") -> {
+                VpnState.setDetail("WARP connected")
+            }
+            l.contains("scan") && l.contains("start") -> {
+                VpnState.setDetail("Scanning endpoints...")
+            }
+            l.contains("error") || l.contains("fatal") -> {
+                logErr("Aether error: ${line.take(200)}")
+            }
+        }
+    }
+
+    private fun establishVpn(store: Store) {
+        try {
+            log("establishVpn: creating TUN interface...")
+            val fd = tun ?: establishTun(store).also { tun = it }
+            log("establishVpn: TUN fd=${fd.fd}")
+
+            log("establishVpn: starting XrayCore bridge to SOCKS=$SOCKS_PORT...")
+            val xrayConfig = buildXrayBridgeConfig()
+            com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, fd.fd)
+            log("establishVpn: XrayCore started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
+
+            val modeLabel = when (store.aetherMode) {
+                "gool" -> "Gool"
+                "mim" -> "MiM"
+                else -> "MASQUE"
+            }
+            VpnState.set(VpnState.Status.CONNECTED, "Aether")
+            VpnState.setDetail(modeLabel)
+            goForeground("Aether · $modeLabel", connected = true)
+            log("✅ VPN established (Aether $modeLabel, SOCKS=$SOCKS_HOST:$SOCKS_PORT)")
+        } catch (e: Throwable) {
+            logErr("❌ VPN establish failed: ${e.javaClass.simpleName}: ${e.message}")
+            Log.e(TAG, "VPN establish failed", e)
+            VpnState.set(VpnState.Status.STOPPED, "Aether", e.message ?: "VPN failed")
+            stopTunnel()
+        }
+    }
+
+    private fun establishTun(store: Store): ParcelFileDescriptor {
+        val builder = Builder()
+            .setSession("Aether")
+            .setMtu(1500)
+            .addAddress("10.10.14.1", 30)
+            .addRoute("0.0.0.0", 0)
+            .addDnsServer("1.1.1.1")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
+        Tunnel.applyPerApp(builder, this)
+        builder.setConfigureIntent(
+            PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        )
+        return builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
+    }
+
+    private fun buildXrayBridgeConfig(): String {
+        return """
+        {
+          "log": {"loglevel": "warning"},
+          "dns": {
+            "hosts": {"localhost": "127.0.0.1"},
+            "servers": ["localhost"],
+            "queryStrategy": "UseIPv4",
+            "disableFallback": true
+          },
+          "inbounds": [{
+            "tag": "tun-in",
+            "protocol": "tun",
+            "settings": {"name": "xray0", "MTU": 1500, "userLevel": 8},
+            "sniffing": {"enabled": true, "destOverride": ["http","tls"], "routeOnly": true}
+          }],
+          "outbounds": [{
+            "tag": "aether-out",
+            "protocol": "socks",
+            "settings": {
+              "address": "$SOCKS_HOST",
+              "port": $SOCKS_PORT
+            }
+          },{
+            "tag": "direct",
+            "protocol": "freedom",
+            "settings": {"domainStrategy": "UseIPv4"}
+          },{
+            "tag": "dns-out",
+            "protocol": "dns"
+          }],
+          "routing": {
+            "domainStrategy": "AsIs",
+            "rules": [
+              {"type": "field", "ip": ["geoip:private"], "outboundTag": "direct"},
+              {"type": "field", "port": "53", "network": "udp", "outboundTag": "aether-out"},
+              {"type": "field", "port": "0-65535", "outboundTag": "aether-out"}
+            ]
+          }
+        }
+        """.trimIndent()
+    }
+
+    private fun stopTunnel() {
+        stopping = true
+        VpnState.set(VpnState.Status.STOPPED)
+        stopForegroundCompat()
+        worker.execute {
+            // Stop Xray bridge
+            try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+            // Stop Aether subprocess
+            if (tunnelStarted.getAndSet(false)) {
+                try {
+                    aetherProcess?.destroy()
+                    aetherProcess?.waitFor()
+                } catch (_: Exception) {}
+                aetherProcess = null
+            }
+            closeTun()
+            VpnState.set(VpnState.Status.STOPPED)
+            main.post { stopForegroundCompat(); stopSelf() }
+        }
+    }
+
+    private fun closeTun() {
+        try { tun?.close() } catch (_: Exception) {}
+        tun = null
+    }
+
+    override fun onRevoke() { stopTunnel() }
+
+    override fun onDestroy() {
+        stopping = true
+        worker.execute {
+            try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+            if (tunnelStarted.getAndSet(false)) {
+                try { aetherProcess?.destroyForcibly() } catch (_: Exception) {}
+                aetherProcess = null
+            }
+            closeTun()
+        }
+        worker.shutdown()
+        running = false
+        if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- notification
+
+    private fun goForeground(name: String, connected: Boolean) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, AetherVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        @Suppress("DEPRECATION")
+        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
+        else Notification.Builder(this)
+        val n = b.setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(getString(if (connected) R.string.connected else R.string.connecting))
+            .setContentText(name)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.disconnect), stop).build())
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+        else @Suppress("DEPRECATION") stopForeground(true)
+    }
+
+    // ---------------------------------------------------------------- in-app logging
+
+    private fun log(msg: String) {
+        Log.i(TAG, msg)
+        com.iranunlocked.vpn.ui.LogActivity.append("[AETHER] $msg")
+    }
+
+    private fun logErr(msg: String) {
+        Log.e(TAG, msg)
+        com.iranunlocked.vpn.ui.LogActivity.appendError("[AETHER] $msg")
+    }
+
+    companion object {
+        private const val TAG = "AetherVpnService"
+        private const val CHANNEL = "vpn"
+        private const val NOTIF_ID = 1
+        private const val SOCKS_HOST = "127.0.0.1"
+        private const val SOCKS_PORT = 1819
+        @Volatile var running = false
+        const val ACTION_START = "com.iranunlocked.vpn.AETHER_START"
+        const val ACTION_STOP = "com.iranunlocked.vpn.AETHER_STOP"
+    }
+}

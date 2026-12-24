@@ -271,6 +271,25 @@
                     android:padding="10dp" />
             </ScrollView>
 
+            <!-- Aether quick settings (visible only when Aether is selected) -->
+            <ScrollView
+                android:id="@+id/aetherQuickScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_card"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/aetherQuickPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="10dp" />
+            </ScrollView>
+
             <!-- footer: auto-connect (left) | spacer | refresh sub (right) -->
             <LinearLayout
                 android:layout_width="match_parent"

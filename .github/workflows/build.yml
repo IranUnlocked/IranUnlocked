@@ -69,8 +69,37 @@ jobs:
           name: psiphon-cli
           path: psiphon-cli-out
 
+  aether-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install CMake
+        run: sudo apt-get update && sudo apt-get install -y cmake
+
+      - name: Restore Aether cache
+        id: aether-cache
+        uses: actions/cache@v4
+        with:
+          path: aether-out
+          key: aether-core-${{ hashFiles('scripts/build-aether.sh') }}
+
+      - name: Build Aether for Android
+        if: steps.aether-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-aether.sh aether-out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aether-core
+          path: aether-out
+
   build:
-    needs: [openvpn-native, psiphon-cli]
+    needs: [openvpn-native, psiphon-cli, aether-core]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -99,6 +128,12 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: psiphon-cli
+          path: app/src/main/jniLibs
+
+      - name: Get Aether Core binary
+        uses: actions/download-artifact@v8
+        with:
+          name: aether-core
           path: app/src/main/jniLibs
 
       - name: Download Xray core (libv2ray.aar) and geo files

@@ -112,6 +112,7 @@ class Store private constructor(private val ctx: Context) {
     private fun selectedKey(e: String) = when (e) {
         "openvpn" -> "selected_ovpn"
         "psiphon" -> "selected_psiphon"
+        "aether" -> "selected_aether"
         else -> "selected"
     }
 
@@ -120,6 +121,7 @@ class Store private constructor(private val ctx: Context) {
         when (engine) {
             "openvpn" -> it.isOpenVpn
             "psiphon" -> it.protocol == "psiphon"
+            "aether" -> false // Aether uses its own servers (WARP), no profiles needed
             else -> !it.isOpenVpn && it.protocol != "psiphon"
         }
     }
@@ -367,6 +369,28 @@ class Store private constructor(private val ctx: Context) {
     var psiphonRestrictionMode: Boolean
         get() = prefs.getBoolean("psiphon_restriction_mode", false)
         set(v) = prefs.edit().putBoolean("psiphon_restriction_mode", v).apply()
+
+    // ------------------------------------------------------------ Aether Core settings
+
+    /** Aether connection mode: masque, gool, mim */
+    var aetherMode: String
+        get() = prefs.getString("aether_mode", "masque") ?: "masque"
+        set(v) = prefs.edit().putString("aether_mode", v).apply()
+
+    /** Aether endpoint scan mode: turbo, balanced, thorough, stealth, ironclad */
+    var aetherScanMode: String
+        get() = prefs.getString("aether_scan", "balanced") ?: "balanced"
+        set(v) = prefs.edit().putString("aether_scan", v).apply()
+
+    /** Anti-DPI noise profile: none, firewall, iran */
+    var aetherNoiseProfile: String
+        get() = prefs.getString("aether_noise", "firewall") ?: "firewall"
+        set(v) = prefs.edit().putString("aether_noise", v).apply()
+
+    /** Force HTTP/2 instead of QUIC (when UDP is blocked) */
+    var aetherForceH2: Boolean
+        get() = prefs.getBoolean("aether_h2", false)
+        set(v) = prefs.edit().putBoolean("aether_h2", v).apply()
 
     // ---- Scanner result cache
     var cachedEdgeIps: String
