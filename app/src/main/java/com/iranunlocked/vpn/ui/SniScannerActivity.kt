@@ -70,9 +70,10 @@ class SniScannerActivity : BaseActivity() {
             textSize = 12f
             minLines = 3
             maxLines = 5
-            // pre-fill from settings
+            // pre-fill from settings or use defaults
             val saved = store.psiphonCdnEdgeIps
             if (saved.isNotBlank()) setText(saved)
+            else setText(DEFAULT_EDGE_IPS)
         }
         box.addView(edgeIpsInput)
 
@@ -294,5 +295,17 @@ class SniScannerActivity : BaseActivity() {
         private const val TIMEOUT_MS = 5000
         private const val DEFAULT_SNI_LIST =
             "google.com\nbing.com\ncloudflare.com\namazon.com\nmicrosoft.com\napple.com\nyahoo.com\nwikipedia.org"
+
+        /** Popular CDN edge IPs — Cloudflare, Fastly, Akamai, Gcore */
+        private const val DEFAULT_EDGE_IPS =
+            "104.16.0.1\n104.17.0.1\n104.18.0.1\n104.19.0.1\n104.20.0.1\n" +
+            "104.21.0.1\n104.22.0.1\n104.24.0.1\n104.25.0.1\n104.26.0.1\n" +
+            "172.67.0.1\n172.67.1.1\n172.67.2.1\n172.67.128.1\n172.67.129.1\n" +
+            "141.101.64.1\n141.101.65.1\n141.101.66.1\n141.101.67.1\n" +
+            "162.159.128.1\n162.159.129.1\n162.159.130.1\n" +
+            "198.41.128.1\n198.41.129.1\n" +
+            "151.101.1.1\n151.101.65.1\n151.101.129.1\n151.101.193.1\n" +  // Fastly
+            "23.32.0.1\n23.33.0.1\n23.35.0.1\n23.40.0.1\n" +              // Akamai
+            "92.223.64.1\n92.223.65.1"                                      // Gcore
     }
 }
