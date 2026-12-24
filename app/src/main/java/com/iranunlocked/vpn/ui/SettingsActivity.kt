@@ -75,17 +75,19 @@ class SettingsActivity : BaseActivity() {
         conn.addView(choiceRow(R.string.per_app, "") { startActivity(Intent(this, AppsActivity::class.java)) })
         box.addView(conn)
 
-        // ---- subscriptions (common)
-        box.addView(section(R.string.subscriptions))
-        val subs = card()
-        subs.addView(switchRow(R.string.auto_update_subs, 0, store.autoUpdateSubs) { store.autoUpdateSubs = it })
-        subs.addView(divider())
-        subs.addView(switchRow(R.string.bg_update, R.string.bg_update_desc, store.bgUpdate) {
-            store.bgUpdate = it
-            if (it) com.iranunlocked.vpn.service.SubUpdateJob.schedule(this)
-            else com.iranunlocked.vpn.service.SubUpdateJob.cancel(this)
-        })
-        box.addView(subs)
+        // ---- subscriptions (hide for Psiphon — it uses its own servers)
+        if (engine != "psiphon") {
+            box.addView(section(R.string.subscriptions))
+            val subs = card()
+            subs.addView(switchRow(R.string.auto_update_subs, 0, store.autoUpdateSubs) { store.autoUpdateSubs = it })
+            subs.addView(divider())
+            subs.addView(switchRow(R.string.bg_update, R.string.bg_update_desc, store.bgUpdate) {
+                store.bgUpdate = it
+                if (it) com.iranunlocked.vpn.service.SubUpdateJob.schedule(this)
+                else com.iranunlocked.vpn.service.SubUpdateJob.cancel(this)
+            })
+            box.addView(subs)
+        }
 
         // ---- backup / restore (common)
         box.addView(section(R.string.backup_restore))

@@ -82,7 +82,7 @@ class MainActivity : BaseActivity() {
 
         connectButton.setOnClickListener { toggleConnection() }
         findViewById<View>(R.id.serverCard).setOnClickListener {
-            if (store.engine == "psiphon") startActivity(Intent(this, SettingsActivity::class.java))
+            if (store.engine == "psiphon") pickPsiphonRegion()
             else openServers()
         }
         findViewById<View>(R.id.autoFab).setOnClickListener { runAuto() }
@@ -265,6 +265,27 @@ class MainActivity : BaseActivity() {
     }
 
     private fun openServers() = startActivity(Intent(this, ServersActivity::class.java))
+
+    private fun pickPsiphonRegion() {
+        val regions = arrayOf(
+            "" to "خودکار (سریع‌ترین)", "US" to "🇺🇸 آمریکا", "GB" to "🇬🇧 بریتانیا",
+            "DE" to "🇩🇪 آلمان", "NL" to "🇳🇱 هلند", "FR" to "🇫🇷 فرانسه",
+            "JP" to "🇯🇵 ژاپن", "SG" to "🇸🇬 سنگاپور", "IN" to "🇮🇳 هند",
+            "CA" to "🇨🇦 کانادا", "CH" to "🇨🇭 سوئیس", "SE" to "🇸🇪 سوئد",
+            "ES" to "🇪🇸 اسپانیا", "IT" to "🇮🇹 ایتالیا", "RO" to "🇷🇴 رومانی",
+            "BG" to "🇧🇬 بلغارستان", "HK" to "🇭🇰 هنگ‌کنگ", "AT" to "🇦🇹 اتریش",
+            "CZ" to "🇨🇿 چک", "FI" to "🇫🇮 فنلاند", "NO" to "🇳🇴 نروژ", "DK" to "🇩🇰 دانمارک"
+        )
+        val labels = regions.map { it.second }.toTypedArray()
+        val codes = regions.map { it.first }.toTypedArray()
+        val current = codes.indexOf(store.psiphonRegion).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this).setTitle("انتخاب کشور")
+            .setSingleChoiceItems(labels, current) { d, i ->
+                d.dismiss()
+                store.psiphonRegion = codes[i]
+                renderState()
+            }.show()
+    }
 
     private fun switchEngine(e: String) {
         if (store.engine == e) return
