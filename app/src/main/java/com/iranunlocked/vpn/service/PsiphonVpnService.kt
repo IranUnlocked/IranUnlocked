@@ -245,8 +245,8 @@ class PsiphonVpnService : VpnService() {
         val dataDir = File(filesDir, "psiphon_data").apply { mkdirs() }
         config.put("DataRootDirectory", dataDir.absolutePath)
 
-        config.put("LocalSocksProxyPort", 0)
-        config.put("LocalHttpProxyPort", 0)
+        config.put("LocalSocksProxyPort", store.psiphonShareSocksPort)
+        config.put("LocalHttpProxyPort", store.psiphonShareHttpPort)
         config.put("UseIndistinguishableTLS", true)
         config.put("DeviceRegion", "IR")
 

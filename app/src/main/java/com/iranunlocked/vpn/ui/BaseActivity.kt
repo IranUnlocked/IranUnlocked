@@ -260,7 +260,7 @@ abstract class BaseActivity : Activity() {
                 ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
             } catch (e: Exception) { -2 }
         }
-        // UDP probe: send a small packet and wait for any response (or ICMP unreachable)
+        // UDP probe: send OpenVPN reset packet and measure response time
         return try {
             val t0 = System.nanoTime()
             java.net.DatagramSocket().use { sock ->
@@ -272,10 +272,11 @@ abstract class BaseActivity : Activity() {
                 java.security.SecureRandom().nextBytes(probe); probe[0] = 0x38.toByte()
                 sock.send(java.net.DatagramPacket(probe, probe.size, addr))
                 val buf = ByteArray(64)
-                try { sock.receive(java.net.DatagramPacket(buf, buf.size)) } catch (_: Exception) {}
+                sock.receive(java.net.DatagramPacket(buf, buf.size))
             }
             ((System.nanoTime() - t0) / 1_000_000).coerceAtLeast(1)
-        } catch (e: Exception) { -2 }
+        } catch (e: java.net.SocketTimeoutException) { -2 }
+        catch (e: Exception) { -2 }
     }
 
     fun askCredentials(p: Profile, then: () -> Unit) {

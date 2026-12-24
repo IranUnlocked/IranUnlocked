@@ -345,6 +345,14 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("psiphon_net_share", false)
         set(v) = prefs.edit().putBoolean("psiphon_net_share", v).apply()
 
+    var psiphonShareSocksPort: Int
+        get() = prefs.getInt("psiphon_share_socks_port", 0)
+        set(v) = prefs.edit().putInt("psiphon_share_socks_port", v).apply()
+
+    var psiphonShareHttpPort: Int
+        get() = prefs.getInt("psiphon_share_http_port", 0)
+        set(v) = prefs.edit().putInt("psiphon_share_http_port", v).apply()
+
     /** Psiphon egress region (ISO country code, empty = auto/best performance) */
     var psiphonRegion: String
         get() = prefs.getString("psiphon_region", "") ?: ""

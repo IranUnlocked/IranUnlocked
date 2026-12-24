@@ -32,6 +32,9 @@ class SettingsActivity : BaseActivity() {
     private var sniSpoof: EditText? = null
     private var cdnEdgeIps: EditText? = null
     private var cdnSniHostnames: EditText? = null
+    private var shareSocksPortField: EditText? = null
+    private var shareHttpPortField: EditText? = null
+    private var sharePortsContainer: View? = null
     private var changed = false
 
     private fun dp(v: Float) = Ui.dp(this, v)
@@ -167,7 +170,36 @@ class SettingsActivity : BaseActivity() {
             net.addView(divider())
             net.addView(switchRow(R.string.psiphon_share_proxy, R.string.psiphon_share_proxy_desc, store.psiphonNetworkShare) {
                 store.psiphonNetworkShare = it; changed = true
+                sharePortsContainer?.visibility = if (it) View.VISIBLE else View.GONE
             })
+
+            // Port fields and device IP — visible when sharing is on
+            val portsBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = if (store.psiphonNetworkShare) View.VISIBLE else View.GONE
+            }
+            sharePortsContainer = portsBox
+
+            // Device IP display
+            val ip = getWifiIp()
+            val ipRow = TextView(this).apply {
+                text = getString(R.string.psiphon_share_ip_label) + ":  " + (ip ?: "—")
+                textSize = 13f
+                typeface = Ui.regular(this@SettingsActivity)
+                setTextColor(getColor(R.color.text))
+                setPadding(dp(14f), dp(10f), dp(14f), dp(4f))
+                setTextIsSelectable(true)
+            }
+            portsBox.addView(ipRow)
+
+            shareSocksPortField = field(portsBox, R.string.psiphon_share_socks_port,
+                store.psiphonShareSocksPort.let { if (it == 0) "" else it.toString() },
+                InputType.TYPE_CLASS_NUMBER, getString(R.string.psiphon_share_port_hint))
+            shareHttpPortField = field(portsBox, R.string.psiphon_share_http_port,
+                store.psiphonShareHttpPort.let { if (it == 0) "" else it.toString() },
+                InputType.TYPE_CLASS_NUMBER, getString(R.string.psiphon_share_port_hint))
+
+            net.addView(portsBox)
             box.addView(net)
 
         } else {
@@ -581,11 +613,34 @@ class SettingsActivity : BaseActivity() {
             val v = s.text.toString().trim()
             if (v != store.psiphonCdnSniHostnames) { store.psiphonCdnSniHostnames = v; changed = true }
         }
+        shareSocksPortField?.let { e ->
+            val v = e.text.toString().trim().toIntOrNull() ?: 0
+            if (v != store.psiphonShareSocksPort) { store.psiphonShareSocksPort = v; changed = true }
+        }
+        shareHttpPortField?.let { e ->
+            val v = e.text.toString().trim().toIntOrNull() ?: 0
+            if (v != store.psiphonShareHttpPort) { store.psiphonShareHttpPort = v; changed = true }
+        }
 
         if (changed && VpnState.running) {
             Toast.makeText(this, R.string.reconnect_needed, Toast.LENGTH_LONG).show()
             changed = false
         }
+    }
+
+    private fun getWifiIp(): String? {
+        try {
+            val interfaces = java.net.NetworkInterface.getNetworkInterfaces() ?: return null
+            for (iface in interfaces) {
+                if (iface.isLoopback || !iface.isUp) continue
+                for (addr in iface.inetAddresses) {
+                    if (addr is java.net.Inet4Address && !addr.isLoopbackAddress) {
+                        return addr.hostAddress
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return null
     }
 
     companion object {

@@ -376,6 +376,11 @@
     <string name="psiphon_network_sharing_desc">وقتی فعال باشد، پروکسی HTTP و SOCKS5 برای دستگاه‌های دیگر در شبکه محلی شما در دسترس خواهد بود.</string>
     <string name="psiphon_share_proxy">اشتراک پروکسی در شبکه</string>
     <string name="psiphon_share_proxy_desc">اجازه اتصال دستگاه‌های دیگر از طریق تانل این دستگاه</string>
+    <string name="psiphon_share_socks_port">پورت SOCKS5</string>
+    <string name="psiphon_share_http_port">پورت HTTP</string>
+    <string name="psiphon_share_ip_label">آدرس IP دستگاه</string>
+    <string name="psiphon_share_port_hint">0 = خودکار</string>
+    <string name="psiphon_share_info">دستگاه‌های دیگر با این آدرس و پورت متصل شوند:</string>
     <string name="psiphon_sni_scanner">اسکنر SNI</string>
     <string name="psiphon_sni_scanner_start">شروع اسکن SNI</string>
     <string name="psiphon_sni_scanner_desc">پیدا کردن هاست‌نیم‌های SNI که کار می‌کنند</string>

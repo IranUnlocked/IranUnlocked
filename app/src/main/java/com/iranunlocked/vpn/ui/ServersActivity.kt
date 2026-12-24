@@ -540,7 +540,6 @@ class ServersActivity : BaseActivity() {
                 }))
             }
             p.delay == -2L -> { tv.setText(R.string.ping_failed); tv.setTextColor(getColor(R.color.bad)) }
-            p.isOpenVpn && p.network != "tcp" -> { tv.setText(R.string.udp_no_ping); tv.setTextColor(getColor(R.color.text_secondary)) }
             else -> tv.text = ""
         }
     }
