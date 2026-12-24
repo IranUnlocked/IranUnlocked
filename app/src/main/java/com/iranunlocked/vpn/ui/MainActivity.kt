@@ -30,10 +30,9 @@ class MainActivity : BaseActivity() {
     private lateinit var serverName: TextView
     private lateinit var serverInfo: TextView
     private lateinit var serverCard: View
-    private lateinit var pingText: TextView
     private var downWater: WaterView? = null
     private var upWater: WaterView? = null
-    private var pingBars: BarsView? = null
+    private var psiphonQuickPanel: LinearLayout? = null
     private lateinit var activationText: TextView
     private lateinit var activationIcon: ImageView
     private var protocolText: TextView? = null
@@ -69,10 +68,9 @@ class MainActivity : BaseActivity() {
         serverInfo = findViewById(R.id.serverInfo)
         serverCard = findViewById(R.id.serverCard)
         serverName.visibility = View.GONE // home shows the flag, not the config name
-        pingText = findViewById(R.id.pingText)
         downWater = findViewById(R.id.downWater)
         upWater = findViewById(R.id.upWater)
-        pingBars = findViewById(R.id.pingBars)
+        psiphonQuickPanel = findViewById(R.id.psiphonQuickPanel)
         downWater?.setWater(getColor(R.color.download))
         upWater?.setWater(getColor(R.color.upload))
         activationText = findViewById(R.id.activationText)
@@ -293,6 +291,124 @@ class MainActivity : BaseActivity() {
         if (store.engine == e) return
         store.engine = e
         renderState()
+    }
+
+    // ------------------------------------------------------------ Psiphon quick panel
+
+    private var psiphonPanelBuilt = false
+
+    private fun buildPsiphonQuickPanel() {
+        val panel = psiphonQuickPanel ?: return
+        if (psiphonPanelBuilt) return
+        psiphonPanelBuilt = true
+        panel.removeAllViews()
+
+        val d = resources.displayMetrics.density
+        fun dp(v: Float) = (v * d + 0.5f).toInt()
+
+        // ---- Protocol selector
+        panel.addView(quickLabel("پروتکل اتصال"))
+        panel.addView(quickChip(protocolLabel()) { pickPsiphonProtocol() })
+
+        // ---- Beast mode toggle
+        val beastRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6f), 0, dp(6f))
+        }
+        beastRow.addView(TextView(this).apply {
+            text = getString(R.string.psiphon_beast_mode)
+            textSize = 13f; setTextColor(getColor(R.color.text))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val beastSwitch = android.widget.Switch(this).apply {
+            isChecked = store.psiphonBeastMode
+            setOnCheckedChangeListener { _, c -> store.psiphonBeastMode = c }
+        }
+        beastRow.addView(beastSwitch)
+        panel.addView(beastRow)
+
+        // ---- divider
+        panel.addView(View(this).apply {
+            setBackgroundColor(getColor(R.color.divider))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
+            topMargin = dp(4f); bottomMargin = dp(4f)
+        })
+
+        // ---- CDN Edge IPs
+        panel.addView(quickLabel("آی‌پی‌های CDN"))
+        panel.addView(quickChip(
+            if (store.psiphonCdnEdgeIps.isBlank()) "پیش‌فرض" else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} آی‌پی"
+        ) { startActivity(Intent(this, SettingsActivity::class.java)) })
+
+        // ---- SNI Scanner
+        panel.addView(View(this).apply {
+            setBackgroundColor(getColor(R.color.divider))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
+            topMargin = dp(4f); bottomMargin = dp(4f)
+        })
+        panel.addView(quickChip("🔍  " + getString(R.string.psiphon_sni_scanner)) {
+            startActivity(Intent(this, SniScannerActivity::class.java))
+        })
+
+        // ---- Log viewer
+        panel.addView(quickChip("📋  " + getString(R.string.psiphon_log_viewer)) {
+            startActivity(Intent(this, LogActivity::class.java))
+        })
+    }
+
+    private fun quickLabel(text: String): TextView {
+        val d = resources.displayMetrics.density
+        return TextView(this).apply {
+            this.text = text
+            textSize = 11f
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(0, (4 * d).toInt(), 0, (2 * d).toInt())
+        }
+    }
+
+    private fun quickChip(text: String, onClick: () -> Unit): TextView {
+        val d = resources.displayMetrics.density
+        return TextView(this).apply {
+            this.text = text
+            textSize = 13f
+            setTextColor(getColor(R.color.text))
+            setBackgroundResource(R.drawable.bg_pill_soft)
+            setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = (3 * d).toInt()
+            layoutParams = lp
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun protocolLabel(): String {
+        return when (store.psiphonProtocol) {
+            "FRONTED-MEEK-CDN-OSSH" -> "CDN-OSSH"
+            "FRONTED-MEEK-CDN-HTTP-OSSH" -> "CDN-HTTP-OSSH"
+            "FRONTED-MEEK-CDN-QUIC-OSSH" -> "CDN-QUIC-OSSH"
+            else -> "خودکار"
+        }
+    }
+
+    private fun pickPsiphonProtocol() {
+        val protocols = arrayOf(
+            "auto" to "خودکار (همه پروتکل‌ها)",
+            "FRONTED-MEEK-CDN-OSSH" to "CDN-OSSH",
+            "FRONTED-MEEK-CDN-HTTP-OSSH" to "CDN-HTTP-OSSH",
+            "FRONTED-MEEK-CDN-QUIC-OSSH" to "CDN-QUIC-OSSH"
+        )
+        val labels = protocols.map { it.second }.toTypedArray()
+        val codes = protocols.map { it.first }.toTypedArray()
+        val current = codes.indexOf(store.psiphonProtocol).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this).setTitle("پروتکل اتصال")
+            .setSingleChoiceItems(labels, current) { d, i ->
+                d.dismiss()
+                store.psiphonProtocol = codes[i]
+                psiphonPanelBuilt = false
+                renderState()
+            }.show()
     }
 
     // ------------------------------------------------------------ bottom bar
@@ -558,29 +674,21 @@ class MainActivity : BaseActivity() {
             serverInfo.setTextColor(0xFFE0A23A.toInt())
             serverInfo.setShadowLayer(0f, 0f, 0f, 0)
             serverCard.setBackgroundResource(R.drawable.bg_ticket)
-            pingBars?.setPing(0)
+            buildPsiphonQuickPanel()
         } else if (p == null) {
             serverFlag.emoji = "🌐"
             serverInfo.setText(R.string.tap_choose_server)
             serverInfo.setTextColor(getColor(R.color.text_secondary))
             serverInfo.setShadowLayer(0f, 0f, 0f, 0)
             serverCard.setBackgroundResource(R.drawable.bg_ticket)
-            pingBars?.setPing(0)
         } else {
             val code = p.countryCode
             serverFlag.emoji = Ui.flagEmoji(code)
             val ping = if (p.delay > 0) " · " + getString(R.string.ping_ms, p.delay.toInt()) else ""
             serverInfo.text = Ui.countryName(this, code) + " · " + p.displayProtocol + ping
             tintServerCard(code)
-            pingBars?.setPing(if (p.delay > 0) p.delay else 0)
         }
-        pingText.text = if (p != null && p.delay > 0) getString(R.string.ping_ms, p.delay.toInt()) else "—"
-        pingText.setTextColor(getColor(when {
-            p == null || p.delay <= 0 -> R.color.text
-            p.delay < 400 -> R.color.good
-            p.delay < 1000 -> R.color.mid
-            else -> R.color.bad
-        }))
+        psiphonQuickPanel?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         renderActivation()
         renderProtocol()
         renderTicker()

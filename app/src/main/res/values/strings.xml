@@ -377,6 +377,7 @@
     <string name="psiphon_sni_scanner">اسکنر SNI</string>
     <string name="psiphon_sni_scanner_start">شروع اسکن SNI</string>
     <string name="psiphon_sni_scanner_desc">پیدا کردن هاست‌نیم‌های SNI که کار می‌کنند</string>
+    <string name="psiphon_log_viewer">مشاهده لاگ</string>
 
     <!-- SNI Scanner -->
     <string name="sni_scanner_title">اسکنر SNI</string>
