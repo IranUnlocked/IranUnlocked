@@ -234,6 +234,11 @@ class PsiphonVpnService : VpnService() {
         config.put("UseIndistinguishableTLS", true)
         config.put("DeviceRegion", "IR")
 
+        // Disable tactics — server tactics override LimitTunnelProtocols with
+        // initialLimitTunnelProtocols forcing in-proxy protocols which fail
+        // ("missing public key") and waste connection time
+        config.put("DisableTactics", true)
+
         // Limit to CDN fronting protocols — direct and in-proxy are blocked from Iran
         val protocol = store.psiphonProtocol
         when (protocol) {
