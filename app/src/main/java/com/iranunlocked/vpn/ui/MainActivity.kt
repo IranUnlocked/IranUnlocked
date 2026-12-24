@@ -517,7 +517,7 @@ class MainActivity : BaseActivity() {
                 "NO" to "نروژ", "DK" to "دانمارک")
             serverFlag.emoji = if (region.isNotEmpty()) regionMap[region] ?: "🛡️" else "🛡️"
             serverInfo.text = "Psiphon · " + if (region.isNotEmpty()) (regionNames[region] ?: region) else getString(R.string.psiphon_auto_server)
-            serverInfo.setTextColor(getColor(0xFFE0A23A.toInt()))
+            serverInfo.setTextColor(0xFFE0A23A.toInt())
             serverInfo.setShadowLayer(0f, 0f, 0f, 0)
             serverCard.setBackgroundResource(R.drawable.bg_ticket)
             pingBars?.setPing(0)
