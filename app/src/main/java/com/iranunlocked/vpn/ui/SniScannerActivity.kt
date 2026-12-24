@@ -143,7 +143,14 @@ class SniScannerActivity : BaseActivity() {
             setText(R.string.sni_iran_defaults)
             textSize = 11f
             typeface = Ui.bold(this@SniScannerActivity)
-            setOnClickListener { sniListInput.setText(IRAN_SNI_LIST) }
+            setOnClickListener {
+                val current = sniListInput.text.toString().trim()
+                val existing = current.split("\n").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+                val iranDomains = IRAN_SNI_LIST.split("\n").map { it.trim() }.filter { it.isNotBlank() }
+                val toAdd = iranDomains.filter { it !in existing }
+                if (current.isBlank()) sniListInput.setText(IRAN_SNI_LIST)
+                else if (toAdd.isNotEmpty()) sniListInput.setText(current + "\n" + toAdd.joinToString("\n"))
+            }
         }
         presetRow.addView(iranBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginEnd = dp(4f)
