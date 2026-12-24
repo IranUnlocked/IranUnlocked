@@ -81,7 +81,10 @@ class MainActivity : BaseActivity() {
         refreshSubProgress = findViewById(R.id.refreshSubProgress)
 
         connectButton.setOnClickListener { toggleConnection() }
-        findViewById<View>(R.id.serverCard).setOnClickListener { openServers() }
+        findViewById<View>(R.id.serverCard).setOnClickListener {
+            if (store.engine == "psiphon") startActivity(Intent(this, PsiphonSettingsActivity::class.java))
+            else openServers()
+        }
         findViewById<View>(R.id.autoFab).setOnClickListener { runAuto() }
         findViewById<View>(R.id.autoLabel).setOnClickListener { runAuto() }
         findViewById<View>(R.id.refreshSubFab).setOnClickListener { refreshSubscriptions() }
@@ -498,7 +501,15 @@ class MainActivity : BaseActivity() {
         }
 
         val p = store.profile(store.selectedId)
-        if (p == null) {
+        if (store.engine == "psiphon") {
+            // Psiphon uses its own server network — show branded card
+            serverFlag.emoji = "🛡️"
+            serverInfo.text = "Psiphon · " + getString(R.string.psiphon_auto_server)
+            serverInfo.setTextColor(getColor(0xFFE0A23A.toInt()))
+            serverInfo.setShadowLayer(0f, 0f, 0f, 0)
+            serverCard.setBackgroundResource(R.drawable.bg_ticket)
+            pingBars?.setPing(0)
+        } else if (p == null) {
             serverFlag.emoji = "🌐"
             serverInfo.setText(R.string.tap_choose_server)
             serverInfo.setTextColor(getColor(R.color.text_secondary))
