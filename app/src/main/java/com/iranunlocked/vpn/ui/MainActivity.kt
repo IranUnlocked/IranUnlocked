@@ -742,7 +742,7 @@ class MainActivity : BaseActivity() {
         // Hide auto-connect and sub-refresh for Psiphon (it has its own servers)
         val isPsiphon = store.engine == "psiphon"
         // Smaller connect button for Psiphon to leave room for quick panel
-        val btnSize = Ui.dp(this, if (isPsiphon) 160f else 240f)
+        val btnSize = Ui.dp(this, if (isPsiphon) 140f else 180f)
         connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
 
         // Compact layout for Psiphon: smaller telemetry strip, server card, padding
