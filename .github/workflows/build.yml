@@ -42,8 +42,35 @@ jobs:
           name: openvpn-native
           path: native-out
 
+  psiphon-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Restore Psiphon CLI cache
+        id: psi-cache
+        uses: actions/cache@v4
+        with:
+          path: psiphon-cli-out
+          key: psiphon-cli-${{ hashFiles('scripts/build-psiphon-cli.sh') }}
+
+      - name: Build Psiphon ConsoleClient for Android
+        if: steps.psi-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-psiphon-cli.sh psiphon-cli-out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: psiphon-cli
+          path: psiphon-cli-out
+
   build:
-    needs: openvpn-native
+    needs: [openvpn-native, psiphon-cli]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -66,6 +93,12 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: openvpn-native
+          path: app/src/main/jniLibs
+
+      - name: Get Psiphon CLI binary
+        uses: actions/download-artifact@v8
+        with:
+          name: psiphon-cli
           path: app/src/main/jniLibs
 
       - name: Download Xray core (libv2ray.aar) and geo files
@@ -110,8 +143,6 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           chmod +x gradlew
-          # Prepare Psiphon AAR (strip Go runtime duplicates from libv2ray)
-          bash scripts/prepare-psiphon-aar.sh
           ./gradlew --no-daemon assembleRelease || (echo 'retrying after a short wait'; sleep 30; ./gradlew --no-daemon assembleRelease)
           mkdir -p out
           for f in app/build/outputs/apk/release/*.apk; do

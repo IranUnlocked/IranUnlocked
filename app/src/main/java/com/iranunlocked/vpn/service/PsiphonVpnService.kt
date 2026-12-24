@@ -15,24 +15,27 @@ import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
 import com.iranunlocked.vpn.ui.MainActivity
 import org.json.JSONObject
-import psi.PsiphonProvider
-import psi.Psi
+import java.io.BufferedReader
 import java.io.File
+import java.io.InputStreamReader
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * VPN service that runs a Psiphon tunnel.
+ * VPN service that runs a Psiphon tunnel via subprocess.
  *
- * Psiphon creates a local SOCKS5 proxy; we route all device traffic through
- * a TUN interface using tun2socks (bundled inside libv2ray / XrayCore).
- * Flow: TUN fd → Xray (dokodemo-door → socks outbound → 127.0.0.1:psiphonPort) → Psiphon tunnel → internet.
+ * Instead of loading the Psiphon AAR (which embeds a second Go runtime
+ * that crashes when coexisting with V2Ray's), we run the Psiphon
+ * ConsoleClient as a standalone process.  It creates local SOCKS5/HTTP
+ * proxies and emits JSON notices on stdout.  We route device traffic
+ * through Xray → Psiphon SOCKS.
  */
-class PsiphonVpnService : VpnService(), PsiphonProvider {
+class PsiphonVpnService : VpnService() {
 
     @Volatile private var tun: ParcelFileDescriptor? = null
     @Volatile private var stopping = false
     @Volatile private var localSocksPort = 0
     @Volatile private var localHttpPort = 0
+    @Volatile private var psiphonProcess: Process? = null
     private val tunnelStarted = AtomicBoolean(false)
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -67,23 +70,58 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
 
         worker.execute {
             try {
-                // 1. Build Psiphon config
-                val config = buildPsiphonConfig(store)
+                // 1. Find the Psiphon CLI binary (bundled as libpsiphoncli.so)
+                val cliBinary = findPsiphonBinary()
+                if (cliBinary == null) {
+                    logErr("Psiphon CLI binary not found")
+                    VpnState.set(VpnState.Status.STOPPED, "Psiphon", "CLI binary missing")
+                    stopForegroundCompat()
+                    stopSelf()
+                    return@execute
+                }
+                log("Found CLI: ${cliBinary.absolutePath}")
 
-                // 2. Load Psiphon native library (renamed from libgojni.so to avoid V2Ray clash)
-                try {
-                    System.loadLibrary("psiphon")
-                    log("Loaded libpsiphon.so")
-                } catch (e: UnsatisfiedLinkError) {
-                    log("libpsiphon.so load note: ${e.message}")
+                // 2. Write config JSON to temp file
+                val configJson = buildPsiphonConfig(store)
+                log("Config: $configJson")
+                val configFile = File(filesDir, "psiphon_config.json")
+                configFile.writeText(configJson)
+
+                // 3. Start ConsoleClient subprocess
+                log("Starting Psiphon subprocess...")
+                val pb = ProcessBuilder(cliBinary.absolutePath, configFile.absolutePath)
+                    .redirectErrorStream(false)
+                pb.environment()["HOME"] = filesDir.absolutePath
+                val proc = pb.start()
+                psiphonProcess = proc
+                tunnelStarted.set(true)
+
+                // 4. Read stdout for JSON notices
+                val reader = BufferedReader(InputStreamReader(proc.inputStream))
+                // Read stderr in separate thread for diagnostics
+                Thread({
+                    try {
+                        BufferedReader(InputStreamReader(proc.errorStream)).use { err ->
+                            var line: String?
+                            while (err.readLine().also { line = it } != null) {
+                                log("stderr: ${line?.take(200)}")
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }, "psiphon-stderr").start()
+
+                var line: String?
+                while (!stopping && reader.readLine().also { line = it } != null) {
+                    handleNotice(line!!)
                 }
 
-                // 3. Start Psiphon tunnel (runs local SOCKS + HTTP proxy)
-                log("Config: $config")
-                log("Calling Psi.start()...")
-                Psi.start(config, "", "", this, false, false, false)
-                tunnelStarted.set(true)
-                log("Psiphon tunnel starting, waiting for notices...")
+                // Process exited
+                val exit = try { proc.waitFor() } catch (_: Exception) { -1 }
+                log("Psiphon process exited with code $exit")
+                if (!stopping) {
+                    logErr("Psiphon exited unexpectedly (code $exit)")
+                    main.post { stopTunnel() }
+                }
 
             } catch (e: Throwable) {
                 val errMsg = "${e.javaClass.name}: ${e.message}"
@@ -97,83 +135,119 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
         }
     }
 
+    /**
+     * Find the Psiphon ConsoleClient binary bundled as a native lib.
+     * Android extracts it to applicationInfo.nativeLibraryDir.
+     */
+    private fun findPsiphonBinary(): File? {
+        val nativeDir = applicationInfo.nativeLibraryDir
+        val binary = File(nativeDir, "libpsiphoncli.so")
+        if (binary.exists() && binary.canExecute()) return binary
+
+        // Also check if it needs +x
+        if (binary.exists()) {
+            binary.setExecutable(true)
+            if (binary.canExecute()) return binary
+        }
+
+        // Fallback: check in app files
+        val fallback = File(filesDir, "psiphon-cli")
+        if (fallback.exists() && fallback.canExecute()) return fallback
+
+        log("Binary not at $binary")
+        return null
+    }
+
+    /**
+     * Parse a JSON notice line from Psiphon ConsoleClient stdout.
+     * ConsoleClient outputs one JSON object per line.
+     */
+    private fun handleNotice(line: String) {
+        try {
+            val notice = JSONObject(line)
+            val type = notice.optString("noticeType", "")
+            val data = notice.optJSONObject("data")
+            log("Notice: $type ${data?.toString()?.take(200) ?: ""}")
+
+            when (type) {
+                "ListeningSocksProxyPort" -> {
+                    localSocksPort = data?.optInt("port", 0) ?: 0
+                    log("SOCKS port: $localSocksPort")
+                }
+                "ListeningHttpProxyPort" -> {
+                    localHttpPort = data?.optInt("port", 0) ?: 0
+                    log("HTTP port: $localHttpPort")
+                }
+                "Tunnels" -> {
+                    val count = data?.optInt("count", 0) ?: 0
+                    log("Tunnels: $count")
+                    if (count > 0 && !stopping) {
+                        log("✅ Tunnel established!")
+                        worker.execute { establishVpn() }
+                    }
+                }
+                "Exiting" -> {
+                    logErr("Psiphon exiting")
+                    if (!stopping) main.post { stopTunnel() }
+                }
+                "Alert" -> {
+                    val msg = data?.optString("message", "") ?: ""
+                    logErr("Alert: $msg")
+                }
+            }
+        } catch (_: Exception) {
+            // Not JSON — raw log line
+            if (line.isNotBlank()) log("raw: ${line.take(200)}")
+        }
+    }
+
     private fun buildPsiphonConfig(store: Store): String {
         val config = JSONObject()
 
-        // Psiphon needs a propagation channel ID and sponsor ID
-        // Using embedded config for open-source Psiphon network
         config.put("PropagationChannelId", "24BCA4EE20BEB92C")
         config.put("SponsorId", "721AE60D76700F5A")
 
-        // Data root for Psiphon datastore/logs
         val dataDir = File(filesDir, "psiphon_data").apply { mkdirs() }
         config.put("DataRootDirectory", dataDir.absolutePath)
 
-        // Local proxy ports (0 = auto-assign)
         config.put("LocalSocksProxyPort", 0)
         config.put("LocalHttpProxyPort", 0)
-
-        // Use VPN/tunnel mode
         config.put("UseIndistinguishableTLS", true)
 
-        // CDN Fronting settings from user preferences
         val protocol = store.psiphonProtocol
         when (protocol) {
-            "direct" -> {
-                config.put("DisableHTTPTransforms", true)
-            }
-            "cdn_fronting" -> {
-                config.put("TunnelProtocol", "FRONTED-MEEK-HTTP-OSSH")
-            }
-            // "auto" and "conduit" use defaults
+            "direct" -> config.put("DisableHTTPTransforms", true)
+            "cdn_fronting" -> config.put("TunnelProtocol", "FRONTED-MEEK-HTTP-OSSH")
         }
 
-        // Beast mode: try all protocols
         if (store.psiphonBeastMode) {
             config.put("LimitTunnelProtocols", JSONObject.NULL)
         }
 
-        // CDN edge IPs
-        val edgeIps = store.psiphonCdnEdgeIps.trim()
-        if (edgeIps.isNotEmpty()) {
-            val ips = edgeIps.split(Regex("[,\\s\\n]+")).filter { it.isNotBlank() }
-            if (ips.isNotEmpty()) {
-                config.put("UpstreamProxyUrl", "") // ensure no upstream proxy conflicts
-            }
-        }
-
-        // Egress region (country selection)
         val region = store.psiphonRegion.trim().uppercase()
         if (region.isNotEmpty()) {
             config.put("EgressRegion", region)
         }
 
-        // Network sharing (expose proxy on LAN)
         if (store.psiphonNetworkShare) {
             config.put("ListenInterface", "any")
         }
 
-        // Connection timeout
         config.put("EstablishTunnelTimeoutSeconds", 60)
         config.put("ConnectionWorkerPoolSize", 10)
-
-        // Disable feedback to avoid unnecessary traffic
+        config.put("EmitDiagnosticNotices", true)
+        // EmitNotices: output JSON notices to stdout (ConsoleClient behavior)
         config.put("EmitDiagnosticNotices", true)
 
         return config.toString()
     }
 
-    /**
-     * Once Psiphon is connected and we have SOCKS port, establish TUN and route
-     * traffic through Xray → Psiphon SOCKS proxy.
-     */
     private fun establishVpn() {
         if (localSocksPort <= 0) return
         try {
             val store = Store.get(this)
             val fd = tun ?: establishTun(store).also { tun = it }
 
-            // Build a minimal Xray config that routes TUN traffic → Psiphon SOCKS proxy
             val xrayConfig = buildXrayBridgeConfig(localSocksPort, localHttpPort)
             com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, fd.fd)
 
@@ -202,11 +276,6 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
         return builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
     }
 
-    /**
-     * Builds a minimal Xray JSON config that:
-     * - Accepts all traffic from TUN via dokodemo-door
-     * - Forwards it to Psiphon's local SOCKS5 proxy
-     */
     private fun buildXrayBridgeConfig(socksPort: Int, httpPort: Int): String {
         return """
         {
@@ -245,9 +314,13 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
         worker.execute {
             // Stop Xray bridge
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
-            // Stop Psiphon
+            // Stop Psiphon subprocess
             if (tunnelStarted.getAndSet(false)) {
-                try { Psi.stop() } catch (_: Exception) {}
+                try {
+                    psiphonProcess?.destroy()
+                    psiphonProcess?.waitFor()
+                } catch (_: Exception) {}
+                psiphonProcess = null
             }
             closeTun()
             VpnState.set(VpnState.Status.STOPPED)
@@ -267,7 +340,8 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
         worker.execute {
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
             if (tunnelStarted.getAndSet(false)) {
-                try { Psi.stop() } catch (_: Exception) {}
+                try { psiphonProcess?.destroyForcibly() } catch (_: Exception) {}
+                psiphonProcess = null
             }
             closeTun()
         }
@@ -276,60 +350,6 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
         if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
         super.onDestroy()
     }
-
-    // ---------------------------------------------------------------- PsiphonProvider callbacks
-
-    override fun notice(noticeJSON: String?) {
-        if (noticeJSON == null) return
-        try {
-            val notice = JSONObject(noticeJSON)
-            val type = notice.optString("noticeType", "")
-            val data = notice.optJSONObject("data")
-            log("Notice: $type ${data?.toString()?.take(200) ?: ""}")
-
-            when (type) {
-                "ListeningSocksProxyPort" -> {
-                    localSocksPort = data?.optInt("port", 0) ?: 0
-                    log("SOCKS port: $localSocksPort")
-                }
-                "ListeningHttpProxyPort" -> {
-                    localHttpPort = data?.optInt("port", 0) ?: 0
-                    log("HTTP port: $localHttpPort")
-                }
-                "Tunnels" -> {
-                    val count = data?.optInt("count", 0) ?: 0
-                    log("Tunnels: $count")
-                    if (count > 0 && !stopping) {
-                        log("✅ Tunnel established!")
-                        worker.execute { establishVpn() }
-                    }
-                }
-                "Exiting" -> {
-                    logErr("Psiphon exiting unexpectedly")
-                    if (!stopping) main.post { stopTunnel() }
-                }
-                "Alert" -> {
-                    val msg = data?.optString("message", "") ?: ""
-                    logErr("Alert: $msg")
-                }
-            }
-        } catch (e: Exception) {
-            logErr("notice parse: ${e.message}")
-        }
-    }
-
-    override fun hasNetworkConnectivity(): Long = 1  // 1 = has connectivity
-
-    override fun bindToDevice(fileDescriptor: Long): String {
-        val ok = protect(fileDescriptor.toInt())
-        return if (ok) "" else "protect failed"
-    }
-
-    override fun iPv6Synthesize(ipv4Addr: String?): String = ""
-    override fun hasIPv6Route(): Long = 0  // 0 = no IPv6 route
-    override fun getDNSServersAsString(): String = "1.1.1.1,8.8.8.8"
-    override fun getNetworkID(): String = ""
-    override fun onAccessToken(token: String?) {}
 
     // ---------------------------------------------------------------- notification
 
