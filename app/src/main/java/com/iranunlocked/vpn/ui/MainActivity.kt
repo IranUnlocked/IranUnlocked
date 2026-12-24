@@ -742,12 +742,12 @@ class MainActivity : BaseActivity() {
         // Hide auto-connect and sub-refresh for Psiphon (it has its own servers)
         val isPsiphon = store.engine == "psiphon"
         // Smaller connect button for Psiphon to leave room for quick panel
-        val btnSize = Ui.dp(this, if (isPsiphon) 180f else 300f)
+        val btnSize = Ui.dp(this, if (isPsiphon) 160f else 240f)
         connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
 
         // Compact layout for Psiphon: smaller telemetry strip, server card, padding
         val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-        telemetryStrip?.layoutParams?.height = Ui.dp(this, if (isPsiphon) 56f else 88f)
+        telemetryStrip?.layoutParams?.height = Ui.dp(this, if (isPsiphon) 48f else 72f)
         telemetryStrip?.requestLayout()
 
         val cardPad = Ui.dp(this, if (isPsiphon) 8f else 14f)
@@ -820,6 +820,9 @@ class MainActivity : BaseActivity() {
                 })
             }
         }
+        // Toggle the ScrollView wrapper, not just the panel
+        val psiphonScroll = findViewById<View>(R.id.psiphonQuickScroll)
+        psiphonScroll?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         psiphonQuickPanel?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         renderActivation()
         renderProtocol()

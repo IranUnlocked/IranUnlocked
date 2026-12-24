@@ -25,13 +25,13 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
                     android:src="@drawable/logo" />
 
                 <TextView
@@ -42,16 +42,16 @@
                     android:layout_weight="1"
                     android:text="@string/app_name"
                     android:textColor="@color/text"
-                    android:textSize="18sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <com.iranunlocked.vpn.ui.ConnectButton
                 android:id="@+id/connectButton"
-                android:layout_width="300dp"
-                android:layout_height="300dp"
+                android:layout_width="240dp"
+                android:layout_height="240dp"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
                 android:contentDescription="@string/connect" />
 
             <!-- status line -->
@@ -111,8 +111,8 @@
             <!-- telemetry strip: download | upload -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="88dp"
-                android:layout_marginTop="14dp"
+                android:layout_height="72dp"
+                android:layout_marginTop="8dp"
                 android:background="@drawable/bg_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
@@ -198,11 +198,11 @@
                 android:id="@+id/serverCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="6dp"
                 android:background="@drawable/bg_ticket"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="14dp">
+                android:padding="10dp">
 
                 <com.iranunlocked.vpn.ui.FlagView
                     android:id="@+id/serverFlag"
@@ -253,21 +253,29 @@
             </LinearLayout>
 
             <!-- Psiphon quick settings (visible only when Psiphon is selected) -->
-            <LinearLayout
-                android:id="@+id/psiphonQuickPanel"
+            <ScrollView
+                android:id="@+id/psiphonQuickScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp"
-                android:visibility="gone" />
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/psiphonQuickPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="10dp" />
+            </ScrollView>
 
             <!-- footer: auto-connect (left) | spacer | refresh sub (right) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
