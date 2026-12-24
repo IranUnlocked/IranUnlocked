@@ -11,18 +11,16 @@
 set -euo pipefail
 
 OUT="${1:?usage: build-psiphon-cli.sh <output-dir>}"
-PSIPHON_VERSION="v2.0.28"   # last tag with ConsoleClient in releases
-PSIPHON_REPO="github.com/Psiphon-Labs/psiphon-tunnel-core"
+PSIPHON_REPO="https://github.com/Psiphon-Labs/psiphon-tunnel-core.git"
 
 echo "=== Building Psiphon ConsoleClient for Android ==="
 
-# Need Go 1.21+
+# Need Go 1.22+
 go version
 
 # Need Android NDK
 if [ -z "${ANDROID_NDK_HOME:-}" ]; then
-    # Try to find it
-    if [ -d "$ANDROID_HOME/ndk" ]; then
+    if [ -d "${ANDROID_HOME:-}/ndk" ]; then
         ANDROID_NDK_HOME=$(ls -d "$ANDROID_HOME/ndk/"* 2>/dev/null | sort -V | tail -1)
     fi
 fi
@@ -33,53 +31,66 @@ if [ -z "${ANDROID_NDK_HOME:-}" ]; then
 fi
 echo "NDK: $ANDROID_NDK_HOME"
 
+TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+if [ ! -d "$TOOLCHAIN" ]; then
+    echo "ERROR: NDK toolchain not found at $TOOLCHAIN"
+    exit 1
+fi
+
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 mkdir -p "$OUT"
 
-# Clone psiphon-tunnel-core
+# Clone psiphon-tunnel-core (shallow, master branch — tags don't work with go modules)
 echo "Cloning psiphon-tunnel-core..."
-git clone --depth 1 --branch "$PSIPHON_VERSION" \
-    "https://${PSIPHON_REPO}.git" "$WORK/psiphon" 2>/dev/null || \
-git clone --depth 1 "https://${PSIPHON_REPO}.git" "$WORK/psiphon"
+git clone --depth 1 "$PSIPHON_REPO" "$WORK/psiphon"
 
 cd "$WORK/psiphon"
+echo "Psiphon commit: $(git rev-parse --short HEAD)"
 
 # Build for each Android ABI
-declare -A TARGETS=(
-    ["arm64-v8a"]="arm64:aarch64-linux-android"
-    ["armeabi-v7a"]="arm:armv7a-linux-androideabi"
-)
+API=21
 
-API=21  # min API
+build_abi() {
+    local abi="$1" goarch="$2" triple="$3" goarm="${4:-}"
 
-for abi in "${!TARGETS[@]}"; do
-    IFS=: read -r goarch triple <<< "${TARGETS[$abi]}"
     echo "--- Building for $abi (GOARCH=$goarch) ---"
+    mkdir -p "$OUT/$abi"
 
-    # Find the right NDK toolchain
-    TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
-    CC="${TOOLCHAIN}/bin/${triple}${API}-clang"
-    CXX="${TOOLCHAIN}/bin/${triple}${API}-clang++"
+    local cc="${TOOLCHAIN}/bin/${triple}${API}-clang"
+    local cxx="${TOOLCHAIN}/bin/${triple}${API}-clang++"
 
-    if [ ! -f "$CC" ]; then
-        echo "Warning: CC not found at $CC, trying CGO_ENABLED=0"
-        CGO_ENABLED=0 GOOS=android GOARCH=$goarch \
-            go build -trimpath -ldflags="-s -w" \
-            -o "$OUT/$abi/libpsiphoncli.so" \
-            ./ConsoleClient
-    else
-        CGO_ENABLED=1 GOOS=android GOARCH=$goarch \
-            CC="$CC" CXX="$CXX" \
-            go build -trimpath -ldflags="-s -w" \
-            -o "$OUT/$abi/libpsiphoncli.so" \
-            ./ConsoleClient
+    local env_vars=(
+        "GOOS=android"
+        "GOARCH=$goarch"
+        "CGO_ENABLED=1"
+        "CC=$cc"
+        "CXX=$cxx"
+    )
+    if [ -n "$goarm" ]; then
+        env_vars+=("GOARM=$goarm")
     fi
+
+    if [ ! -f "$cc" ]; then
+        echo "Warning: CC not found at $cc, trying CGO_ENABLED=0"
+        env_vars=("GOOS=android" "GOARCH=$goarch" "CGO_ENABLED=0")
+        if [ -n "$goarm" ]; then
+            env_vars+=("GOARM=$goarm")
+        fi
+    fi
+
+    env "${env_vars[@]}" \
+        go build -trimpath -ldflags="-s -w" \
+        -o "$OUT/$abi/libpsiphoncli.so" \
+        ./ConsoleClient
 
     chmod +x "$OUT/$abi/libpsiphoncli.so"
     ls -lh "$OUT/$abi/libpsiphoncli.so"
-done
+}
+
+build_abi "arm64-v8a"   "arm64" "aarch64-linux-android"
+build_abi "armeabi-v7a" "arm"   "armv7a-linux-androideabi" "7"
 
 echo "=== Psiphon CLI built successfully ==="
 ls -laR "$OUT"

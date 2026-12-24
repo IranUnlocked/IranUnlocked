@@ -89,7 +89,7 @@ class PsiphonVpnService : VpnService() {
 
                 // 3. Start ConsoleClient subprocess
                 log("Starting Psiphon subprocess...")
-                val pb = ProcessBuilder(cliBinary.absolutePath, configFile.absolutePath)
+                val pb = ProcessBuilder(cliBinary.absolutePath, "-config", configFile.absolutePath)
                     .redirectErrorStream(false)
                 pb.environment()["HOME"] = filesDir.absolutePath
                 val proc = pb.start()
