@@ -93,8 +93,8 @@ class PsiphonVpnService : VpnService(), PsiphonProvider {
 
         // Psiphon needs a propagation channel ID and sponsor ID
         // Using embedded config for open-source Psiphon network
-        config.put("PropagationChannelId", "FFFFFFFFFFFFFFFF")
-        config.put("SponsorId", "0000000000000000")
+        config.put("PropagationChannelId", "24BCA4EE20BEB92C")
+        config.put("SponsorId", "721AE60D76700F5A")
 
         // Data root for Psiphon datastore/logs
         val dataDir = File(filesDir, "psiphon_data").apply { mkdirs() }
