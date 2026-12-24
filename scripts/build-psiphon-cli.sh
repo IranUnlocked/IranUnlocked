@@ -81,7 +81,7 @@ build_abi() {
     fi
 
     env "${env_vars[@]}" \
-        go build -trimpath -ldflags="-s -w" \
+        go build -trimpath -ldflags="-s -w -checklinkname=0" \
         -o "$OUT/$abi/libpsiphoncli.so" \
         ./ConsoleClient
 
