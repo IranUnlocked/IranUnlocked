@@ -96,20 +96,21 @@ class PsiphonVpnService : VpnService() {
                 psiphonProcess = proc
                 tunnelStarted.set(true)
 
-                // 4. Read stdout for JSON notices
-                val reader = BufferedReader(InputStreamReader(proc.inputStream))
-                // Read stderr in separate thread for diagnostics
+                // 4. ConsoleClient sends JSON notices on STDERR
+                // Read stdout in background (usually empty)
                 Thread({
                     try {
-                        BufferedReader(InputStreamReader(proc.errorStream)).use { err ->
-                            var line: String?
-                            while (err.readLine().also { line = it } != null) {
-                                log("stderr: ${line?.take(200)}")
+                        BufferedReader(InputStreamReader(proc.inputStream)).use { r ->
+                            var l: String?
+                            while (r.readLine().also { l = it } != null) {
+                                log("stdout: ${l?.take(200)}")
                             }
                         }
                     } catch (_: Exception) {}
-                }, "psiphon-stderr").start()
+                }, "psiphon-stdout").start()
 
+                // Read stderr for JSON notices (main loop)
+                val reader = BufferedReader(InputStreamReader(proc.errorStream))
                 while (!stopping) {
                     val line = reader.readLine() ?: break
                     handleNotice(line)
