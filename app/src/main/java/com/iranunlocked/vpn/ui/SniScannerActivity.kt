@@ -148,7 +148,7 @@ class SniScannerActivity : BaseActivity() {
                 val existing = current.split("\n").map { it.trim() }.filter { it.isNotBlank() }.toSet()
                 val iranDomains = IRAN_SNI_LIST.split("\n").map { it.trim() }.filter { it.isNotBlank() }
                 val toAdd = iranDomains.filter { it !in existing }
-                if (current.isBlank()) sniListInput.setText(IRAN_SNI_LIST)
+                if (current.isBlank()) sniListInput.setText(DEFAULT_SNI_LIST)
                 else if (toAdd.isNotEmpty()) sniListInput.setText(current + "\n" + toAdd.joinToString("\n"))
             }
         }
