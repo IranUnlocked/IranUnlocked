@@ -14,6 +14,7 @@ import android.util.Log
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
 import com.iranunlocked.vpn.ui.MainActivity
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.File
@@ -231,15 +232,22 @@ class PsiphonVpnService : VpnService() {
         config.put("LocalSocksProxyPort", 0)
         config.put("LocalHttpProxyPort", 0)
         config.put("UseIndistinguishableTLS", true)
+        config.put("DeviceRegion", "IR")
 
+        // Let Psiphon try ALL protocols by default for best connectivity
         val protocol = store.psiphonProtocol
         when (protocol) {
-            "direct" -> config.put("DisableHTTPTransforms", true)
-            "cdn_fronting" -> config.put("TunnelProtocol", "FRONTED-MEEK-HTTP-OSSH")
-        }
-
-        if (store.psiphonBeastMode) {
-            config.put("LimitTunnelProtocols", JSONObject.NULL)
+            "direct" -> {
+                config.put("DisableHTTPTransforms", true)
+                config.put("LimitTunnelProtocols", JSONArray(listOf("SSH", "OSSH")))
+            }
+            "cdn_fronting" -> {
+                config.put("LimitTunnelProtocols", JSONArray(listOf(
+                    "FRONTED-MEEK-HTTP-OSSH",
+                    "FRONTED-MEEK-OSSH"
+                )))
+            }
+            // else: no restriction — Psiphon tries all protocols
         }
 
         val region = store.psiphonRegion.trim().uppercase()
@@ -251,10 +259,8 @@ class PsiphonVpnService : VpnService() {
             config.put("ListenInterface", "any")
         }
 
-        config.put("EstablishTunnelTimeoutSeconds", 60)
-        config.put("ConnectionWorkerPoolSize", 10)
-        config.put("EmitDiagnosticNotices", true)
-        // EmitNotices: output JSON notices to stdout (ConsoleClient behavior)
+        config.put("EstablishTunnelTimeoutSeconds", 120)
+        config.put("ConnectionWorkerPoolSize", 20)
         config.put("EmitDiagnosticNotices", true)
 
         return config.toString()
