@@ -76,12 +76,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install CMake
-        run: sudo apt-get update && sudo apt-get install -y cmake
-
       - name: Restore Aether cache
         id: aether-cache
         uses: actions/cache@v4
@@ -89,7 +83,7 @@ jobs:
           path: aether-out
           key: aether-core-${{ hashFiles('scripts/build-aether.sh') }}
 
-      - name: Build Aether for Android
+      - name: Download Aether pre-built binaries
         if: steps.aether-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-aether.sh aether-out
 
