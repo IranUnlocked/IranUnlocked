@@ -234,20 +234,21 @@ class PsiphonVpnService : VpnService() {
         config.put("UseIndistinguishableTLS", true)
         config.put("DeviceRegion", "IR")
 
-        // Let Psiphon try ALL protocols by default for best connectivity
+        // Limit to CDN fronting protocols — direct and in-proxy are blocked from Iran
         val protocol = store.psiphonProtocol
         when (protocol) {
             "direct" -> {
                 config.put("DisableHTTPTransforms", true)
                 config.put("LimitTunnelProtocols", JSONArray(listOf("SSH", "OSSH")))
             }
-            "cdn_fronting" -> {
+            else -> {
+                // CDN fronting only (like shirokhorshid) — only way through Iran's censorship
                 config.put("LimitTunnelProtocols", JSONArray(listOf(
-                    "FRONTED-MEEK-HTTP-OSSH",
-                    "FRONTED-MEEK-OSSH"
+                    "FRONTED-MEEK-CDN-OSSH",
+                    "FRONTED-MEEK-CDN-HTTP-OSSH",
+                    "FRONTED-MEEK-CDN-QUIC-OSSH"
                 )))
             }
-            // else: no restriction — Psiphon tries all protocols
         }
 
         val region = store.psiphonRegion.trim().uppercase()
