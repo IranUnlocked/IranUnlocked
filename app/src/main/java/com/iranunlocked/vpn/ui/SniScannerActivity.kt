@@ -510,11 +510,8 @@ class SniScannerActivity : BaseActivity() {
             // AI
             "openai.com\nanthropic.com\nclaude.ai\nchat.openai.com\ngemini.google.com\n" +
             "huggingface.co\nperplexity.ai\n" +
-            // Social & messaging
-            "twitter.com\nx.com\ninstagram.com\nfacebook.com\nlinkedin.com\n" +
-            "reddit.com\ndiscord.com\nwhatsapp.com\ntelegram.org\nsignal.org\n" +
             // Video & media
-            "youtube.com\nnetflix.com\nspotify.com\ntwitch.tv\nsoundcloud.com\n" +
+            "youtube.com\nspotify.com\ntwitch.tv\nsoundcloud.com\n" +
             // News & weather
             "bbc.com\ncnn.com\nreuters.com\nweather.com\naccuweather.com\n" +
             // Utility & tools
