@@ -193,17 +193,6 @@
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- Psiphon quick settings (visible only when Psiphon is selected) -->
-            <LinearLayout
-                android:id="@+id/psiphonQuickPanel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp"
-                android:visibility="gone" />
-
             <!-- server ticket -->
             <LinearLayout
                 android:id="@+id/serverCard"
@@ -262,6 +251,17 @@
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
+
+            <!-- Psiphon quick settings (visible only when Psiphon is selected) -->
+            <LinearLayout
+                android:id="@+id/psiphonQuickPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp"
+                android:visibility="gone" />
 
             <!-- footer: auto-connect (left) | spacer | refresh sub (right) -->
             <LinearLayout
