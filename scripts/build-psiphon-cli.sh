@@ -13,7 +13,9 @@ set -euo pipefail
 OUT_ARG="${1:?usage: build-psiphon-cli.sh <output-dir>}"
 mkdir -p "$OUT_ARG"
 OUT="$(cd "$OUT_ARG" && pwd)"
-PSIPHON_REPO="https://github.com/Psiphon-Labs/psiphon-tunnel-core.git"
+## Use shirokhorshid fork — has SkipCertVerify + CDN gate relaxation for Iran
+PSIPHON_REPO="https://github.com/shirokhorshid/psiphon-tunnel-core.git"
+PSIPHON_BRANCH="shirokhorshid"
 
 echo "=== Building Psiphon ConsoleClient for Android ==="
 
@@ -44,7 +46,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 # Clone psiphon-tunnel-core (shallow, master branch — tags don't work with go modules)
 echo "Cloning psiphon-tunnel-core..."
-git clone --depth 1 "$PSIPHON_REPO" "$WORK/psiphon"
+git clone --depth 1 --branch "$PSIPHON_BRANCH" "$PSIPHON_REPO" "$WORK/psiphon"
 
 cd "$WORK/psiphon"
 echo "Psiphon commit: $(git rev-parse --short HEAD)"

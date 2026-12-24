@@ -263,7 +263,72 @@ class PsiphonVpnService : VpnService() {
         config.put("ConnectionWorkerPoolSize", 20)
         config.put("EmitDiagnosticNotices", true)
 
+        // CDN fronting overrides for Iran — routes through Akamai/Fastly edges
+        config.put("FrontedMeekDialOverrides", buildCdnFrontingOverrides())
+        config.put("FrontedMeekDialOverridesProbability", 1.0)
+        config.put("FrontedMeekCDNScanUseBuiltInSpec", true)
+
         return config.toString()
+    }
+
+    /**
+     * Build CDN fronting dial overrides for Iran.
+     * Uses Fastly (pypi.org) and Akamai edge IPs to bypass censorship.
+     * Requires shirokhorshid fork of psiphon-tunnel-core for SkipCertVerify.
+     */
+    private fun buildCdnFrontingOverrides(): JSONArray {
+        val overrides = JSONArray()
+
+        // Fastly CDN fronting via pypi.org
+        val fastlyVerify = JSONArray(listOf(
+            "www.python.org", "pypi.org", "fastly.com", "www.fastly.com",
+            "developer.fastly.com", "githubassets.com", "github.com",
+            "github.io", "githubusercontent.com"
+        ))
+        val fastlyALPN = JSONArray(listOf("h2", "http/1.1"))
+
+        // Match Fastly by provider ID
+        overrides.put(JSONObject().apply {
+            put("OverrideID", "fastly-provider")
+            put("MatchFrontingProviderIDRegexes", JSONArray(listOf("(?i)fastly")))
+            put("DialAddresses", JSONArray(listOf("pypi.org")))
+            put("SNIServerName", "pypi.org")
+            put("VerifyServerNames", fastlyVerify)
+            put("ALPNProtocols", fastlyALPN)
+            put("TLSProfile", "Chrome-83")
+        })
+        // Match Fastly by dial address pattern
+        overrides.put(JSONObject().apply {
+            put("OverrideID", "fastly-address")
+            put("MatchDialAddressRegexes", JSONArray(listOf("(?i)(fastly|pypi|python|github)")))
+            put("DialAddresses", JSONArray(listOf("pypi.org")))
+            put("SNIServerName", "pypi.org")
+            put("VerifyServerNames", fastlyVerify)
+            put("ALPNProtocols", fastlyALPN)
+            put("TLSProfile", "Chrome-83")
+        })
+
+        // Akamai edge IPs with SkipCertVerify (requires shirokhorshid fork)
+        val akamaiEdges = listOf(
+            "23.215.0.206", "23.215.0.203",
+            "23.212.250.91", "23.212.250.78",
+            "23.12.147.13", "23.12.147.29",
+            "23.73.207.8", "23.73.207.15",
+            "92.123.102.43"
+        )
+        akamaiEdges.forEachIndexed { i, ip ->
+            overrides.put(JSONObject().apply {
+                put("OverrideID", "edge-${i + 1}")
+                put("MatchDialAddressRegexes", JSONArray(listOf(".*")))
+                put("DialAddresses", JSONArray(listOf(ip)))
+                put("SNIServerName", ip)
+                put("SkipCertVerify", true)
+                put("ALPNProtocols", JSONArray(listOf("http/1.1")))
+                put("TLSProfile", "Chrome-83")
+            })
+        }
+
+        return overrides
     }
 
     private fun establishVpn() {
