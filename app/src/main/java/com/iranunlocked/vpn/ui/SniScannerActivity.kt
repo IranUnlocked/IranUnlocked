@@ -9,6 +9,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import com.iranunlocked.vpn.R
@@ -17,16 +18,15 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 
 /**
- * SNI Scanner — tests TLS handshakes with different SNI hostnames
- * against CDN edge IPs to find working combinations for Psiphon CDN Fronting.
- *
- * Similar to shirokhorshid's CDN scan, but standalone — works without Psiphon
- * by directly probing TLS on port 443 with each SNI hostname.
+ * SNI Scanner — generates random IPs from known CDN CIDR ranges,
+ * tests TLS handshakes with different SNI hostnames to find working
+ * combinations for Psiphon CDN Fronting.
  */
 class SniScannerActivity : BaseActivity() {
 
-    private lateinit var edgeIpsInput: EditText
     private lateinit var sniListInput: EditText
+    private lateinit var countLabel: TextView
+    private lateinit var countSeek: SeekBar
     private lateinit var resultsText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var scanButton: Button
@@ -35,6 +35,7 @@ class SniScannerActivity : BaseActivity() {
     @Volatile private var scanning = false
     private val workingSni = mutableListOf<String>()
     private val workingEdges = mutableListOf<String>()
+    private var ipCount = 50
 
     private fun dp(v: Float) = Ui.dp(this, v)
 
@@ -54,60 +55,84 @@ class SniScannerActivity : BaseActivity() {
         }
         box.addView(desc)
 
-        // CDN Edge IPs
-        val edgeLabel = TextView(this).apply {
-            setText(R.string.sni_scanner_edges_label)
-            textSize = 12f
+        // ---- IP Count Picker ----
+        val countRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4f), 0, dp(8f))
+        }
+        val countTitle = TextView(this).apply {
+            text = "تعداد IP برای اسکن:"
+            textSize = 13f
             typeface = Ui.bold(this@SniScannerActivity)
             setTextColor(getColor(R.color.text))
         }
-        box.addView(edgeLabel)
-        edgeIpsInput = EditText(this).apply {
-            hint = "104.16.0.1\n172.67.1.1\n141.101.64.0/24"
-            textDirection = View.TEXT_DIRECTION_LTR
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            typeface = Ui.regular(this@SniScannerActivity)
-            textSize = 12f
-            minLines = 3
-            maxLines = 5
-            // pre-fill from settings or use defaults
-            val saved = store.psiphonCdnEdgeIps
-            if (saved.isNotBlank()) setText(saved)
-            else setText(DEFAULT_EDGE_IPS)
+        countRow.addView(countTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        countLabel = TextView(this).apply {
+            text = "$ipCount"
+            textSize = 14f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setTextColor(getColor(R.color.primary))
+            gravity = Gravity.END
         }
-        box.addView(edgeIpsInput)
+        countRow.addView(countLabel, LinearLayout.LayoutParams(dp(50f), ViewGroup.LayoutParams.WRAP_CONTENT))
+        box.addView(countRow)
 
-        // SNI Hostnames
+        // SeekBar: 20 to 500
+        countSeek = SeekBar(this).apply {
+            max = 480  // 20..500
+            progress = ipCount - 20
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
+                    ipCount = p + 20
+                    countLabel.text = "$ipCount"
+                }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {}
+            })
+        }
+        box.addView(countSeek, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(12f)
+        })
+
+        // ---- CDN Ranges info ----
+        val rangeInfo = TextView(this).apply {
+            text = "رنج‌های CDN: Cloudflare (104.16-27, 172.67, 141.101, 162.159, 198.41) · Fastly (151.101) · Akamai (23.32-50) · Gcore (92.223)"
+            textSize = 10f
+            typeface = Ui.regular(this@SniScannerActivity)
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(0, 0, 0, dp(12f))
+        }
+        box.addView(rangeInfo)
+
+        // ---- SNI Hostnames ----
         val sniLabel = TextView(this).apply {
             setText(R.string.sni_scanner_sni_label)
             textSize = 12f
             typeface = Ui.bold(this@SniScannerActivity)
             setTextColor(getColor(R.color.text))
-            setPadding(0, dp(12f), 0, 0)
         }
         box.addView(sniLabel)
         sniListInput = EditText(this).apply {
-            hint = "google.com\nbing.com\ncloudflare.com\namazon.com"
+            hint = "google.com\nbing.com\ncloudflare.com"
             textDirection = View.TEXT_DIRECTION_LTR
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             typeface = Ui.regular(this@SniScannerActivity)
             textSize = 12f
             minLines = 3
             maxLines = 5
-            // pre-fill from settings
             val saved = store.psiphonCdnSniHostnames
             if (saved.isNotBlank()) setText(saved)
             else setText(DEFAULT_SNI_LIST)
         }
         box.addView(sniListInput)
 
-        // Buttons row
+        // ---- Buttons row ----
         val btnRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(0, dp(16f), 0, dp(8f))
         }
-
         scanButton = Button(this).apply {
             setText(R.string.sni_scanner_start_btn)
             typeface = Ui.bold(this@SniScannerActivity)
@@ -116,7 +141,6 @@ class SniScannerActivity : BaseActivity() {
         btnRow.addView(scanButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginEnd = dp(8f)
         })
-
         saveButton = Button(this).apply {
             setText(R.string.sni_scanner_save_btn)
             typeface = Ui.bold(this@SniScannerActivity)
@@ -160,14 +184,36 @@ class SniScannerActivity : BaseActivity() {
         setContentView(screen(R.string.sni_scanner_title, scroll))
     }
 
-    private fun startScan() {
-        val edges = parseList(edgeIpsInput.text.toString())
-        val sniList = parseList(sniListInput.text.toString())
-
-        if (edges.isEmpty()) {
-            Toast.makeText(this, R.string.sni_scanner_no_edges, Toast.LENGTH_SHORT).show()
-            return
+    /** Generate random IPs from known CDN CIDR ranges */
+    private fun generateEdgeIps(count: Int): List<String> {
+        val rng = java.util.Random()
+        val ips = mutableSetOf<String>()
+        while (ips.size < count) {
+            val range = CDN_RANGES[rng.nextInt(CDN_RANGES.size)]
+            val ip = randomIpFromCidr(range, rng)
+            if (ip != null) ips.add(ip)
         }
+        return ips.toList()
+    }
+
+    private fun randomIpFromCidr(cidr: String, rng: java.util.Random): String? {
+        return try {
+            val parts = cidr.split("/")
+            val prefix = parts[0]
+            val bits = parts[1].toInt()
+            val octets = prefix.split(".").map { it.toInt() }
+            val base = (octets[0] shl 24) or (octets[1] shl 16) or (octets[2] shl 8) or octets[3]
+            val hostBits = 32 - bits
+            if (hostBits <= 0) return prefix
+            val hostCount = 1 shl hostBits
+            val offset = rng.nextInt(hostCount - 2) + 1  // skip .0 and .255
+            val ip = base or offset
+            "${(ip shr 24) and 0xFF}.${(ip shr 16) and 0xFF}.${(ip shr 8) and 0xFF}.${ip and 0xFF}"
+        } catch (_: Exception) { null }
+    }
+
+    private fun startScan() {
+        val sniList = parseList(sniListInput.text.toString())
         if (sniList.isEmpty()) {
             Toast.makeText(this, R.string.sni_scanner_no_sni, Toast.LENGTH_SHORT).show()
             return
@@ -180,16 +226,19 @@ class SniScannerActivity : BaseActivity() {
         saveButton.isEnabled = false
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 0
-        resultsText.text = getString(R.string.sni_scanner_scanning)
+        resultsText.text = "در حال تولید $ipCount آی‌پی تصادفی از رنج‌های CDN..."
 
-        val total = edges.size * (sniList.size + 1) // +1 for no-SNI variant
+        val edges = generateEdgeIps(ipCount)
+        val total = edges.size * sniList.size
         var done = 0
 
         Thread {
             val sb = StringBuilder()
+            sb.appendLine("🔍 اسکن ${edges.size} IP × ${sniList.size} SNI = $total ترکیب\n")
+            runOnUiThread { resultsText.text = sb.toString() }
+
             for (ip in edges) {
                 if (!scanning) break
-                // Test each SNI hostname
                 for (sni in sniList) {
                     if (!scanning) break
                     val result = testTls(ip, 443, sni, TIMEOUT_MS)
@@ -198,25 +247,11 @@ class SniScannerActivity : BaseActivity() {
                     if (result.success) {
                         synchronized(workingSni) { if (sni !in workingSni) workingSni.add(sni) }
                         synchronized(workingEdges) { if (ip !in workingEdges) workingEdges.add(ip) }
-                        sb.appendLine("✅ $ip + SNI=$sni (${result.ms}ms)")
-                    } else {
-                        sb.appendLine("❌ $ip + SNI=$sni")
+                        sb.appendLine("✅ $ip + $sni (${result.ms}ms)")
                     }
-                    runOnUiThread {
-                        progressBar.progress = pct
-                        resultsText.text = sb.toString()
-                    }
-                }
-                // Test without SNI
-                if (scanning) {
-                    val result = testTls(ip, 443, "", TIMEOUT_MS)
-                    done++
-                    val pct = (done * 100) / total
-                    if (result.success) {
-                        synchronized(workingEdges) { if (ip !in workingEdges) workingEdges.add(ip) }
-                        sb.appendLine("✅ $ip + no-SNI (${result.ms}ms)")
-                    } else {
-                        sb.appendLine("❌ $ip + no-SNI")
+                    // Only show failures for small scans
+                    else if (ipCount <= 50) {
+                        sb.appendLine("❌ $ip + $sni")
                     }
                     runOnUiThread {
                         progressBar.progress = pct
@@ -228,11 +263,13 @@ class SniScannerActivity : BaseActivity() {
                 scanning = false
                 scanButton.setText(R.string.sni_scanner_start_btn)
                 progressBar.visibility = View.GONE
+                sb.appendLine()
                 if (workingSni.isNotEmpty() || workingEdges.isNotEmpty()) {
                     saveButton.isEnabled = true
-                    sb.appendLine()
                     sb.appendLine(getString(R.string.sni_scanner_summary,
                         workingSni.size, workingEdges.size))
+                } else {
+                    sb.appendLine("هیچ ترکیب فعالی پیدا نشد. تعداد رو بیشتر کنید یا SNI جدید امتحان کنید.")
                 }
                 resultsText.text = sb.toString()
             }
@@ -279,7 +316,6 @@ class SniScannerActivity : BaseActivity() {
         }
     }
 
-    /** Trust-all X509 manager for probing (we only care if the handshake completes). */
     private class TrustAllManager : javax.net.ssl.X509TrustManager {
         override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>?, type: String?) {}
         override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>?, type: String?) {}
@@ -294,18 +330,25 @@ class SniScannerActivity : BaseActivity() {
     companion object {
         private const val TIMEOUT_MS = 5000
         private const val DEFAULT_SNI_LIST =
-            "google.com\nbing.com\ncloudflare.com\namazon.com\nmicrosoft.com\napple.com\nyahoo.com\nwikipedia.org"
+            "google.com\nbing.com\ncloudflare.com\namazon.com\nmicrosoft.com\napple.com\nyahoo.com\nwikipedia.org\ntwitter.com\nfacebook.com"
 
-        /** Popular CDN edge IPs — Cloudflare, Fastly, Akamai, Gcore */
-        private const val DEFAULT_EDGE_IPS =
-            "104.16.0.1\n104.17.0.1\n104.18.0.1\n104.19.0.1\n104.20.0.1\n" +
-            "104.21.0.1\n104.22.0.1\n104.24.0.1\n104.25.0.1\n104.26.0.1\n" +
-            "172.67.0.1\n172.67.1.1\n172.67.2.1\n172.67.128.1\n172.67.129.1\n" +
-            "141.101.64.1\n141.101.65.1\n141.101.66.1\n141.101.67.1\n" +
-            "162.159.128.1\n162.159.129.1\n162.159.130.1\n" +
-            "198.41.128.1\n198.41.129.1\n" +
-            "151.101.1.1\n151.101.65.1\n151.101.129.1\n151.101.193.1\n" +  // Fastly
-            "23.32.0.1\n23.33.0.1\n23.35.0.1\n23.40.0.1\n" +              // Akamai
-            "92.223.64.1\n92.223.65.1"                                      // Gcore
+        /** Known CDN CIDR ranges — IPs are generated randomly from these */
+        private val CDN_RANGES = arrayOf(
+            // Cloudflare
+            "104.16.0.0/14",   "104.20.0.0/16",  "104.21.0.0/16",
+            "104.22.0.0/16",   "104.24.0.0/14",
+            "172.67.0.0/16",   "141.101.64.0/18", "162.159.128.0/17",
+            "198.41.128.0/17", "190.93.240.0/20", "188.114.96.0/20",
+            "197.234.240.0/22","108.162.192.0/18", "131.0.72.0/22",
+            // Fastly
+            "151.101.0.0/16",  "199.232.0.0/16",
+            // Akamai
+            "23.32.0.0/11",    "104.64.0.0/10",
+            // Gcore
+            "92.223.64.0/22",  "92.38.128.0/18",
+            // Amazon CloudFront
+            "13.32.0.0/15",    "13.224.0.0/14",   "52.84.0.0/15",
+            "54.230.0.0/16",   "54.192.0.0/16",
+        )
     }
 }
