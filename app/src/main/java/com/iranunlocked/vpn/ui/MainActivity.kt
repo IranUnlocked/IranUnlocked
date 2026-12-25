@@ -93,7 +93,9 @@ class MainActivity : BaseActivity() {
 
         connectButton.setOnClickListener { toggleConnection() }
         findViewById<View>(R.id.serverCard).setOnClickListener {
-            if (store.engine == "psiphon") pickPsiphonRegion()
+            if (store.engine == "aether") {
+                Toast.makeText(this, "Aether از سرورهای Cloudflare استفاده می‌کند — نیازی به انتخاب سرور نیست", Toast.LENGTH_LONG).show()
+            } else if (store.engine == "psiphon") pickPsiphonRegion()
             else openServers()
         }
         findViewById<View>(R.id.autoFab).setOnClickListener { runAuto() }
@@ -533,6 +535,11 @@ class MainActivity : BaseActivity() {
         }
         panel.addView(quickChip("🛡️  " + getString(R.string.aether_noise) + ": " + noiseLabel()) {
             pickAetherNoise()
+        })
+
+        // ---- Log viewer button
+        panel.addView(quickChip("📋  " + getString(R.string.log_title)) {
+            startActivity(android.content.Intent(this, LogActivity::class.java))
         })
     }
 
