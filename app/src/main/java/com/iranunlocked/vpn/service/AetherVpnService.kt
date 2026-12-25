@@ -211,13 +211,17 @@ class AetherVpnService : VpnService() {
                 }
 
             } catch (e: Throwable) {
-                val errMsg = "${e.javaClass.name}: ${e.message}"
-                Log.e(TAG, "Aether start failed: $errMsg", e)
-                logErr("Start failed: $errMsg")
-                tunnelStarted.set(false)
-                VpnState.set(VpnState.Status.STOPPED, "Aether", e.message?.take(100) ?: e.javaClass.simpleName)
-                stopForegroundCompat()
-                stopSelf()
+                if (!stopping) {
+                    val errMsg = "${e.javaClass.name}: ${e.message}"
+                    Log.e(TAG, "Aether start failed: $errMsg", e)
+                    logErr("Start failed: $errMsg")
+                    tunnelStarted.set(false)
+                    VpnState.set(VpnState.Status.STOPPED, "Aether", e.message?.take(100) ?: e.javaClass.simpleName)
+                    stopForegroundCompat()
+                    stopSelf()
+                } else {
+                    log("Aether read interrupted during shutdown (expected)")
+                }
             }
         }
     }
