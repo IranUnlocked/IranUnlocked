@@ -175,6 +175,49 @@ class SniScannerActivity : BaseActivity() {
         presetRow.addView(autoTestBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(presetRow)
 
+        // ---- CDN provider preset buttons ----
+        box.addView(TextView(this).apply {
+            text = "لیست‌های CDN"
+            textSize = 11f
+            setTextColor(0xFF888888.toInt())
+            setPadding(0, dp(8f), 0, dp(2f))
+        })
+
+        fun addCdnDomains(domains: String) {
+            val current = sniListInput.text.toString().trim()
+            val existing = current.split("\n").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+            val newDomains = domains.split("\n").map { it.trim() }.filter { it.isNotBlank() && it !in existing }
+            if (current.isBlank()) sniListInput.setText(domains.trim())
+            else if (newDomains.isNotEmpty()) sniListInput.setText(current + "\n" + newDomains.joinToString("\n"))
+        }
+
+        fun cdnBtn(label: String, domains: String): Button = Button(this).apply {
+            text = label; textSize = 10f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setOnClickListener { addCdnDomains(domains) }
+        }
+        val cdnLp = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(3f) } }
+
+        val cdnRow1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2f), 0, 0)
+        }
+        cdnRow1.addView(cdnBtn("Cloudflare", CDN_CLOUDFLARE), cdnLp())
+        cdnRow1.addView(cdnBtn("Akamai", CDN_AKAMAI), cdnLp())
+        cdnRow1.addView(cdnBtn("Fastly", CDN_FASTLY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(cdnRow1)
+
+        val cdnRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2f), 0, 0)
+        }
+        cdnRow2.addView(cdnBtn("Amazon CF", CDN_AMAZON_CF), cdnLp())
+        cdnRow2.addView(cdnBtn("Azure", CDN_AZURE), cdnLp())
+        cdnRow2.addView(cdnBtn("Google", CDN_GOOGLE), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(cdnRow2)
+
         // ---- Cached results banner ----
         val cacheAge = System.currentTimeMillis() - store.scanCacheTime
         if (store.scanCacheTime > 0 && cacheAge < 24 * 3600_000L) {
@@ -555,6 +598,37 @@ class SniScannerActivity : BaseActivity() {
 
         /** Combined: Iranian first, then international */
         private const val DEFAULT_SNI_LIST = IRAN_SNI_LIST + "\n" + INTL_SNI_LIST
+
+        // ---- CDN provider domain lists ----
+        private const val CDN_CLOUDFLARE =
+            "cloudflare.com\ncloudflare-dns.com\none.one.one.one\n" +
+            "pages.dev\nworkers.dev\ncdnjs.cloudflare.com\n" +
+            "dash.cloudflare.com\nspeed.cloudflare.com"
+
+        private const val CDN_AKAMAI =
+            "akamai.com\nakamaized.net\nakamaihd.net\n" +
+            "akadns.net\nedgekey.net\nedgesuite.net\n" +
+            "akamai-staging.net\nakamai.net"
+
+        private const val CDN_FASTLY =
+            "fastly.com\nfastly.net\nfastlylb.net\n" +
+            "global.ssl.fastly.net\nfastly-edge.com\n" +
+            "a.fastly.com"
+
+        private const val CDN_AMAZON_CF =
+            "cloudfront.net\naws.amazon.com\namazonaws.com\n" +
+            "s3.amazonaws.com\nelasticbeanstalk.com\n" +
+            "awsstatic.com\namazon.com"
+
+        private const val CDN_AZURE =
+            "azure.microsoft.com\nazureedge.net\nazurefd.net\n" +
+            "azure.com\nwindows.net\nmsecnd.net\n" +
+            "trafficmanager.net\nblob.core.windows.net"
+
+        private const val CDN_GOOGLE =
+            "cloud.google.com\ngoogleapis.com\ngstatic.com\n" +
+            "googlevideo.com\ngoogle.com\nyoutube.com\n" +
+            "ggpht.com\ngoogleusercontent.com"
 
         /** Known CDN CIDR ranges — IPs are generated randomly from these */
         private val CDN_RANGES = arrayOf(
