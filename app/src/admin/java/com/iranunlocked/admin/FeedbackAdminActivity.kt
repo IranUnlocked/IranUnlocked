@@ -85,36 +85,28 @@ class FeedbackAdminActivity : BaseActivity() {
         selected.clear()
         val d = resources.displayMetrics.density
 
-        // top action bar: refresh + delete selected + delete all
-        val actionBar = LinearLayout(this)
-        actionBar.orientation = LinearLayout.HORIZONTAL
-        actionBar.gravity = Gravity.CENTER_VERTICAL
-        actionBar.setPadding((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
-
-        actionBar.addView(AdminUi.buttonText(this, "🔄 بارگذاری مجدد") { load() })
+        // action buttons (vertical so they fit on narrow screens)
+        container.addView(AdminUi.buttonText(this, "🔄 بارگذاری مجدد") { load() })
 
         if (msgs.isNotEmpty()) {
-            val delSelBtn = AdminUi.buttonText(this, "🗑 حذف انتخاب‌شده‌ها") {
+            container.addView(AdminUi.buttonText(this, "🗑 حذف انتخاب‌شده‌ها") {
                 if (selected.isEmpty()) { toast("موردی انتخاب نشده"); return@buttonText }
                 AlertDialog.Builder(this)
                     .setTitle("حذف ${selected.size} پیام؟")
                     .setPositiveButton("حذف") { _, _ -> deleteBulk(selected.toList()) }
                     .setNegativeButton(R.string.cancel, null)
                     .show()
-            }
-            actionBar.addView(delSelBtn)
+            })
 
-            val delAllBtn = AdminUi.buttonText(this, "⚠️ حذف همه") {
+            container.addView(AdminUi.buttonText(this, "⚠️ حذف همه") {
                 AlertDialog.Builder(this)
                     .setTitle("حذف همه ${msgs.size} پیام؟")
                     .setMessage("این عمل قابل بازگشت نیست")
                     .setPositiveButton("حذف همه") { _, _ -> deleteBulk(msgs.map { it.id }) }
                     .setNegativeButton(R.string.cancel, null)
                     .show()
-            }
-            actionBar.addView(delAllBtn)
+            })
         }
-        container.addView(actionBar)
 
         if (msgs.isEmpty()) {
             val tv = TextView(this)
