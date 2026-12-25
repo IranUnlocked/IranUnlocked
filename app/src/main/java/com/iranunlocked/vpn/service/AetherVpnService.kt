@@ -81,6 +81,14 @@ class AetherVpnService : VpnService() {
                 }
                 try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
                 killPort(SOCKS_PORT)
+                // Wait until port is actually free (previous instance may still be cleaning up)
+                var portWait = 0
+                while (portWait < 5000 && isPortInUse(SOCKS_PORT)) {
+                    log("Port $SOCKS_PORT still in use, waiting...")
+                    Thread.sleep(500)
+                    portWait += 500
+                    if (portWait % 1500 == 0) killPort(SOCKS_PORT)  // retry kill
+                }
                 closeTun()
 
                 // 1. Find the Aether binary (bundled as libaether.so)
@@ -444,6 +452,13 @@ class AetherVpnService : VpnService() {
                 Thread.sleep(500) // give OS time to release
             }
         } catch (_: Exception) {}
+    }
+
+    /** Check if a TCP port is still in use */
+    private fun isPortInUse(port: Int): Boolean {
+        return try {
+            java.net.ServerSocket(port).use { false }
+        } catch (_: Exception) { true }
     }
 
     private fun closeTun() {
