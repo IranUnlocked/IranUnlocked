@@ -70,8 +70,10 @@ class XrayVpnService : VpnService() {
                 VpnState.set(VpnState.Status.CONNECTED, profile.name)
                 goForeground(profile.name, connected = true)
                 startWatchdog(profile.name)
+                com.iranunlocked.vpn.ui.LogActivity.appendTo(com.iranunlocked.vpn.ui.LogActivity.XRAY, "Connected: ${profile.name} (${profile.displayProtocol})")
             } catch (e: Throwable) {
                 Log.e(TAG, "start failed", e)
+                com.iranunlocked.vpn.ui.LogActivity.appendErrorTo(com.iranunlocked.vpn.ui.LogActivity.XRAY, "Start failed: ${e.message}")
                 XrayCore.stop()
                 closeTun()
                 VpnState.set(VpnState.Status.STOPPED, profile.name, e.message ?: e.javaClass.simpleName)

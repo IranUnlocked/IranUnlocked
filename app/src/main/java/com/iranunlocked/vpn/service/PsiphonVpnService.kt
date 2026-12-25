@@ -566,12 +566,12 @@ class PsiphonVpnService : VpnService() {
 
     private fun log(msg: String) {
         Log.i(TAG, msg)
-        com.iranunlocked.vpn.ui.LogActivity.append("[PSI] $msg")
+        com.iranunlocked.vpn.ui.LogActivity.appendTo(com.iranunlocked.vpn.ui.LogActivity.PSIPHON, msg)
     }
 
     private fun logErr(msg: String) {
         Log.e(TAG, msg)
-        com.iranunlocked.vpn.ui.LogActivity.appendError("[PSI] $msg")
+        com.iranunlocked.vpn.ui.LogActivity.appendErrorTo(com.iranunlocked.vpn.ui.LogActivity.PSIPHON, msg)
     }
 
     companion object {

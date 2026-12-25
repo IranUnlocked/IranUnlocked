@@ -432,12 +432,12 @@ class AetherVpnService : VpnService() {
 
     private fun log(msg: String) {
         Log.i(TAG, msg)
-        com.iranunlocked.vpn.ui.LogActivity.append("[AETHER] $msg")
+        com.iranunlocked.vpn.ui.LogActivity.appendTo(com.iranunlocked.vpn.ui.LogActivity.AETHER, msg)
     }
 
     private fun logErr(msg: String) {
         Log.e(TAG, msg)
-        com.iranunlocked.vpn.ui.LogActivity.appendError("[AETHER] $msg")
+        com.iranunlocked.vpn.ui.LogActivity.appendErrorTo(com.iranunlocked.vpn.ui.LogActivity.AETHER, msg)
     }
 
     companion object {

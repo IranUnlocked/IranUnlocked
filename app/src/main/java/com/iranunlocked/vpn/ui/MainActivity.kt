@@ -615,7 +615,9 @@ class MainActivity : BaseActivity() {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(8)
             layoutParams = lp
-            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, LogActivity::class.java)) }
+            setOnClickListener {
+                startActivity(android.content.Intent(this@MainActivity, LogActivity::class.java).putExtra("engine", "aether"))
+            }
         }
         panel.addView(logBtn)
     }
