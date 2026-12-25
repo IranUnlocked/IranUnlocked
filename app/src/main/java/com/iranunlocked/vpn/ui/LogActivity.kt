@@ -72,6 +72,12 @@ class LogActivity : BaseActivity() {
             setPadding(dp(10), dp(6), dp(10), dp(6))
             setOnClickListener { clearLogs() }
         })
+        toolbar.addView(TextView(this).apply {
+            text = "📨"
+            textSize = 16f
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener { sendFeedback() }
+        })
         root.addView(toolbar)
 
         // tab row
@@ -201,6 +207,31 @@ class LogActivity : BaseActivity() {
         } catch (e: Exception) {
             Toast.makeText(this, "خطا: ${e.message}", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun sendFeedback() {
+        val sb = StringBuilder()
+        sb.appendLine("── IranUnlocked Log Feedback ──")
+        sb.appendLine("Tab: $currentTab")
+        sb.appendLine("Time: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
+        sb.appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+        sb.appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
+        try {
+            val ver = packageManager.getPackageInfo(packageName, 0).versionName
+            sb.appendLine("App: $ver")
+        } catch (_: Exception) {}
+        sb.appendLine("────────────────────────")
+        synchronized(logs) {
+            val filtered = if (currentTab == "all") logs.toList()
+                else logs.filter { it.first == currentTab }
+            filtered.forEach { sb.appendLine(it.second) }
+        }
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "IranUnlocked - بازخورد لاگ ($currentTab)")
+            putExtra(android.content.Intent.EXTRA_TEXT, sb.toString())
+        }
+        startActivity(android.content.Intent.createChooser(intent, "ارسال بازخورد"))
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
