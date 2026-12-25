@@ -412,10 +412,10 @@ class AetherVpnService : VpnService() {
         stopping = true
         VpnState.set(VpnState.Status.STOPPED)
         stopForegroundCompat()
+        // Run cleanup on worker but WAIT for it so port is definitely free
+        val latch = java.util.concurrent.CountDownLatch(1)
         worker.execute {
-            // Stop Xray bridge
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
-            // Stop Aether subprocess forcibly
             if (tunnelStarted.getAndSet(false)) {
                 try {
                     aetherProcess?.destroyForcibly()
@@ -423,12 +423,14 @@ class AetherVpnService : VpnService() {
                 } catch (_: Exception) {}
                 aetherProcess = null
             }
-            // Kill anything still using SOCKS port
             killPort(SOCKS_PORT)
             closeTun()
-            VpnState.set(VpnState.Status.STOPPED)
-            main.post { stopForegroundCompat(); stopSelf() }
+            latch.countDown()
         }
+        try { latch.await(8, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) {}
+        VpnState.set(VpnState.Status.STOPPED)
+        stopForegroundCompat()
+        stopSelf()
     }
 
     /** Kill any process still bound to the given port */

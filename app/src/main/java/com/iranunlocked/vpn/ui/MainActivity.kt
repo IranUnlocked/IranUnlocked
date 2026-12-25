@@ -948,8 +948,8 @@ class MainActivity : BaseActivity() {
         val isPsiphon = store.engine == "psiphon"
         val isAether = store.engine == "aether"
         val isServerless = isPsiphon || isAether
-        // Compact layout for Psiphon/Aether to leave room for quick panel
-        if (isServerless) {
+        // Compact layout for Psiphon to leave room for quick panel; Aether gets larger button
+        if (isPsiphon) {
             val btnSize = Ui.dp(this, 140f)
             connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
             val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
@@ -957,6 +957,15 @@ class MainActivity : BaseActivity() {
             telemetryStrip?.requestLayout()
             serverCard.setPadding(Ui.dp(this, 8f), Ui.dp(this, 8f), Ui.dp(this, 8f), Ui.dp(this, 8f))
             val flagSize = Ui.dp(this, 28f)
+            serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
+        } else if (isAether) {
+            val btnSize = Ui.dp(this, 220f)
+            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
+            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
+            telemetryStrip?.layoutParams?.height = Ui.dp(this, 68f)
+            telemetryStrip?.requestLayout()
+            serverCard.setPadding(Ui.dp(this, 10f), Ui.dp(this, 10f), Ui.dp(this, 10f), Ui.dp(this, 10f))
+            val flagSize = Ui.dp(this, 32f)
             serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
         } else {
             // Restore default sizes from XML
@@ -1113,45 +1122,37 @@ class MainActivity : BaseActivity() {
     private var lastIpFetchState: VpnState.Status? = null
 
     private var lastDisconnectedIp: String? = null
-    private var connectedIpRetries = 0
+    private var ipRetryCount = 0
+    @Volatile private var ipFetchRunning = false
 
     private fun fetchIpInfo() {
         val current = VpnState.status
         if (current == VpnState.Status.CONNECTING) return
-        if (current == lastIpFetchState) return
-        lastIpFetchState = current
-        if (current == VpnState.Status.CONNECTED) connectedIpRetries = 0
+        if (ipFetchRunning) return
+        ipFetchRunning = true
         ipInfoText.text = "⏳"
         Thread {
+            var result: Triple<String, String, String>? = null
             try {
-                val result = tryIpApis()
-                runOnUiThread {
-                    if (result != null) {
-                        val ip = result.second
-                        // If connected but still showing old IP, retry (tunnel not ready yet)
-                        if (current == VpnState.Status.CONNECTED && ip == lastDisconnectedIp && connectedIpRetries < 5) {
-                            connectedIpRetries++
-                            lastIpFetchState = null
-                            main.postDelayed({ fetchIpInfo() }, 3000)
-                            return@runOnUiThread
-                        }
-                        if (current == VpnState.Status.STOPPED) lastDisconnectedIp = ip
-                        val flag = Ui.flagEmoji(result.first)
-                        ipInfoText.text = "$flag  ${result.second}  (${result.third})"
-                    } else {
-                        ipInfoText.text = ""
-                    }
-                }
-            } catch (_: Exception) {
-                runOnUiThread {
-                    // If connected and fetch failed, retry (DNS may not be ready yet)
-                    if (VpnState.status == VpnState.Status.CONNECTED && connectedIpRetries < 8) {
-                        connectedIpRetries++
-                        lastIpFetchState = null
-                        main.postDelayed({ fetchIpInfo() }, 3000)
-                    } else {
-                        ipInfoText.text = ""
-                    }
+                result = tryIpApis()
+            } catch (_: Exception) {}
+            runOnUiThread {
+                ipFetchRunning = false
+                if (result != null) {
+                    val ip = result!!.second
+                    if (current == VpnState.Status.STOPPED) lastDisconnectedIp = ip
+                    val flag = Ui.flagEmoji(result!!.first)
+                    ipInfoText.text = "$flag  $ip  (${result!!.third})"
+                    lastIpFetchState = current
+                    ipRetryCount = 0
+                } else if (VpnState.status == VpnState.Status.CONNECTED && ipRetryCount < 12) {
+                    // Retry — proxy may not be ready yet
+                    ipRetryCount++
+                    ipInfoText.text = "⏳"
+                    main.postDelayed({ fetchIpInfo() }, 3000)
+                } else {
+                    ipInfoText.text = "❌ خطا در دریافت IP"
+                    ipRetryCount = 0
                 }
             }
         }.start()
