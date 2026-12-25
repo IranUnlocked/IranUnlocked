@@ -438,7 +438,7 @@ class MainActivity : BaseActivity() {
         panel.addView(quickLabel("آی‌پی‌های CDN"))
         panel.addView(quickChip(
             if (store.psiphonCdnEdgeIps.isBlank()) "پیش‌فرض" else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} آی‌پی"
-        ) { startActivity(Intent(this, SettingsActivity::class.java)) })
+        ) { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) })
 
         // ---- SNI Scanner
         panel.addView(View(this).apply {
@@ -447,7 +447,7 @@ class MainActivity : BaseActivity() {
             topMargin = dp(4f); bottomMargin = dp(4f)
         })
         panel.addView(quickChip("🔍  " + getString(R.string.psiphon_sni_scanner)) {
-            startActivity(Intent(this, SniScannerActivity::class.java))
+            startActivity(Intent(this@MainActivity, SniScannerActivity::class.java))
         })
 
     }
