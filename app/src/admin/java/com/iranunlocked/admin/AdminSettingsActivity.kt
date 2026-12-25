@@ -30,11 +30,16 @@ class AdminSettingsActivity : BaseActivity() {
         val whSecret = AdminUi.edit(this, "WEBHOOK_SECRET", AdminStore.webhookSecret(this), multiline = false, ltr = true)
         col.addView(whSecret)
 
+        col.addView(AdminUi.label(this, "Admin Secret"))
+        val admSecret = AdminUi.edit(this, "ADMIN_SECRET (خالی = استفاده از Webhook Secret)", AdminStore.adminSecret(this), multiline = false, ltr = true)
+        col.addView(admSecret)
+
         col.addView(AdminUi.button(this, R.string.admin_save) {
             AdminStore.setPrivateKey(this, pk.text.toString())
             AdminStore.setToken(this, token.text.toString())
             AdminStore.setWorkerUrl(this, worker.text.toString())
             AdminStore.setWebhookSecret(this, whSecret.text.toString())
+            AdminStore.setAdminSecret(this, admSecret.text.toString())
             toast(getString(R.string.admin_saved))
             finish()
         })
@@ -48,6 +53,7 @@ class AdminSettingsActivity : BaseActivity() {
             json.put("token", token.text.toString())
             json.put("worker", worker.text.toString())
             json.put("wh", whSecret.text.toString())
+            json.put("adminSecret", admSecret.text.toString())
             val clip = getSystemService(ClipboardManager::class.java)
             clip.setPrimaryClip(ClipData.newPlainText("admin-backup", json.toString()))
             toast(getString(R.string.admin_backup_copied))
@@ -62,11 +68,13 @@ class AdminSettingsActivity : BaseActivity() {
                 token.setText(json.optString("token", ""))
                 worker.setText(json.optString("worker", ""))
                 whSecret.setText(json.optString("wh", ""))
+                admSecret.setText(json.optString("adminSecret", ""))
                 // auto-save
                 AdminStore.setPrivateKey(this, pk.text.toString())
                 AdminStore.setToken(this, token.text.toString())
                 AdminStore.setWorkerUrl(this, worker.text.toString())
                 AdminStore.setWebhookSecret(this, whSecret.text.toString())
+                AdminStore.setAdminSecret(this, admSecret.text.toString())
                 toast(getString(R.string.admin_backup_restored))
             } catch (_: Exception) {
                 toast(getString(R.string.admin_backup_invalid))

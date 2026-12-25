@@ -22,11 +22,15 @@ object AdminStore {
     fun webhookSecret(ctx: Context): String = Crypt.readText(f(ctx, "admin_wh.enc")) ?: ""
     fun setWebhookSecret(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_wh.enc"), v.trim())
 
+    fun adminSecret(ctx: Context): String = Crypt.readText(f(ctx, "admin_secret.enc")) ?: ""
+    fun setAdminSecret(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_secret.enc"), v.trim())
+
     /** Open an admin API connection with the secret sent via header instead of URL query. */
     fun adminConn(ctx: Context, endpoint: String): HttpURLConnection {
         val base = workerUrl(ctx).trimEnd('/')
+        val secret = adminSecret(ctx).ifEmpty { webhookSecret(ctx) }
         val conn = URL("$base/$endpoint").openConnection() as HttpURLConnection
-        conn.setRequestProperty("X-Admin-Secret", webhookSecret(ctx))
+        conn.setRequestProperty("X-Admin-Secret", secret)
         return conn
     }
 }
