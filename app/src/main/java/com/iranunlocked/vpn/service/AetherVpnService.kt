@@ -122,9 +122,23 @@ class AetherVpnService : VpnService() {
                     }
                 }, "aether-fallback-timer").apply { isDaemon = true; start() }
 
+                var probeCount = 0
                 while (!stopping) {
                     val line = reader.readLine() ?: break
-                    log("aether: ${line.take(300)}")
+                    val ll = line.lowercase()
+                    // Suppress noisy probe lines — just count them
+                    val isProbe = ll.contains("probing") || ll.contains("probe ") ||
+                        (ll.contains("candidate") && !ll.contains("candidate ok"))
+                    if (isProbe) {
+                        probeCount++
+                        if (probeCount % 50 == 1) log("aether: [scanning... $probeCount probes]")
+                    } else {
+                        if (probeCount > 0) {
+                            log("aether: [scan completed $probeCount probes]")
+                            probeCount = 0
+                        }
+                        log("aether: ${line.take(300)}")
+                    }
                     synchronized(recentLogs) {
                         recentLogs.add(line.take(200))
                         while (recentLogs.size > 30) recentLogs.removeFirst()
