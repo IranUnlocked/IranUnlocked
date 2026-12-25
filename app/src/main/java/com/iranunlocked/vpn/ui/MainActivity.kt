@@ -1130,29 +1130,57 @@ class MainActivity : BaseActivity() {
 
     private fun fetchIpInfo() {
         val current = VpnState.status
-        if (current == VpnState.Status.CONNECTING) return // skip while connecting
-        if (current == lastIpFetchState) return // already fetched for this state
+        if (current == VpnState.Status.CONNECTING) return
+        if (current == lastIpFetchState) return
         lastIpFetchState = current
-        ipInfoText.text = "..."
+        ipInfoText.text = "⏳"
         Thread {
             try {
-                val url = java.net.URL("http://ip-api.com/json/?fields=query,countryCode,country")
-                val conn = url.openConnection() as java.net.HttpURLConnection
-                conn.connectTimeout = 5000
-                conn.readTimeout = 5000
-                val json = conn.inputStream.bufferedReader().readText()
-                conn.disconnect()
-                val ip = org.json.JSONObject(json).optString("query", "?")
-                val cc = org.json.JSONObject(json).optString("countryCode", "")
-                val country = org.json.JSONObject(json).optString("country", "")
-                val flag = Ui.flagEmoji(cc)
+                val result = tryIpApis()
                 runOnUiThread {
-                    ipInfoText.text = "$flag  $ip  ($country)"
+                    if (result != null) {
+                        val flag = Ui.flagEmoji(result.first)
+                        ipInfoText.text = "$flag  ${result.second}  (${result.third})"
+                    } else {
+                        ipInfoText.text = ""
+                    }
                 }
             } catch (_: Exception) {
                 runOnUiThread { ipInfoText.text = "" }
             }
         }.start()
+    }
+
+    /** Try multiple IP APIs with fallback. Returns Triple(countryCode, ip, countryName) or null */
+    private fun tryIpApis(): Triple<String, String, String>? {
+        // 1) ipwho.is — no key needed, works in Iran
+        try {
+            val conn = java.net.URL("https://ipwho.is/").openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 4000; conn.readTimeout = 4000
+            val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+            conn.disconnect()
+            if (j.optBoolean("success", false)) {
+                return Triple(j.optString("country_code", ""), j.optString("ip", "?"), j.optString("country", ""))
+            }
+        } catch (_: Exception) {}
+        // 2) ipapi.co
+        try {
+            val conn = java.net.URL("https://ipapi.co/json/").openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 4000; conn.readTimeout = 4000
+            conn.setRequestProperty("User-Agent", "IranUnlocked")
+            val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+            conn.disconnect()
+            return Triple(j.optString("country_code", ""), j.optString("ip", "?"), j.optString("country_name", ""))
+        } catch (_: Exception) {}
+        // 3) ip-api.com (http only)
+        try {
+            val conn = java.net.URL("http://ip-api.com/json/?fields=query,countryCode,country").openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 4000; conn.readTimeout = 4000
+            val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+            conn.disconnect()
+            return Triple(j.optString("countryCode", ""), j.optString("query", "?"), j.optString("country", ""))
+        } catch (_: Exception) {}
+        return null
     }
 
     companion object {
