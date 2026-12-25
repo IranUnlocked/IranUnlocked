@@ -75,8 +75,16 @@ class LogActivity : BaseActivity() {
                 textSize = 13f
             })
         })
-        // Send feedback button
-        headerRow.addView(makeIconBtn("📨", 0xFF238636.toInt()) { sendFeedback() })
+        // Action buttons row
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        btnRow.addView(makeIconBtn("📋", 0xFF30363D.toInt()) { copyLog() })
+        btnRow.addView(makeIconBtn("📤", 0xFF30363D.toInt()) { shareLog() })
+        btnRow.addView(makeIconBtn("🗑", 0xFF30363D.toInt()) { clearLog() })
+        btnRow.addView(makeIconBtn("📨", 0xFF238636.toInt()) { sendFeedback() })
+        headerRow.addView(btnRow)
         header.addView(headerRow)
         root.addView(header)
 
@@ -425,6 +433,47 @@ class LogActivity : BaseActivity() {
         wrapper.addView(content)
         card.addView(wrapper)
         return card
+    }
+
+    private fun buildLogText(): String {
+        val sb = StringBuilder()
+        synchronized(logs) {
+            var filtered = logs.toList()
+            if (currentSource != "all") filtered = filtered.filter { it.engine == currentSource }
+            if (currentLevel != "all") filtered = filtered.filter {
+                when (currentLevel) {
+                    "error" -> it.level == LogEntry.LEVEL_ERROR
+                    "warn" -> it.level == LogEntry.LEVEL_WARN
+                    else -> true
+                }
+            }
+            filtered.forEach { sb.appendLine("[${it.time}] [${it.engine}] ${it.message}") }
+        }
+        return sb.toString()
+    }
+
+    private fun copyLog() {
+        val text = buildLogText()
+        if (text.isBlank()) { android.widget.Toast.makeText(this, "لاگی نیست", android.widget.Toast.LENGTH_SHORT).show(); return }
+        val clip = android.content.ClipData.newPlainText("log", text)
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
+        android.widget.Toast.makeText(this, "کپی شد ✓", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareLog() {
+        val text = buildLogText()
+        if (text.isBlank()) { android.widget.Toast.makeText(this, "لاگی نیست", android.widget.Toast.LENGTH_SHORT).show(); return }
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        startActivity(android.content.Intent.createChooser(intent, "اشتراک لاگ"))
+    }
+
+    private fun clearLog() {
+        synchronized(logs) { logs.clear() }
+        refresh()
+        android.widget.Toast.makeText(this, "پاک شد ✓", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     // ── Send feedback ──
