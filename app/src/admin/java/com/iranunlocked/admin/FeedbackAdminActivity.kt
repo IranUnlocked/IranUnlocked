@@ -44,7 +44,7 @@ class FeedbackAdminActivity : BaseActivity() {
 
         Thread {
             try {
-                val conn = java.net.URL("$workerUrl/feedback?key=$webhookSecret").openConnection() as java.net.HttpURLConnection
+                val conn = AdminStore.adminConn(this, "feedback")
                 conn.connectTimeout = 15000; conn.readTimeout = 15000
                 conn.setRequestProperty("Accept", "application/json")
                 val code = conn.responseCode
@@ -193,7 +193,7 @@ class FeedbackAdminActivity : BaseActivity() {
             var ok = 0; var fail = 0
             for (id in ids) {
                 try {
-                    val conn = java.net.URL("$workerUrl/feedback/$id?key=$webhookSecret").openConnection() as java.net.HttpURLConnection
+                    val conn = AdminStore.adminConn(this, "feedback/$id")
                     conn.requestMethod = "DELETE"
                     conn.connectTimeout = 10000; conn.readTimeout = 10000
                     val code = conn.responseCode
@@ -221,7 +221,7 @@ class FeedbackAdminActivity : BaseActivity() {
         toast("در حال حذف...")
         Thread {
             try {
-                val conn = java.net.URL("$workerUrl/feedback/$id?key=$webhookSecret").openConnection() as java.net.HttpURLConnection
+                val conn = AdminStore.adminConn(this, "feedback/$id")
                 conn.requestMethod = "DELETE"
                 conn.connectTimeout = 15000; conn.readTimeout = 15000
                 val code = conn.responseCode

@@ -135,8 +135,7 @@ class AdminActivity : BaseActivity() {
         if (workerUrl.isNotEmpty() && whSecret.isNotEmpty()) {
             Thread {
                 try {
-                    val url = "${workerUrl.trimEnd('/')}/stats-json?key=$whSecret"
-                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    val conn = AdminStore.adminConn(this, "stats-json")
                     conn.connectTimeout = 10000
                     conn.readTimeout = 10000
                     conn.setRequestProperty("User-Agent", "IranUnlocked-Admin")

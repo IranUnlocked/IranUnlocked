@@ -3,6 +3,8 @@ package com.iranunlocked.admin
 import android.content.Context
 import com.iranunlocked.vpn.core.Crypt
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** Encrypted on-device storage for the admin's private key and GitHub token. Never leaves the device. */
 object AdminStore {
@@ -19,6 +21,14 @@ object AdminStore {
 
     fun webhookSecret(ctx: Context): String = Crypt.readText(f(ctx, "admin_wh.enc")) ?: ""
     fun setWebhookSecret(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_wh.enc"), v.trim())
+
+    /** Open an admin API connection with the secret sent via header instead of URL query. */
+    fun adminConn(ctx: Context, endpoint: String): HttpURLConnection {
+        val base = workerUrl(ctx).trimEnd('/')
+        val conn = URL("$base/$endpoint").openConnection() as HttpURLConnection
+        conn.setRequestProperty("X-Admin-Secret", webhookSecret(ctx))
+        return conn
+    }
 }
 
 /** Repos and paths the admin app edits. */

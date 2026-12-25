@@ -65,8 +65,7 @@ class ActivationAdminActivity : BaseActivity() {
         }
         Thread {
             try {
-                val url = "${workerUrl.trimEnd('/')}/api/activations?key=$whSecret"
-                val conn = URL(url).openConnection() as HttpURLConnection
+                val conn = AdminStore.adminConn(this, "api/activations")
                 conn.connectTimeout = 15000; conn.readTimeout = 15000
                 val body = conn.inputStream.bufferedReader().readText()
                 val json = JSONObject(body)
@@ -280,12 +279,9 @@ class ActivationAdminActivity : BaseActivity() {
     }
 
     private fun setExpiry(item: Item, expiresAt: Long) {
-        val workerUrl = AdminStore.workerUrl(this)
-        val whSecret = AdminStore.webhookSecret(this)
         Thread {
             try {
-                val url = "${workerUrl.trimEnd('/')}/api/extend?key=$whSecret"
-                val conn = URL(url).openConnection() as HttpURLConnection
+                val conn = AdminStore.adminConn(this, "api/extend")
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.doOutput = true
@@ -308,12 +304,9 @@ class ActivationAdminActivity : BaseActivity() {
     }
 
     private fun extend(item: Item, days: Int) {
-        val workerUrl = AdminStore.workerUrl(this)
-        val whSecret = AdminStore.webhookSecret(this)
         Thread {
             try {
-                val url = "${workerUrl.trimEnd('/')}/api/extend?key=$whSecret"
-                val conn = URL(url).openConnection() as HttpURLConnection
+                val conn = AdminStore.adminConn(this, "api/extend")
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.doOutput = true
@@ -346,12 +339,9 @@ class ActivationAdminActivity : BaseActivity() {
     }
 
     private fun revoke(item: Item) {
-        val workerUrl = AdminStore.workerUrl(this)
-        val whSecret = AdminStore.webhookSecret(this)
         Thread {
             try {
-                val url = "${workerUrl.trimEnd('/')}/api/revoke?key=$whSecret"
-                val conn = URL(url).openConnection() as HttpURLConnection
+                val conn = AdminStore.adminConn(this, "api/revoke")
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.doOutput = true
