@@ -211,7 +211,6 @@ class LogActivity : BaseActivity() {
 
     private fun sendFeedback() {
         val sb = StringBuilder()
-        sb.appendLine("── IranUnlocked Log Feedback ──")
         sb.appendLine("Tab: $currentTab")
         sb.appendLine("Time: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
         sb.appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
@@ -226,12 +225,10 @@ class LogActivity : BaseActivity() {
                 else logs.filter { it.first == currentTab }
             filtered.forEach { sb.appendLine(it.second) }
         }
-        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_SUBJECT, "IranUnlocked - بازخورد لاگ ($currentTab)")
-            putExtra(android.content.Intent.EXTRA_TEXT, sb.toString())
-        }
-        startActivity(android.content.Intent.createChooser(intent, "ارسال بازخورد"))
+        val intent = android.content.Intent(this, FeedbackActivity::class.java)
+        intent.putExtra("log", sb.toString())
+        intent.putExtra("log_tab", currentTab)
+        startActivity(intent)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

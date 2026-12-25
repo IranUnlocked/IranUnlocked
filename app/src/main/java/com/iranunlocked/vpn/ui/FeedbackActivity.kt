@@ -71,6 +71,12 @@ class FeedbackActivity : BaseActivity() {
         col.addView(statusTv)
 
         setContentView(screen(R.string.feedback_title, scroll))
+
+        // pre-fill with log if opened from LogActivity
+        intent.getStringExtra("log")?.let { log ->
+            messageInput.setText("📋 لاگ ضمیمه شده (${ intent.getStringExtra("log_tab") ?: "all" }):\n\n$log")
+            messageInput.setSelection(0)
+        }
     }
 
     private fun send() {
