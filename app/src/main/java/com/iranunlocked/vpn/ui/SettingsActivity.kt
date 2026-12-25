@@ -100,6 +100,14 @@ class SettingsActivity : BaseActivity() {
         bk.addView(choiceRow(R.string.restore, "") { backupImport() })
         box.addView(bk)
 
+        // ---- Log Viewer (common — all engines)
+        box.addView(section(R.string.log_title))
+        val logCard = card()
+        logCard.addView(actionRow(R.string.log_menu, 0) {
+            startActivity(Intent(this, LogActivity::class.java))
+        })
+        box.addView(logCard)
+
         // ================================================================
         // ENGINE-SPECIFIC SECTIONS
         // ================================================================
@@ -139,14 +147,6 @@ class SettingsActivity : BaseActivity() {
             cdnSniHostnames = multiLineField(cdn, R.string.psiphon_cdn_sni_hostnames, R.string.psiphon_cdn_sni_hostnames_desc,
                 store.psiphonCdnSniHostnames, "مثال: google.com, bing.com")
             box.addView(cdn)
-
-            // ---- Psiphon: Log Viewer
-            box.addView(section(R.string.log_title))
-            val logCard = card()
-            logCard.addView(actionRow(R.string.log_menu, 0) {
-                startActivity(Intent(this, LogActivity::class.java))
-            })
-            box.addView(logCard)
 
             // ---- Psiphon: SNI Scanner
             box.addView(section(R.string.psiphon_sni_scanner))
