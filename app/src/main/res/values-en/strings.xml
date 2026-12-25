@@ -184,8 +184,8 @@
 
     <string name="help_title">Help</string>
     <string name="help_intro">A full guide to using IranUnlocked. If you get stuck, read this section.</string>
-    <string name="help_t_engines">Three engines: V2Ray, OpenVPN and Psiphon</string>
-    <string name="help_b_engines">The app has three engines. Switch between V2Ray, OpenVPN and Psiphon from the bottom bar on the home screen.\n\n🔹 V2Ray: modern protocols like VMess, VLESS, Trojan and Shadowsocks. Requires a server/subscription.\n🔹 OpenVPN: reliable classic protocol. Requires an .ovpn file.\n🔹 Psiphon: no personal server needed! Uses Psiphon\'s own server network with CDN Fronting to bypass heavy censorship in Iran.</string>
+    <string name="help_t_engines">Four engines: V2Ray, OpenVPN, Psiphon and Aether</string>
+    <string name="help_b_engines">The app has four engines. Switch between V2Ray, OpenVPN, Psiphon and Aether from the bottom bar on the home screen.\n\n🔹 V2Ray: modern protocols like VMess, VLESS, Trojan and Shadowsocks. Requires a server/subscription.\n🔹 OpenVPN: reliable classic protocol. Requires an .ovpn file.\n🔹 Psiphon: no personal server needed! Uses Psiphon\'s own server network with CDN Fronting to bypass heavy censorship in Iran.\n🔹 Aether: no personal server needed! Uses WireGuard and MASQUE protocols with four connection modes: MiM (hardest to detect), GOOL, MASQUE and WireGuard.</string>
     <string name="help_t_activation">Activation</string>
     <string name="help_b_activation">You must activate the app with an activation code. Each code has a fixed validity period and must be renewed after it expires. If Telegram is blocked, use the Telegram proxy section before activating.</string>
     <string name="help_t_servers">Servers and auto-connect</string>
@@ -202,6 +202,8 @@
     <string name="help_b_anticensorship">These tools are in Settings and help bypass internet filtering.\n\n🔹 Fragment\nWhen you connect to a site, the first encrypted message (TLS ClientHello) contains the destination name. The filter reads it and blocks banned sites. Fragment splits this message into tiny pieces so the filter can\'t read the name.\n• Length: size of each piece in bytes. Example: 10-100\n• Interval: delay between pieces in ms. Example: 10-20\n• Packets: which packet to fragment. Usually tlshello\n⚠️ Only works with TLS servers (not REALITY).\n\n🔹 MUX (Multiplexing)\nInstead of opening a new connection for each request, multiple requests share one pipe. This changes the traffic pattern and makes detection harder.\n• Concurrency: simultaneous connections. Example: 8\n• XUDP Concurrency: simultaneous UDP connections. Example: 16\n• UDP 443: policy for UDP on port 443. reject = block (recommended), allow = permit.\n⚠️ Some servers don\'t support MUX. If you can\'t connect after enabling, turn it off.\n\n🔹 SNI Spoofing\nWhen connecting, your device sends the destination server name. SNI Spoofing sends a fake name (e.g. google.com) so the filter thinks you\'re connecting to Google.\n⚠️ Only works when the server doesn\'t verify the SSL certificate. If it does, the connection fails because the fake name doesn\'t match the real certificate.\n\n🔹 DNS Method\nWhen you visit a site, your phone asks DNS for the IP address. The filter can see this and return a wrong answer.\n• Plain: unencrypted (can be tampered with)\n• DoH: encrypts DNS over HTTPS. Best option.\n• DoT: encrypts DNS over TLS.\n\n🔹 FakeDNS\nInstead of waiting for a real DNS answer, it creates a temporary fake address (198.18.x.x) and connects immediately. xray then resolves the real address through the tunnel. Result: faster connection.</string>
     <string name="help_t_psiphon">Psiphon</string>
     <string name="help_b_psiphon">Psiphon is a censorship-circumvention engine that works without a personal server. It uses CDN Fronting to connect even during severe internet restrictions.\n\n🔹 Country Selection\nTap the server tile on the home screen to open the country list. \"Auto\" lets Psiphon pick the fastest server.\n\n🔹 Connection Protocol\nChoose from the Psiphon quick panel (below the server tile):\n• Auto: tries all protocols (recommended)\n• CDN-OSSH: SSH tunnel via CDN\n• CDN-HTTP-OSSH: same but over HTTP — usually works best\n• CDN-QUIC-OSSH: SSH tunnel over QUIC via CDN\n\n🔹 Beast Mode\nWhen enabled, Psiphon acts more aggressively: tries all protocols on all servers. Use this when normal connection fails.\n\n🔹 CDN Edge IPs (Settings)\nPsiphon connects through CDNs like Fastly and Akamai. If the default IPs get blocked, find new ones with the SNI Scanner and enter them here.\nExample: 104.16.0.0/16, 172.67.1.1\n\n🔹 SNI Hostnames (Settings)\nDomain names used for CDN Fronting. If default hosts get blocked, add new ones.\nExample: google.com, bing.com\n\n🔹 SNI Scanner\nThis tool scans CDN IPs and finds working SNI hostnames.\nHow to use:\n1. Tap \"SNI Scanner\" from the Psiphon quick panel\n2. Set the number of IPs and ranges\n3. Tap \"Start scan\"\n4. Wait for results to appear\n5. Tap any result to copy it\n6. Enter the found IPs and hosts in CDN settings\n\n🔹 Network Sharing (Settings)\nWhen enabled, other devices on the local network (Wi-Fi) can use the Psiphon proxy.</string>
+    <string name="help_t_aether">Aether</string>
+    <string name="help_b_aether">Aether is a powerful anti-censorship engine that works without a personal server. It uses WireGuard and MASQUE protocols.\n\n🔹 Connection Mode\nFrom the home screen, choose one of four modes:\n• MiM: Double MASQUE — hardest to detect. Slower connection but higher security.\n• WG: Pure WireGuard — fast and simple.\n• GOOL: WireGuard over MASQUE with NAT64.\n• MASQUE: Fastest, uses HTTP/3 QUIC.\n\n🔹 Network Settings\n• Network: HTTP/2 or HTTP/3. If UDP is blocked, choose HTTP/2.\n• Noise: Anti-DPI profile to disguise traffic. Options: Off, Chrome, Firewall, Random.\n• Scan: Endpoint scanning mode. Balanced is the best default.\n\n🔹 Tips\n• MiM mode takes 1-2 minutes to establish the tunnel — be patient.\n• If it won\'t connect, try changing the scan mode or set Network to HTTP/2.\n• For heavy censorship, MiM + Firewall + Balanced is the best combination.</string>
     <string name="help_t_update">App updates</string>
     <string name="help_b_update">The app automatically checks for a new version. When one is available it notifies you so you can download and install it.</string>
     <string name="ping">Ping</string>
@@ -319,4 +321,42 @@
     <string name="aether_force_h2">Force HTTP/2 (when UDP is blocked)</string>
     <string name="aether_noise">Anti-DPI Profile</string>
     <string name="aether_noise_none">Off</string>
+    <string name="aether_mode_wg_desc">Pure WireGuard, fast and simple</string>
+
+    <!-- Missing translations -->
+    <string name="activation_revoked">This device\'s activation has been revoked; get a new code from the bot</string>
+    <string name="close">Close</string>
+    <string name="dead_servers_title">These configs don\'t work on your network</string>
+    <string name="downloads_download">Download</string>
+    <string name="downloads_empty">No files to download</string>
+    <string name="downloads_title">Downloads</string>
+    <string name="feedback_empty">Please enter your message</string>
+    <string name="feedback_hint">Write your message or feedback. It will be sent directly to the support team.</string>
+    <string name="feedback_placeholder">Write your message here…</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_sent">Your message was sent. Thanks for your feedback!</string>
+    <string name="feedback_title">Send Feedback</string>
+    <string name="fetch_servers">Fetch app servers</string>
+    <string name="fetching_servers">Fetching…</string>
+    <string name="force_update_msg">This version is no longer supported. Please update to continue.</string>
+    <string name="force_update_title">Update Required</string>
+    <string name="group_tcp">TCP</string>
+    <string name="group_udp">UDP</string>
+    <string name="guide_got_it">Got it</string>
+    <string name="guide_main_connect">This button connects and disconnects the VPN.</string>
+    <string name="guide_main_menu">App menu: settings, subscriptions, guide and more.</string>
+    <string name="guide_main_proto">Switch between V2Ray, OpenVPN, Psiphon and Aether here.</string>
+    <string name="guide_main_server">Current server is here; tap to open the server list.</string>
+    <string name="guide_servers_auto">Auto-connect: "First response" connects the fastest server that responds, and "Best ping" tests all and picks the lowest ping.</string>
+    <string name="guide_servers_ping">This button pings all servers.</string>
+    <string name="import_ovpn_folder">Import folder (all files)</string>
+    <string name="no_subs">Add a subscription first</string>
+    <string name="ovpn_server_not_working">This server doesn\'t work on your network, choose another one</string>
+    <string name="servers_total">Total servers: %1$d</string>
+    <string name="show_guide">Show app guide</string>
+    <string name="show_guide_desc">Show the first-run guide again on each screen</string>
+    <string name="sub_result_partial">%1$s: %2$d configs (%3$s)</string>
+    <string name="update_generic_fa">A new version with improvements and fixes has been released.</string>
+    <string name="update_notify">App update notification</string>
+    <string name="update_notify_desc">Check for new versions when the app opens</string>
 </resources>
