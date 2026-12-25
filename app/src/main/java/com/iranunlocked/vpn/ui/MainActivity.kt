@@ -93,9 +93,7 @@ class MainActivity : BaseActivity() {
 
         connectButton.setOnClickListener { toggleConnection() }
         findViewById<View>(R.id.serverCard).setOnClickListener {
-            if (store.engine == "aether") {
-                Toast.makeText(this, "Aether از سرورهای Cloudflare استفاده می‌کند — نیازی به انتخاب سرور نیست", Toast.LENGTH_LONG).show()
-            } else if (store.engine == "psiphon") pickPsiphonRegion()
+            if (store.engine == "psiphon") pickPsiphonRegion()
             else openServers()
         }
         findViewById<View>(R.id.autoFab).setOnClickListener { runAuto() }
@@ -488,59 +486,138 @@ class MainActivity : BaseActivity() {
         aetherPanelBuilt = true
         panel.removeAllViews()
         val d = resources.displayMetrics.density
+        val dp = { v: Int -> (v * d).toInt() }
 
-        // ---- Mode selector chip
-        fun modeLabel(): String = when (store.aetherMode) {
-            "gool" -> "Gool"
-            "mim" -> "MiM"
-            else -> "MASQUE"
+        // ---- Header: Aether Core branding
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(2), dp(4), dp(6))
         }
-        panel.addView(quickChip("⚡  " + getString(R.string.aether_mode) + ": " + modeLabel()) {
-            pickAetherMode()
+        header.addView(TextView(this).apply {
+            text = "⚡ Aether Core"
+            textSize = 16f
+            setTextColor(0xFFCF6EF0.toInt())
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-
-        // ---- Scan mode selector
-        fun scanLabel(): String = when (store.aetherScanMode) {
-            "turbo" -> "Turbo"
-            "thorough" -> getString(R.string.aether_scan_thorough)
-            "stealth" -> "Stealth"
-            "ironclad" -> "Ironclad"
-            else -> getString(R.string.aether_scan_balanced)
-        }
-        panel.addView(quickChip("🔍  " + getString(R.string.aether_scan) + ": " + scanLabel()) {
-            pickAetherScanMode()
+        header.addView(TextView(this).apply {
+            text = "Cloudflare WARP"
+            textSize = 10f
+            setTextColor(0xFF888888.toInt())
         })
+        panel.addView(header)
 
-        // ---- Force H2 toggle (for when UDP/QUIC is blocked)
-        val h2Switch = android.widget.Switch(this).apply {
-            text = getString(R.string.aether_force_h2)
-            setTextColor(0xFFCCCCCC.toInt())
-            textSize = 13f
-            isChecked = store.aetherForceH2
-            setOnCheckedChangeListener { _, c ->
-                store.aetherForceH2 = c
-            }
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = (4 * d).toInt()
+        // ---- Mode tabs row (MASQUE | GOOL | MiM)
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(0xFF1A1A2E.toInt())
+            setPadding(dp(4), dp(6), dp(4), dp(6))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(4)
             layoutParams = lp
         }
-        panel.addView(h2Switch)
-
-        // ---- Noise profile chip
-        fun noiseLabel(): String = when (store.aetherNoiseProfile) {
-            "none" -> getString(R.string.aether_noise_none)
-            "iran" -> "Iran"
-            else -> "Firewall"
+        fun addModeTab(label: String, mode: String) {
+            val selected = store.aetherMode == mode
+            tabRow.addView(TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF888888.toInt())
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                if (selected) {
+                    val bg = android.graphics.drawable.GradientDrawable()
+                    bg.setColor(0xFF6C3AED.toInt())
+                    bg.cornerRadius = dp(16).toFloat()
+                    background = bg
+                }
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = lp
+                setOnClickListener {
+                    store.aetherMode = mode
+                    aetherPanelBuilt = false
+                    renderState()
+                }
+            })
         }
-        panel.addView(quickChip("🛡️  " + getString(R.string.aether_noise) + ": " + noiseLabel()) {
-            pickAetherNoise()
-        })
+        addModeTab("MASQUE", "masque")
+        addModeTab("GOOL", "gool")
+        addModeTab("MiM", "mim")
+        panel.addView(tabRow)
 
-        // ---- Log viewer button
-        panel.addView(quickChip("📋  " + getString(R.string.log_title)) {
-            startActivity(android.content.Intent(this, LogActivity::class.java))
-        })
+        // ---- Settings chips row (SCAN | NOISE | NETWORK)
+        val chipsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(8)
+            layoutParams = lp
+        }
+        fun addSettingChip(title: String, value: String, onClick: () -> Unit) {
+            chipsRow.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                val bg = android.graphics.drawable.GradientDrawable()
+                bg.setColor(0xFF1A1A2E.toInt())
+                bg.cornerRadius = dp(8).toFloat()
+                background = bg
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                lp.marginStart = dp(3); lp.marginEnd = dp(3)
+                layoutParams = lp
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    textSize = 9f
+                    setTextColor(0xFF888888.toInt())
+                    gravity = android.view.Gravity.CENTER
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = value
+                    textSize = 12f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextColor(0xFFFFFFFF.toInt())
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(0, dp(2), 0, 0)
+                })
+                setOnClickListener { onClick() }
+            })
+        }
+        val scanVal = when (store.aetherScanMode) {
+            "turbo" -> "TURBO"; "thorough" -> "THOROUGH"; "stealth" -> "STEALTH"; "ironclad" -> "IRONCLAD"; else -> "BALANCED"
+        }
+        val noiseVal = when (store.aetherNoiseProfile) {
+            "iran" -> "IRAN"; "firewall" -> "FIREWALL"; else -> "OFF"
+        }
+        val netVal = if (store.aetherForceH2) "HTTP/2" else "AUTO"
+
+        addSettingChip("SCAN", scanVal) { pickAetherScanMode() }
+        addSettingChip("NOISE", noiseVal) { pickAetherNoise() }
+        addSettingChip("NETWORK", netVal) {
+            store.aetherForceH2 = !store.aetherForceH2
+            aetherPanelBuilt = false
+            renderState()
+        }
+        panel.addView(chipsRow)
+
+        // ---- Log button
+        val logBtn = TextView(this).apply {
+            text = "📋  ${getString(R.string.log_title)}"
+            textSize = 12f
+            setTextColor(0xFFCF6EF0.toInt())
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            val bg = android.graphics.drawable.GradientDrawable()
+            bg.setColor(0xFF1A1A2E.toInt())
+            bg.cornerRadius = dp(8).toFloat()
+            background = bg
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(8)
+            layoutParams = lp
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, LogActivity::class.java)) }
+        }
+        panel.addView(logBtn)
     }
 
     private fun pickAetherMode() {
@@ -902,18 +979,10 @@ class MainActivity : BaseActivity() {
         findViewById<View>(R.id.refreshSubFab)?.visibility = if (isServerless) View.GONE else View.VISIBLE
         findViewById<View>(R.id.refreshSubLabel)?.visibility = if (isServerless) View.GONE else View.VISIBLE
 
+        // Hide server card for Aether (uses Cloudflare, no server selection)
+        serverCard.visibility = if (isAether) View.GONE else View.VISIBLE
+
         if (isAether) {
-            // Aether uses Cloudflare WARP — show branded card
-            val modeLabel = when (store.aetherMode) {
-                "gool" -> "Gool (WG+MASQUE)"
-                "mim" -> "MiM (MASQUE²)"
-                else -> "MASQUE"
-            }
-            serverFlag.emoji = "⚡"
-            serverInfo.text = "Aether · $modeLabel"
-            serverInfo.setTextColor(0xFFCF6EF0.toInt())
-            serverInfo.setShadowLayer(0f, 0f, 0f, 0)
-            serverCard.setBackgroundResource(R.drawable.bg_ticket)
             buildAetherQuickPanel()
         } else if (isPsiphon) {
             // Psiphon uses its own server network — show branded card
