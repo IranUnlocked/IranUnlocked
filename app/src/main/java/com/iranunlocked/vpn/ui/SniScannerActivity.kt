@@ -235,18 +235,27 @@ class SniScannerActivity : BaseActivity() {
             setPadding(0, dp(8f), 0, dp(2f))
         })
 
-        fun addCdnDomains(domains: String) {
+        fun addCdnDomains(domains: String, label: String = "") {
             val current = sniListInput.text.toString().trim()
             val existing = current.split("\n").map { it.trim() }.filter { it.isNotBlank() }.toSet()
             val newDomains = domains.split("\n").map { it.trim() }.filter { it.isNotBlank() && it !in existing }
-            if (current.isBlank()) sniListInput.setText(domains.trim())
-            else if (newDomains.isNotEmpty()) sniListInput.setText(current + "\n" + newDomains.joinToString("\n"))
+            if (current.isBlank()) {
+                sniListInput.setText(domains.trim())
+                val count = domains.trim().split("\n").filter { it.isNotBlank() }.size
+                android.widget.Toast.makeText(this@SniScannerActivity, "✅ $count دامنه $label اضافه شد", android.widget.Toast.LENGTH_SHORT).show()
+            } else if (newDomains.isNotEmpty()) {
+                sniListInput.setText(current + "\n" + newDomains.joinToString("\n"))
+                android.widget.Toast.makeText(this@SniScannerActivity, "✅ ${newDomains.size} دامنه جدید $label اضافه شد", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                android.widget.Toast.makeText(this@SniScannerActivity, "دامنه‌های $label قبلاً اضافه شده‌اند", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            sniListInput.post { sniListInput.requestFocus(); sniListInput.setSelection(sniListInput.text.length) }
         }
 
         fun cdnBtn(label: String, domains: String): Button = Button(this).apply {
             text = label; textSize = 10f
             typeface = Ui.bold(this@SniScannerActivity)
-            setOnClickListener { addCdnDomains(domains) }
+            setOnClickListener { addCdnDomains(domains, label) }
         }
         val cdnLp = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(3f) } }
 
