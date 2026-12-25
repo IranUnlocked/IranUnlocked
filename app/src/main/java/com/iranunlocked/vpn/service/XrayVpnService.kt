@@ -141,6 +141,8 @@ class XrayVpnService : VpnService() {
         stopping = true
         watchdog?.interrupt()
         VpnState.set(VpnState.Status.STOPPED)
+        VpnState.socksPort = 0
+        running = false          // before stopSelf so Tunnel.start() sees it immediately
         stopForegroundCompat()
         worker.execute {
             XrayCore.stop()

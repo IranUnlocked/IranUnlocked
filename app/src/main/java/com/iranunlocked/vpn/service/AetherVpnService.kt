@@ -429,6 +429,8 @@ class AetherVpnService : VpnService() {
         }
         try { latch.await(8, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) {}
         VpnState.set(VpnState.Status.STOPPED)
+        VpnState.socksPort = 0
+        running = false          // must be BEFORE stopSelf so Tunnel.start() sees it immediately
         stopForegroundCompat()
         stopSelf()
     }

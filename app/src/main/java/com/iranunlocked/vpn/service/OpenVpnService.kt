@@ -432,6 +432,7 @@ class OpenVpnService : VpnService() {
         stopping = true
         disableBlocking()
         VpnState.set(VpnState.Status.STOPPED, profile?.name ?: "", error)
+        running = false          // before stopSelf so Tunnel.start() sees it immediately
         main.post { stopForegroundCompat() }
         Thread {
             killProcess()

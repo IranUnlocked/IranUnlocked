@@ -27,7 +27,7 @@ object Tunnel {
         if (wasRunning) {
             Thread {
                 var waited = 0
-                while (waited < 2000 && (AetherVpnService.running || PsiphonVpnService.running ||
+                while (waited < 4000 && (AetherVpnService.running || PsiphonVpnService.running ||
                         XrayVpnService.running || OpenVpnService.running)) {
                     Thread.sleep(200)
                     waited += 200
