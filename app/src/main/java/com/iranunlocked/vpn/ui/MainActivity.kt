@@ -592,25 +592,6 @@ class MainActivity : BaseActivity() {
         }
         panel.addView(chipsRow)
 
-        // ---- Log button
-        val logBtn = TextView(this).apply {
-            text = "📋  ${getString(R.string.log_title)}"
-            textSize = 12f
-            setTextColor(0xFFCF6EF0.toInt())
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            val bg = android.graphics.drawable.GradientDrawable()
-            bg.setColor(0xFF1A1A2E.toInt())
-            bg.cornerRadius = dp(8).toFloat()
-            background = bg
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(8)
-            layoutParams = lp
-            setOnClickListener {
-                startActivity(android.content.Intent(this@MainActivity, LogActivity::class.java).putExtra("engine", "aether"))
-            }
-        }
-        panel.addView(logBtn)
     }
 
     private fun pickAetherMode() {

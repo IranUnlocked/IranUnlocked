@@ -71,6 +71,17 @@ class PsiphonVpnService : VpnService() {
 
         worker.execute {
             try {
+                // 0. Clean up any leftover Psiphon process from previous run
+                if (psiphonProcess?.isAlive == true) {
+                    log("Killing leftover Psiphon process...")
+                    psiphonProcess?.destroyForcibly()
+                    psiphonProcess?.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+                    psiphonProcess = null
+                }
+                try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+                if (localSocksPort > 0) killPort(localSocksPort)
+                closeTun()
+
                 // 1. Find the Psiphon CLI binary (bundled as libpsiphoncli.so)
                 val cliBinary = findPsiphonBinary()
                 if (cliBinary == null) {
@@ -487,18 +498,35 @@ class PsiphonVpnService : VpnService() {
         worker.execute {
             // Stop Xray bridge
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
-            // Stop Psiphon subprocess
+            // Stop Psiphon subprocess forcibly
             if (tunnelStarted.getAndSet(false)) {
                 try {
-                    psiphonProcess?.destroy()
-                    psiphonProcess?.waitFor()
+                    psiphonProcess?.destroyForcibly()
+                    psiphonProcess?.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
                 } catch (_: Exception) {}
                 psiphonProcess = null
             }
+            // Kill anything still using the proxy ports
+            killPort(localSocksPort)
             closeTun()
             VpnState.set(VpnState.Status.STOPPED)
             main.post { stopForegroundCompat(); stopSelf() }
         }
+    }
+
+    /** Kill any process still bound to the given port */
+    private fun killPort(port: Int) {
+        if (port <= 0) return
+        try {
+            val proc = Runtime.getRuntime().exec(arrayOf("sh", "-c", "fuser ${port}/tcp 2>/dev/null"))
+            val pids = proc.inputStream.bufferedReader().readText().trim()
+            proc.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+            if (pids.isNotEmpty()) {
+                log("Killing leftover processes on port $port: $pids")
+                Runtime.getRuntime().exec(arrayOf("sh", "-c", "kill -9 $pids")).waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+                Thread.sleep(500)
+            }
+        } catch (_: Exception) {}
     }
 
     private fun closeTun() {
@@ -513,9 +541,13 @@ class PsiphonVpnService : VpnService() {
         worker.execute {
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
             if (tunnelStarted.getAndSet(false)) {
-                try { psiphonProcess?.destroyForcibly() } catch (_: Exception) {}
+                try {
+                    psiphonProcess?.destroyForcibly()
+                    psiphonProcess?.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (_: Exception) {}
                 psiphonProcess = null
             }
+            if (localSocksPort > 0) killPort(localSocksPort)
             closeTun()
         }
         worker.shutdown()
