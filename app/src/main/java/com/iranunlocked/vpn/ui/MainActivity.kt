@@ -920,7 +920,7 @@ class MainActivity : BaseActivity() {
                     ipInfoText.text = "⏳"
                     connectedIpRetries = 0
                     main.removeCallbacksAndMessages("ipfetch")
-                    main.postDelayed({ lastIpFetchState = null; fetchIpInfo() }, 4000)
+                    main.postDelayed({ lastIpFetchState = null; fetchIpInfo() }, 6000)
                 }
             }
             VpnState.Status.CONNECTING -> {
@@ -1141,7 +1141,7 @@ class MainActivity : BaseActivity() {
                     if (result != null) {
                         val ip = result.second
                         // If connected but still showing old IP, retry (tunnel not ready yet)
-                        if (current == VpnState.Status.CONNECTED && ip == lastDisconnectedIp && connectedIpRetries < 3) {
+                        if (current == VpnState.Status.CONNECTED && ip == lastDisconnectedIp && connectedIpRetries < 5) {
                             connectedIpRetries++
                             lastIpFetchState = null
                             main.postDelayed({ fetchIpInfo() }, 3000)
@@ -1157,7 +1157,7 @@ class MainActivity : BaseActivity() {
             } catch (_: Exception) {
                 runOnUiThread {
                     // If connected and fetch failed, retry (DNS may not be ready yet)
-                    if (VpnState.status == VpnState.Status.CONNECTED && connectedIpRetries < 5) {
+                    if (VpnState.status == VpnState.Status.CONNECTED && connectedIpRetries < 8) {
                         connectedIpRetries++
                         lastIpFetchState = null
                         main.postDelayed({ fetchIpInfo() }, 3000)
@@ -1171,10 +1171,11 @@ class MainActivity : BaseActivity() {
 
     /** Try multiple IP APIs with fallback. Returns Triple(countryCode, ip, countryName) or null */
     private fun tryIpApis(): Triple<String, String, String>? {
+        val timeout = 6000
         // 1) ipwho.is — no key needed, works in Iran
         try {
             val conn = java.net.URL("https://ipwho.is/").openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 4000; conn.readTimeout = 4000
+            conn.connectTimeout = timeout; conn.readTimeout = timeout
             val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
             conn.disconnect()
             if (j.optBoolean("success", false)) {
@@ -1184,7 +1185,7 @@ class MainActivity : BaseActivity() {
         // 2) ipapi.co
         try {
             val conn = java.net.URL("https://ipapi.co/json/").openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 4000; conn.readTimeout = 4000
+            conn.connectTimeout = timeout; conn.readTimeout = timeout
             conn.setRequestProperty("User-Agent", "IranUnlocked")
             val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
             conn.disconnect()
@@ -1193,10 +1194,20 @@ class MainActivity : BaseActivity() {
         // 3) ip-api.com (http only)
         try {
             val conn = java.net.URL("http://ip-api.com/json/?fields=query,countryCode,country").openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 4000; conn.readTimeout = 4000
+            conn.connectTimeout = timeout; conn.readTimeout = timeout
             val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
             conn.disconnect()
             return Triple(j.optString("countryCode", ""), j.optString("query", "?"), j.optString("country", ""))
+        } catch (_: Exception) {}
+        // 4) icanhazip.com — returns plain IP only (no country)
+        try {
+            val conn = java.net.URL("https://icanhazip.com/").openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = timeout; conn.readTimeout = timeout
+            val ip = conn.inputStream.bufferedReader().readText().trim()
+            conn.disconnect()
+            if (ip.isNotBlank() && ip.length < 50) {
+                return Triple("", ip, "")
+            }
         } catch (_: Exception) {}
         return null
     }
