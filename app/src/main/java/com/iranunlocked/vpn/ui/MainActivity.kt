@@ -1160,9 +1160,16 @@ class MainActivity : BaseActivity() {
     /** Try multiple IP APIs with fallback. Returns Triple(countryCode, ip, countryName) or null */
     private fun tryIpApis(): Triple<String, String, String>? {
         val timeout = 8000
+        val port = VpnState.socksPort
+
+        // When connected, use raw socket through SOCKS proxy (HttpURLConnection can't do HTTPS through SOCKS properly)
+        if (VpnState.status == VpnState.Status.CONNECTED && port > 0) {
+            return fetchIpThroughProxy(port, timeout)
+        }
+
+        // When disconnected, use normal HTTP connections
         val apis = listOf<() -> Triple<String, String, String>?>(
             {
-                // 1) ipwho.is
                 val conn = openConn("https://ipwho.is/", timeout)
                 val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
                 conn.disconnect()
@@ -1171,7 +1178,6 @@ class MainActivity : BaseActivity() {
                 else null
             },
             {
-                // 2) ipapi.co
                 val conn = openConn("https://ipapi.co/json/", timeout)
                 conn.setRequestProperty("User-Agent", "IranUnlocked")
                 val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
@@ -1179,19 +1185,10 @@ class MainActivity : BaseActivity() {
                 Triple(j.optString("country_code", ""), j.optString("ip", "?"), j.optString("country_name", ""))
             },
             {
-                // 3) ip-api.com (http)
                 val conn = openConn("http://ip-api.com/json/?fields=query,countryCode,country", timeout)
                 val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
                 conn.disconnect()
                 Triple(j.optString("countryCode", ""), j.optString("query", "?"), j.optString("country", ""))
-            },
-            {
-                // 4) ifconfig.me — plain IP
-                val conn = openConn("https://ifconfig.me/ip", timeout)
-                conn.setRequestProperty("User-Agent", "curl/7.0")
-                val ip = conn.inputStream.bufferedReader().readText().trim()
-                conn.disconnect()
-                if (ip.isNotBlank() && ip.length < 50) Triple("", ip, "") else null
             }
         )
         for (api in apis) {
@@ -1200,20 +1197,66 @@ class MainActivity : BaseActivity() {
         return null
     }
 
+    /**
+     * Fetch a URL body through the active SOCKS proxy (when connected) so the
+     * request goes through the VPN tunnel.  The app excludes itself from the
+     * VPN (addDisallowedApplication), so a plain HttpURLConnection always
+     * bypasses the tunnel.
+     *
+     * For HTTPS through SOCKS5, Java's HttpURLConnection resolves DNS locally
+     * (before the proxy), which fails when the app has no direct internet.
+     * We work around this by using only HTTP APIs when going through the proxy,
+     * or falling back to a raw socket request.
+     */
     private fun openConn(url: String, timeout: Int): java.net.HttpURLConnection {
         val u = java.net.URL(url)
-        val port = VpnState.socksPort
-        // When VPN is connected and we have a SOCKS port, route through it to get the tunnel IP
-        // (the app is excluded from VPN via addDisallowedApplication, so direct connections bypass the tunnel)
-        val conn = if (VpnState.status == VpnState.Status.CONNECTED && port > 0) {
-            val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
-            u.openConnection(proxy) as java.net.HttpURLConnection
-        } else {
-            u.openConnection() as java.net.HttpURLConnection
-        }
+        val conn = u.openConnection() as java.net.HttpURLConnection
         conn.connectTimeout = timeout
         conn.readTimeout = timeout
         return conn
+    }
+
+    /** Fetch IP info through the SOCKS proxy using a raw HTTP request (no DNS issue). */
+    private fun fetchIpThroughProxy(port: Int, timeout: Int): Triple<String, String, String>? {
+        // Use ip-api.com (HTTP, not HTTPS) — works through SOCKS without DNS issues
+        val apis = listOf(
+            Triple("ip-api.com", 80, "GET /json/?fields=query,countryCode,country HTTP/1.1\r\nHost: ip-api.com\r\nConnection: close\r\n\r\n"),
+        )
+        for ((host, httpPort, request) in apis) {
+            try {
+                val sock = java.net.Socket(java.net.Proxy(java.net.Proxy.Type.SOCKS,
+                    java.net.InetSocketAddress("127.0.0.1", port)))
+                sock.soTimeout = timeout
+                sock.connect(java.net.InetSocketAddress.createUnresolved(host, httpPort), timeout)
+                sock.getOutputStream().write(request.toByteArray())
+                sock.getOutputStream().flush()
+                val response = sock.getInputStream().bufferedReader().readText()
+                sock.close()
+                // Extract JSON body after headers
+                val jsonStart = response.indexOf('{')
+                if (jsonStart >= 0) {
+                    val j = org.json.JSONObject(response.substring(jsonStart))
+                    val ip = j.optString("query", "")
+                    if (ip.isNotBlank()) {
+                        return Triple(j.optString("countryCode", ""), ip, j.optString("country", ""))
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        // Fallback: try icanhazip through SOCKS
+        try {
+            val sock = java.net.Socket(java.net.Proxy(java.net.Proxy.Type.SOCKS,
+                java.net.InetSocketAddress("127.0.0.1", port)))
+            sock.soTimeout = timeout
+            sock.connect(java.net.InetSocketAddress.createUnresolved("icanhazip.com", 80), timeout)
+            sock.getOutputStream().write("GET / HTTP/1.1\r\nHost: icanhazip.com\r\nConnection: close\r\n\r\n".toByteArray())
+            sock.getOutputStream().flush()
+            val response = sock.getInputStream().bufferedReader().readText()
+            sock.close()
+            val lines = response.split("\n").map { it.trim() }.filter { it.matches(Regex("\\d+\\.\\d+\\.\\d+\\.\\d+")) }
+            if (lines.isNotEmpty()) return Triple("", lines.first(), "")
+        } catch (_: Exception) {}
+        return null
     }
 
     companion object {
