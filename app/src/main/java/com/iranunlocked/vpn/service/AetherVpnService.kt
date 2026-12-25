@@ -424,24 +424,26 @@ class AetherVpnService : VpnService() {
         stopping = true
         VpnState.set(VpnState.Status.STOPPED)
         VpnState.socksPort = 0
-        // Run cleanup on worker thread (don't block main thread!)
-        // Capture the startId so stopSelf only kills the service if no new start came in
         val capturedId = if (stopStartId > 0) stopStartId else latestStartId
+        // Kill aether process IMMEDIATELY on the calling thread (main thread).
+        // This is critical because the worker thread is blocked in readLine() inside
+        // startTunnel() — so worker.execute{} would never run until the process dies.
+        // Killing the process unblocks readLine() → the worker becomes free.
+        try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+        if (tunnelStarted.getAndSet(false)) {
+            try {
+                aetherProcess?.destroyForcibly()
+                // Don't waitFor here — we're on main thread; just let it die
+            } catch (_: Exception) {}
+            aetherProcess = null
+        }
+        // Now schedule port/tun cleanup on the worker (which will be free once readLine unblocks)
         worker.execute {
-            try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
-            if (tunnelStarted.getAndSet(false)) {
-                try {
-                    aetherProcess?.destroyForcibly()
-                    aetherProcess?.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
-                } catch (_: Exception) {}
-                aetherProcess = null
-            }
             killPort(SOCKS_PORT)
             closeTun()
-            running = false   // AFTER cleanup — so Tunnel.stopAll() can still reach us
+            running = false
             main.post {
                 stopForegroundCompat()
-                // Only stop the service if no new onStartCommand arrived since this stop
                 stopSelf(capturedId)
             }
         }

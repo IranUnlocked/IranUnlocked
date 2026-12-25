@@ -1147,7 +1147,7 @@ class MainActivity : BaseActivity() {
                     ipRetryCount = 0
                 } else if (VpnState.status == VpnState.Status.CONNECTED) {
                     ipRetryCount++
-                    val delay = if (ipRetryCount < 5) 3000L else 5000L
+                    val delay = if (ipRetryCount <= 2) 2000L else if (ipRetryCount < 8) 3000L else 5000L
                     ipInfoText.text = "⏳ تلاش ${ipRetryCount}..."
                     main.postDelayed({ fetchIpInfo() }, delay)
                 } else {
@@ -1160,7 +1160,8 @@ class MainActivity : BaseActivity() {
 
     /** Try multiple IP APIs with fallback. Returns Triple(countryCode, ip, countryName) or null */
     private fun tryIpApis(): Triple<String, String, String>? {
-        val timeout = 10000
+        // Use shorter timeout on early retries — tunnel may not be fully ready yet
+        val timeout = if (ipRetryCount <= 2) 5000 else 10000
         val tag = "IpCheck"
 
         if (VpnState.status == VpnState.Status.CONNECTED) {
