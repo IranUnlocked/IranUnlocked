@@ -458,19 +458,6 @@ class MainActivity : BaseActivity() {
         })
 
         // ---- Reset to defaults button
-        panel.addView(quickChip("🔄  بازگشت به پیش‌فرض") {
-            store.psiphonRestrictionMode = false
-            store.psiphonBeastMode = false
-            store.psiphonProtocol = "cdn"
-            store.psiphonCdnEdgeIps = ""
-            store.psiphonCdnSniHostnames = ""
-            store.psiphonRegion = ""
-            store.psiphonNetworkShare = false
-            Toast.makeText(this@MainActivity, "تنظیمات سایفون به حالت پیش‌فرض برگشت", Toast.LENGTH_SHORT).show()
-            psiphonPanelBuilt = false
-            buildPsiphonQuickPanel()
-        })
-
     }
 
     private fun quickLabel(text: String): TextView {

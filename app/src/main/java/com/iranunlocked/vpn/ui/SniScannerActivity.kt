@@ -279,6 +279,28 @@ class SniScannerActivity : BaseActivity() {
         cdnRow2.addView(cdnBtn("Google", CDN_GOOGLE), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(cdnRow2)
 
+        // ---- Reset to defaults button ----
+        box.addView(Button(this).apply {
+            text = "🔄  بازگشت به پیش‌فرض"
+            textSize = 11f
+            typeface = Ui.bold(this@SniScannerActivity)
+            isAllCaps = false
+            setOnClickListener {
+                store.psiphonRestrictionMode = false
+                store.psiphonBeastMode = false
+                store.psiphonProtocol = "cdn"
+                store.psiphonCdnEdgeIps = ""
+                store.psiphonCdnSniHostnames = ""
+                store.psiphonRegion = ""
+                store.psiphonNetworkShare = false
+                sniListInput.setText("")
+                android.widget.Toast.makeText(this@SniScannerActivity, "تنظیمات سایفون به حالت پیش‌فرض برگشت", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(8f)
+            layoutParams = lp
+        })
+
         // ---- Cached results banner ----
         val cacheAge = System.currentTimeMillis() - store.scanCacheTime
         if (store.scanCacheTime > 0 && cacheAge < 24 * 3600_000L) {
