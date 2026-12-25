@@ -21,6 +21,27 @@ object Tunnel {
         val store = Store.get(ctx)
         val p = store.profile(store.selectedId)
         stopAll(ctx)
+        // Wait for previous service to actually stop (up to 2s)
+        val wasRunning = AetherVpnService.running || PsiphonVpnService.running ||
+            XrayVpnService.running || OpenVpnService.running
+        if (wasRunning) {
+            Thread {
+                var waited = 0
+                while (waited < 2000 && (AetherVpnService.running || PsiphonVpnService.running ||
+                        XrayVpnService.running || OpenVpnService.running)) {
+                    Thread.sleep(200)
+                    waited += 200
+                }
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    launchEngine(ctx, store, p)
+                }
+            }.start()
+        } else {
+            launchEngine(ctx, store, p)
+        }
+    }
+
+    private fun launchEngine(ctx: Context, store: Store, p: com.iranunlocked.vpn.data.ServerProfile?) {
         when {
             store.engine == "aether" -> {
                 launch(ctx, Intent(ctx, AetherVpnService::class.java).setAction(AetherVpnService.ACTION_START))
