@@ -1145,13 +1145,14 @@ class MainActivity : BaseActivity() {
                     ipInfoText.text = "$flag  $ip  (${result!!.third})"
                     lastIpFetchState = current
                     ipRetryCount = 0
-                } else if (VpnState.status == VpnState.Status.CONNECTED && ipRetryCount < 12) {
-                    // Retry — proxy may not be ready yet
+                } else if (VpnState.status == VpnState.Status.CONNECTED) {
+                    // Retry indefinitely while connected — proxy may not be ready
                     ipRetryCount++
-                    ipInfoText.text = "⏳"
-                    main.postDelayed({ fetchIpInfo() }, 3000)
+                    val delay = if (ipRetryCount < 5) 3000L else 5000L
+                    ipInfoText.text = "⏳ تلاش ${ipRetryCount}..."
+                    main.postDelayed({ fetchIpInfo() }, delay)
                 } else {
-                    ipInfoText.text = "❌ خطا در دریافت IP"
+                    ipInfoText.text = ""
                     ipRetryCount = 0
                 }
             }
@@ -1163,12 +1164,15 @@ class MainActivity : BaseActivity() {
         val timeout = 8000
         val port = VpnState.socksPort
 
-        // When connected, use raw socket through SOCKS proxy (HttpURLConnection can't do HTTPS through SOCKS properly)
+        // When connected with SOCKS proxy, route IP check through it (app is excluded from VPN)
         if (VpnState.status == VpnState.Status.CONNECTED && port > 0) {
-            return fetchIpThroughProxy(port, timeout)
+            val proxyResult = fetchIpThroughProxy(port, timeout)
+            if (proxyResult != null) return proxyResult
+            // If proxy failed, fall through to direct APIs
+            android.util.Log.w("IpCheck", "Proxy failed, falling through to direct APIs")
         }
 
-        // When disconnected, use normal HTTP connections
+        // Direct HTTP connections (used when disconnected, or as fallback for OpenVPN/proxy failure)
         val apis = listOf<() -> Triple<String, String, String>?>(
             {
                 val conn = openConn("https://ipwho.is/", timeout)
@@ -1217,47 +1221,77 @@ class MainActivity : BaseActivity() {
         return conn
     }
 
-    /** Fetch IP info through the SOCKS proxy using a raw HTTP request (no DNS issue). */
+    /** Fetch IP info through the SOCKS proxy so the request goes through the VPN tunnel. */
     private fun fetchIpThroughProxy(port: Int, timeout: Int): Triple<String, String, String>? {
         val tag = "IpCheck"
         android.util.Log.d(tag, "fetchIpThroughProxy: port=$port timeout=$timeout")
-        val apis = listOf(
-            Triple("ip-api.com", 80, "GET /json/?fields=query,countryCode,country HTTP/1.1\r\nHost: ip-api.com\r\nConnection: close\r\n\r\n"),
-            Triple("ipwho.is", 80, "GET / HTTP/1.1\r\nHost: ipwho.is\r\nConnection: close\r\n\r\n"),
+        val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
+
+        // Method 1: HttpURLConnection with SOCKS proxy (works for HTTP, not HTTPS)
+        val httpApis = listOf(
+            "http://ip-api.com/json/?fields=query,countryCode,country",
+            "http://ipinfo.io/json",
+            "http://ifconfig.me/all.json",
         )
-        for ((host, httpPort, request) in apis) {
+        for (url in httpApis) {
             try {
-                android.util.Log.d(tag, "Trying $host:$httpPort through SOCKS $port")
-                val sock = java.net.Socket(java.net.Proxy(java.net.Proxy.Type.SOCKS,
-                    java.net.InetSocketAddress("127.0.0.1", port)))
+                android.util.Log.d(tag, "HttpURLConnection via SOCKS: $url")
+                val conn = java.net.URL(url).openConnection(proxy) as java.net.HttpURLConnection
+                conn.connectTimeout = timeout
+                conn.readTimeout = timeout
+                conn.setRequestProperty("User-Agent", "curl/7.0")
+                val body = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                android.util.Log.d(tag, "Response: ${body.take(200)}")
+                val j = org.json.JSONObject(body)
+                val ip = j.optString("query", j.optString("ip", ""))
+                val cc = j.optString("countryCode", j.optString("country_code", j.optString("country", "")))
+                val cn = j.optString("country", j.optString("region", ""))
+                if (ip.isNotBlank()) {
+                    android.util.Log.d(tag, "Got IP=$ip CC=$cc via HttpURLConnection")
+                    return Triple(cc, ip, cn)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w(tag, "HttpURLConnection failed $url: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+
+        // Method 2: Raw socket through SOCKS (fallback)
+        val rawApis = listOf(
+            Triple("ip-api.com", 80, "GET /json/?fields=query,countryCode,country HTTP/1.1\r\nHost: ip-api.com\r\nConnection: close\r\n\r\n"),
+            Triple("httpbin.org", 80, "GET /ip HTTP/1.1\r\nHost: httpbin.org\r\nConnection: close\r\n\r\n"),
+        )
+        for ((host, httpPort, request) in rawApis) {
+            try {
+                android.util.Log.d(tag, "Raw socket via SOCKS: $host:$httpPort")
+                val sock = java.net.Socket(proxy)
                 sock.soTimeout = timeout
                 sock.connect(java.net.InetSocketAddress.createUnresolved(host, httpPort), timeout)
                 sock.getOutputStream().write(request.toByteArray())
                 sock.getOutputStream().flush()
                 val response = sock.getInputStream().bufferedReader().readText()
                 sock.close()
-                android.util.Log.d(tag, "Response from $host: ${response.take(200)}")
+                android.util.Log.d(tag, "Raw response: ${response.take(200)}")
                 val jsonStart = response.indexOf('{')
                 if (jsonStart >= 0) {
                     val j = org.json.JSONObject(response.substring(jsonStart))
-                    // ip-api.com uses "query", ipwho.is uses "ip"
-                    val ip = j.optString("query", j.optString("ip", ""))
+                    val ip = j.optString("query", j.optString("origin", j.optString("ip", "")))
                     val cc = j.optString("countryCode", j.optString("country_code", ""))
-                    val cn = j.optString("country", j.optString("country", ""))
+                    val cn = j.optString("country", "")
                     if (ip.isNotBlank()) {
-                        android.util.Log.d(tag, "Got IP=$ip CC=$cc via $host")
+                        android.util.Log.d(tag, "Got IP=$ip via raw socket $host")
                         return Triple(cc, ip, cn)
                     }
                 }
             } catch (e: Exception) {
-                android.util.Log.w(tag, "Failed $host through SOCKS $port: ${e.javaClass.simpleName}: ${e.message}")
+                android.util.Log.w(tag, "Raw socket failed $host: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
-        // Fallback: try icanhazip (plain text IP)
+
+        // Method 3: Plain text IP via raw socket
         try {
-            android.util.Log.d(tag, "Trying icanhazip.com through SOCKS $port")
-            val sock = java.net.Socket(java.net.Proxy(java.net.Proxy.Type.SOCKS,
-                java.net.InetSocketAddress("127.0.0.1", port)))
+            android.util.Log.d(tag, "Raw socket icanhazip.com")
+            val sock = java.net.Socket(proxy)
             sock.soTimeout = timeout
             sock.connect(java.net.InetSocketAddress.createUnresolved("icanhazip.com", 80), timeout)
             sock.getOutputStream().write("GET / HTTP/1.1\r\nHost: icanhazip.com\r\nConnection: close\r\n\r\n".toByteArray())
@@ -1270,9 +1304,10 @@ class MainActivity : BaseActivity() {
                 return Triple("", lines.first(), "")
             }
         } catch (e: Exception) {
-            android.util.Log.w(tag, "Failed icanhazip through SOCKS $port: ${e.javaClass.simpleName}: ${e.message}")
+            android.util.Log.w(tag, "icanhazip failed: ${e.javaClass.simpleName}: ${e.message}")
         }
-        android.util.Log.w(tag, "All proxy APIs failed")
+
+        android.util.Log.w(tag, "All ${httpApis.size + rawApis.size + 1} proxy methods failed on port $port")
         return null
     }
 
