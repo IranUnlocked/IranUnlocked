@@ -19,26 +19,22 @@ object Tunnel {
 
     fun start(ctx: Context) {
         val store = Store.get(ctx)
-        val p = store.profile(store.selectedId)
         stopAll(ctx)
-        // Wait for previous service to actually stop (up to 2s)
-        val wasRunning = AetherVpnService.running || PsiphonVpnService.running ||
-            XrayVpnService.running || OpenVpnService.running
-        if (wasRunning) {
-            Thread {
-                var waited = 0
-                while (waited < 4000 && (AetherVpnService.running || PsiphonVpnService.running ||
-                        XrayVpnService.running || OpenVpnService.running)) {
-                    Thread.sleep(200)
-                    waited += 200
-                }
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    launchEngine(ctx, store)
-                }
-            }.start()
-        } else {
-            launchEngine(ctx, store)
-        }
+        // Always wait a moment for cleanup — running flag is set false AFTER cleanup finishes,
+        // so we must wait even if running appears false (cleanup may still be in progress).
+        Thread {
+            var waited = 0
+            while (waited < 6000 && (AetherVpnService.running || PsiphonVpnService.running ||
+                    XrayVpnService.running || OpenVpnService.running)) {
+                Thread.sleep(200)
+                waited += 200
+            }
+            // Extra grace period for cleanup to finish even after running becomes false
+            if (waited > 0) Thread.sleep(500)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                launchEngine(ctx, store)
+            }
+        }.start()
     }
 
     private fun launchEngine(ctx: Context, store: Store) {

@@ -422,7 +422,6 @@ class AetherVpnService : VpnService() {
 
     private fun stopTunnel(stopStartId: Int = -1) {
         stopping = true
-        running = false          // FIRST — so Tunnel.start() sees it immediately
         VpnState.set(VpnState.Status.STOPPED)
         VpnState.socksPort = 0
         // Run cleanup on worker thread (don't block main thread!)
@@ -439,6 +438,7 @@ class AetherVpnService : VpnService() {
             }
             killPort(SOCKS_PORT)
             closeTun()
+            running = false   // AFTER cleanup — so Tunnel.stopAll() can still reach us
             main.post {
                 stopForegroundCompat()
                 // Only stop the service if no new onStartCommand arrived since this stop
@@ -477,18 +477,16 @@ class AetherVpnService : VpnService() {
 
     override fun onDestroy() {
         stopping = true
-        worker.execute {
-            try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
-            if (tunnelStarted.getAndSet(false)) {
-                try {
-                    aetherProcess?.destroyForcibly()
-                    aetherProcess?.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
-                } catch (_: Exception) {}
-                aetherProcess = null
-            }
-            killPort(SOCKS_PORT)
-            closeTun()
+        try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+        if (tunnelStarted.getAndSet(false)) {
+            try {
+                aetherProcess?.destroyForcibly()
+                aetherProcess?.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (_: Exception) {}
+            aetherProcess = null
         }
+        killPort(SOCKS_PORT)
+        closeTun()
         worker.shutdown()
         running = false
         if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
