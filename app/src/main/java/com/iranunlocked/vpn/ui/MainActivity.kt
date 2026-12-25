@@ -1215,7 +1215,7 @@ class MainActivity : BaseActivity() {
             "https://ipwho.is/",
             "https://ipapi.co/json/",
             "https://api.ipify.org?format=json",
-            "http://ip-api.com/json/?fields=query,countryCode,country",
+            "https://ip-api.com/json/?fields=query,countryCode,country",
         )
         for (url in apis) {
             try {
@@ -1326,7 +1326,7 @@ class MainActivity : BaseActivity() {
         val apis = listOf(
             "https://ipwho.is/",
             "https://ipapi.co/json/",
-            "http://ip-api.com/json/?fields=query,countryCode,country",
+            "https://ip-api.com/json/?fields=query,countryCode,country",
         )
         for (url in apis) {
             try {

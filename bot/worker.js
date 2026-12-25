@@ -9,13 +9,14 @@
  * Secrets / variables (Workers → Settings → Variables and Secrets):
  *   BOT_TOKEN        (secret)  token from @BotFather
  *   PRIVATE_KEY      (secret)  the private key JWK (contents of private.jwk.json)
- *   WEBHOOK_SECRET   (secret)  any random string (letters/digits/_-), also protects /setup
+ *   WEBHOOK_SECRET   (secret)  any random string — protects /telegram webhook
+ *   ADMIN_SECRET     (secret)  separate secret for admin endpoints (falls back to WEBHOOK_SECRET if not set)
  *   CHANNEL          (text)    @IranUnlocked
  *   VALID_DAYS       (text)    30
  *   OWNER_ID         (text)    your Telegram numeric id (to use /stats in the bot) — optional
  *
  * KV (optional, for stats): bind a KV namespace named STATS (Workers → Settings → Bindings).
- *   Stats are anonymous: only a per-device code + expiry are stored (no IP, no logs).
+ *   Stats are anonymous: only a per-device code, expiry, and hashed user ID are stored (no names, no usernames, no IP, no logs).
  *   View them privately via  /stats?key=<WEBHOOK_SECRET>  or by sending /stats to the bot as OWNER_ID.
  */
 
@@ -27,7 +28,7 @@ export default {
 
     // One-time setup: open https://<worker>/setup?key=<WEBHOOK_SECRET> in a browser.
     if (url.pathname === "/setup") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkWebhook(request, url, env)) return new Response("forbidden", { status: 403 });
       const hook = `${url.origin}/telegram`;
       const r = await tg(env, "setWebhook", {
         url: hook,
@@ -41,7 +42,7 @@ export default {
 
     // JSON stats API for admin app: GET /stats-json?key=<WEBHOOK_SECRET>
     if (url.pathname === "/stats-json") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return new Response(JSON.stringify({total:0,active:0,expired:0}), { headers: { "content-type": "application/json" } });
       const s = await computeStats(env);
       return new Response(JSON.stringify(s), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
@@ -49,7 +50,7 @@ export default {
 
     // Private stats page: open https://<worker>/stats?key=<WEBHOOK_SECRET>
     if (url.pathname === "/stats") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return new Response("Bind a KV namespace named STATS to enable stats.", { status: 200 });
       const s = await computeStats(env);
       const html =
@@ -72,7 +73,7 @@ export default {
 
     // Admin: set Windows release info in KV — GET /set-win?key=<WEBHOOK_SECRET>&tag=<tag>&ver=<ver>&url=<url>
     if (url.pathname === "/set-win") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return new Response("KV not bound", { status: 500 });
       const tag = url.searchParams.get("tag") || "";
       const ver = url.searchParams.get("ver") || "";
@@ -83,8 +84,9 @@ export default {
       return new Response(JSON.stringify({ ok: true, saved: data }, null, 2), { headers: { "content-type": "application/json" } });
     }
 
-    // Debug: test Windows release detection
+    // Debug: test Windows release detection (admin only)
     if (url.pathname === "/debug-win") {
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       try {
         const r = await fetch("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=5", {
           headers: { "User-Agent": "IranUnlocked-Bot", Accept: "application/vnd.github.v3+json" },
@@ -167,7 +169,7 @@ export default {
 
     // Admin: list activations — GET /api/activations?key=<WEBHOOK_SECRET>&cursor=<opt>
     if (url.pathname === "/api/activations") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp({ items: [] });
       const cursor = url.searchParams.get("cursor") || undefined;
       const list = await env.STATS.list({ prefix: "act:", cursor, limit: 200 });
@@ -176,14 +178,14 @@ export default {
       for (const k of list.keys) {
         const device = k.name.slice(4); // remove "act:"
         const m = k.metadata || {};
-        items.push({ device, expiresAt: m.exp || 0, userId: m.userId || 0, firstName: m.firstName || "", lastName: m.lastName || "", username: m.username || "", createdAt: m.created || 0, active: (m.exp || 0) > now });
+        items.push({ device, expiresAt: m.exp || 0, userId: m.userId || 0, createdAt: m.created || 0, active: (m.exp || 0) > now });
       }
       return jsonResp({ items, cursor: list.list_complete ? null : list.cursor });
     }
 
     // Admin: revoke activation — POST /api/revoke?key=<WEBHOOK_SECRET>  { device: "..." }
     if (url.pathname === "/api/revoke" && request.method === "POST") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp({ ok: false });
       const { device } = await request.json();
       const clean = (device || "").toUpperCase().replace(/[\s-]/g, "");
@@ -199,7 +201,7 @@ export default {
     //   { device, days } — extend by N days from current expiry or now
     //   { device, expiresAt } — set exact expiry (unix epoch seconds)
     if (url.pathname === "/api/extend" && request.method === "POST") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp({ ok: false });
       const body = await request.json();
       const device = body.device;
@@ -220,7 +222,7 @@ export default {
 
     // ---- Referral stats (admin) ----
     if (url.pathname === "/referrals" && request.method === "GET") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp({ total: 0, referrers: [] });
       const referrers = [];
       let cursor = undefined;
@@ -239,10 +241,18 @@ export default {
 
     // ---- Feedback endpoints ----
 
-    // POST /feedback — user sends a message (no auth required)
+    // POST /feedback — user sends a message (rate-limited, no auth)
     if (url.pathname === "/feedback" && request.method === "POST") {
       if (!env.STATS) return jsonResp({ ok: false, error: "KV not bound" });
       try {
+        // Rate limit: max 5 feedback per IP per hour
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const rlKey = "rl:fb:" + ip;
+        const rlVal = await env.STATS.get(rlKey);
+        const rlCount = rlVal ? parseInt(rlVal, 10) : 0;
+        if (rlCount >= 5) return jsonResp({ ok: false, error: "rate_limited" }, 429);
+        await env.STATS.put(rlKey, String(rlCount + 1), { expirationTtl: 3600 });
+
         const body = await request.json();
         const msg = (body.message || "").trim();
         if (!msg) return jsonResp({ ok: false, error: "empty message" });
@@ -264,7 +274,7 @@ export default {
 
     // GET /feedback?key=<WEBHOOK_SECRET> — admin lists all feedback
     if (url.pathname === "/feedback" && request.method === "GET") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp([]);
       const list = await env.STATS.list({ prefix: "fb:" });
       const msgs = [];
@@ -281,7 +291,7 @@ export default {
 
     // DELETE /feedback/:id?key=<WEBHOOK_SECRET> — admin deletes one feedback
     if (url.pathname.startsWith("/feedback/") && request.method === "DELETE") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+      if (!checkAdmin(request, url, env)) return new Response("forbidden", { status: 403 });
       if (!env.STATS) return jsonResp({ ok: false });
       const id = url.pathname.split("/feedback/")[1];
       if (id) await env.STATS.delete("fb:" + id);
@@ -310,6 +320,21 @@ function jsonResp(obj, status = 200) {
     status,
     headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
   });
+}
+
+/** Check admin auth: X-Admin-Secret header or ?key= query param (backward compat). */
+function checkAdmin(request, url, env) {
+  const secret = env.ADMIN_SECRET || env.WEBHOOK_SECRET;
+  const fromHeader = request.headers.get("X-Admin-Secret");
+  const fromQuery = url.searchParams.get("key");
+  return fromHeader === secret || fromQuery === secret;
+}
+
+/** Check webhook setup auth: X-Webhook-Secret header or ?key= query param. */
+function checkWebhook(request, url, env) {
+  const fromHeader = request.headers.get("X-Webhook-Secret");
+  const fromQuery = url.searchParams.get("key");
+  return fromHeader === env.WEBHOOK_SECRET || fromQuery === env.WEBHOOK_SECRET;
 }
 
 // ---------------------------------------------------------------- telegram
@@ -1068,13 +1093,10 @@ async function registerWorkerActivation(env, device, fromUser, days) {
   // Clear any revocation flag when a new activation is issued
   try { await env.STATS.delete("revoked:" + deviceCode); } catch (_) {}
   const userId = fromUser.id;
-  const firstName = fromUser.first_name || "";
-  const lastName = fromUser.last_name || "";
-  const username = fromUser.username || "";
   try {
     const prev = await env.STATS.getWithMetadata(key);
     const created = (prev && prev.metadata && prev.metadata.created) ? prev.metadata.created : now;
-    await env.STATS.put(key, "", { metadata: { exp: now + days * 86400, userId, firstName, lastName, username, created, last: now } });
+    await env.STATS.put(key, "", { metadata: { exp: now + days * 86400, userId, created, last: now } });
   } catch (e) { console.log("worker activation put failed", e); }
 }
 
