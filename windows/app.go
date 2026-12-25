@@ -790,12 +790,19 @@ func (a *App) CheckForUpdate() map[string]interface{} {
 	}
 
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get("https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=5")
+	req, _ := http.NewRequest("GET", "https://api.github.com/repos/IranUnlocked/IranUnlocked/releases?per_page=10", nil)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := client.Do(req)
 	if err != nil {
 		result["error"] = err.Error()
 		return result
 	}
 	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		result["error"] = fmt.Sprintf("GitHub API: %d", resp.StatusCode)
+		return result
+	}
 
 	body, _ := io.ReadAll(resp.Body)
 	var releases []struct {
@@ -807,10 +814,16 @@ func (a *App) CheckForUpdate() map[string]interface{} {
 			BrowserDownloadURL string `json:"browser_download_url"`
 		} `json:"assets"`
 	}
-	json.Unmarshal(body, &releases)
+	if err := json.Unmarshal(body, &releases); err != nil {
+		result["error"] = "parse error"
+		return result
+	}
 
-	// Find first Windows release
+	// Find first release with a Windows tag
 	for _, rel := range releases {
+		if len(rel.TagName) < 8 || rel.TagName[:8] != "windows-" {
+			continue
+		}
 		for _, asset := range rel.Assets {
 			if len(asset.Name) > 4 && asset.Name[len(asset.Name)-4:] == ".exe" {
 				result["latest"] = rel.Name
