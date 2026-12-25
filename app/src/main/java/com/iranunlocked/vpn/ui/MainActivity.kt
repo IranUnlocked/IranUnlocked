@@ -505,7 +505,15 @@ class MainActivity : BaseActivity() {
         })
         panel.addView(header)
 
-        // ---- Mode tabs row (MASQUE | GOOL | MiM)
+        // ---- Mode label
+        panel.addView(TextView(this).apply {
+            text = "حالت اتصال"
+            textSize = 13f
+            setTextColor(0xFF8B949E.toInt())
+            setPadding(dp(8), dp(4), dp(8), 0)
+        })
+
+        // ---- Mode tabs row (MASQUE | GOOL | WG | MiM)
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER
