@@ -68,8 +68,11 @@ class OpenVpnService : VpnService() {
 
     override fun onCreate() { super.onCreate(); running = true }
 
+    @Volatile private var latestStartId = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) { stopVpn(null); return START_NOT_STICKY }
+        latestStartId = startId
+        if (intent?.action == ACTION_STOP) { stopVpn(null, startId); return START_NOT_STICKY }
         startVpn()
         return START_NOT_STICKY
     }
@@ -428,15 +431,16 @@ class OpenVpnService : VpnService() {
         stopVpn(msg)
     }
 
-    private fun stopVpn(error: String?) {
+    private fun stopVpn(error: String?, stopStartId: Int = -1) {
         stopping = true
         disableBlocking()
         VpnState.set(VpnState.Status.STOPPED, profile?.name ?: "", error)
         running = false          // before stopSelf so Tunnel.start() sees it immediately
         main.post { stopForegroundCompat() }
+        val capturedId = if (stopStartId > 0) stopStartId else latestStartId
         Thread {
             killProcess()
-            main.post { stopSelf() }
+            main.post { stopSelf(capturedId) }
         }.start()
     }
 

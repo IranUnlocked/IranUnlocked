@@ -50,10 +50,13 @@ class PsiphonVpnService : VpnService() {
         running = true
     }
 
+    @Volatile private var latestStartId = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         when (intent?.action) {
             ACTION_STOP -> {
-                stopTunnel()
+                stopTunnel(startId)
                 return START_NOT_STICKY
             }
             else -> startTunnel()
@@ -492,12 +495,13 @@ class PsiphonVpnService : VpnService() {
         """.trimIndent()
     }
 
-    private fun stopTunnel() {
+    private fun stopTunnel(stopStartId: Int = -1) {
         stopping = true
         VpnState.set(VpnState.Status.STOPPED)
         VpnState.socksPort = 0
         running = false          // before stopSelf so Tunnel.start() sees it immediately
         stopForegroundCompat()
+        val capturedId = if (stopStartId > 0) stopStartId else latestStartId
         worker.execute {
             // Stop Xray bridge
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
@@ -509,11 +513,9 @@ class PsiphonVpnService : VpnService() {
                 } catch (_: Exception) {}
                 psiphonProcess = null
             }
-            // Kill anything still using the proxy ports
             killPort(localSocksPort)
             closeTun()
-            VpnState.set(VpnState.Status.STOPPED)
-            main.post { stopForegroundCompat(); stopSelf() }
+            main.post { stopForegroundCompat(); stopSelf(capturedId) }
         }
     }
 

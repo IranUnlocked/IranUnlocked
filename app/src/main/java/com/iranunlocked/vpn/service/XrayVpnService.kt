@@ -33,10 +33,13 @@ class XrayVpnService : VpnService() {
 
     override fun onCreate() { super.onCreate(); running = true }
 
+    @Volatile private var latestStartId = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         when (intent?.action) {
             ACTION_STOP -> {
-                stopVpn()
+                stopVpn(startId)
                 return START_NOT_STICKY
             }
             else -> startVpn()
@@ -137,18 +140,18 @@ class XrayVpnService : VpnService() {
         t.start()
     }
 
-    private fun stopVpn() {
+    private fun stopVpn(stopStartId: Int = -1) {
         stopping = true
         watchdog?.interrupt()
         VpnState.set(VpnState.Status.STOPPED)
         VpnState.socksPort = 0
         running = false          // before stopSelf so Tunnel.start() sees it immediately
         stopForegroundCompat()
+        val capturedId = if (stopStartId > 0) stopStartId else latestStartId
         worker.execute {
             XrayCore.stop()
             closeTun()
-            VpnState.set(VpnState.Status.STOPPED)
-            main.post { stopForegroundCompat(); stopSelf() }
+            main.post { stopForegroundCompat(); stopSelf(capturedId) }
         }
     }
 

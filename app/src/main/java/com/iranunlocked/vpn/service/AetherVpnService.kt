@@ -51,10 +51,13 @@ class AetherVpnService : VpnService() {
         running = true
     }
 
+    @Volatile private var latestStartId = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         when (intent?.action) {
             ACTION_STOP -> {
-                stopTunnel()
+                stopTunnel(startId)
                 return START_NOT_STICKY
             }
             else -> startTunnel()
@@ -416,12 +419,14 @@ class AetherVpnService : VpnService() {
         """.trimIndent()
     }
 
-    private fun stopTunnel() {
+    private fun stopTunnel(stopStartId: Int = -1) {
         stopping = true
         running = false          // FIRST — so Tunnel.start() sees it immediately
         VpnState.set(VpnState.Status.STOPPED)
         VpnState.socksPort = 0
         // Run cleanup on worker thread (don't block main thread!)
+        // Capture the startId so stopSelf only kills the service if no new start came in
+        val capturedId = if (stopStartId > 0) stopStartId else latestStartId
         worker.execute {
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
             if (tunnelStarted.getAndSet(false)) {
@@ -435,7 +440,8 @@ class AetherVpnService : VpnService() {
             closeTun()
             main.post {
                 stopForegroundCompat()
-                stopSelf()
+                // Only stop the service if no new onStartCommand arrived since this stop
+                stopSelf(capturedId)
             }
         }
     }
