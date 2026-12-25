@@ -533,11 +533,12 @@ class MainActivity : BaseActivity() {
             val selected = store.aetherMode == mode
             tabRow.addView(TextView(this).apply {
                 text = label
-                textSize = 12f
+                textSize = 11f
+                maxLines = 1
                 setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
                 setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF888888.toInt())
                 gravity = android.view.Gravity.CENTER
-                setPadding(dp(16), dp(8), dp(16), dp(8))
+                setPadding(dp(10), dp(8), dp(10), dp(8))
                 if (selected) {
                     val bg = android.graphics.drawable.GradientDrawable()
                     bg.setColor(0xFF6C3AED.toInt())
