@@ -450,6 +450,27 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this@MainActivity, SniScannerActivity::class.java))
         })
 
+        // ---- divider
+        panel.addView(View(this).apply {
+            setBackgroundColor(getColor(R.color.divider))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
+            topMargin = dp(4f); bottomMargin = dp(4f)
+        })
+
+        // ---- Reset to defaults button
+        panel.addView(quickChip("🔄  بازگشت به پیش‌فرض") {
+            store.psiphonRestrictionMode = false
+            store.psiphonBeastMode = false
+            store.psiphonProtocol = "cdn"
+            store.psiphonCdnEdgeIps = ""
+            store.psiphonCdnSniHostnames = ""
+            store.psiphonRegion = ""
+            store.psiphonNetworkShare = false
+            Toast.makeText(this@MainActivity, "تنظیمات سایفون به حالت پیش‌فرض برگشت", Toast.LENGTH_SHORT).show()
+            psiphonPanelBuilt = false
+            buildPsiphonQuickPanel()
+        })
+
     }
 
     private fun quickLabel(text: String): TextView {
