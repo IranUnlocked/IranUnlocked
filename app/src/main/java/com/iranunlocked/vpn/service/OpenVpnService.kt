@@ -92,6 +92,7 @@ class OpenVpnService : VpnService() {
                 run(p, gen)
             } catch (e: Throwable) {
                 Log.e(TAG, "openvpn failed", e)
+                com.iranunlocked.vpn.ui.LogActivity.appendErrorTo(com.iranunlocked.vpn.ui.LogActivity.OPENVPN, "OpenVPN failed: ${e.message}")
                 if (gen == generation && !stopping) fail(e.message ?: e.javaClass.simpleName)
             }
         }
@@ -129,6 +130,7 @@ class OpenVpnService : VpnService() {
             try {
                 proc.inputStream.bufferedReader().forEachLine { line ->
                     Log.d(TAG, line)
+                    com.iranunlocked.vpn.ui.LogActivity.appendTo(com.iranunlocked.vpn.ui.LogActivity.OPENVPN, line)
                     synchronized(log) { log.addLast(line); while (log.size > 40) log.removeFirst() }
                 }
             } catch (_: Exception) { }

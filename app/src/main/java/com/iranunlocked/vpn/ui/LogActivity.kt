@@ -122,6 +122,7 @@ class LogActivity : BaseActivity() {
         val tabs = listOf(
             "all" to "همه",
             XRAY to "Xray",
+            OPENVPN to "OpenVPN",
             PSIPHON to "Psiphon",
             AETHER to "Aether",
             APP to "برنامه"
@@ -209,6 +210,7 @@ class LogActivity : BaseActivity() {
         const val XRAY = "xray"
         const val PSIPHON = "psiphon"
         const val AETHER = "aether"
+        const val OPENVPN = "openvpn"
         const val APP = "app"
 
         /** Ring buffer: pairs of (engine, message) */
@@ -222,8 +224,9 @@ class LogActivity : BaseActivity() {
             // Legacy: auto-detect engine from tag prefix
             val engine = when {
                 line.startsWith("[AETHER]") || line.startsWith("❌ [AETHER]") -> AETHER
-                line.startsWith("[PSIPHON]") || line.startsWith("❌ [PSIPHON]") -> PSIPHON
+                line.startsWith("[PSIPHON]") || line.startsWith("❌ [PSIPHON]") || line.startsWith("[PSI]") -> PSIPHON
                 line.startsWith("[XRAY]") || line.startsWith("❌ [XRAY]") -> XRAY
+                line.startsWith("[OVPN]") || line.startsWith("❌ [OVPN]") -> OPENVPN
                 else -> APP
             }
             appendTo(engine, line)
