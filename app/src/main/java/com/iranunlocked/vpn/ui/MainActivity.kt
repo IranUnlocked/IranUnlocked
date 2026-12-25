@@ -490,23 +490,18 @@ class MainActivity : BaseActivity() {
         val d = resources.displayMetrics.density
         val dp = { v: Int -> (v * d).toInt() }
 
-        // ---- Header: Aether Core branding
+        // ---- Header: WARP branding
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(2), dp(4), dp(6))
         }
         header.addView(TextView(this).apply {
-            text = "⚡ Aether Core"
+            text = "⚡ WARP"
             textSize = 16f
             setTextColor(0xFFCF6EF0.toInt())
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        header.addView(TextView(this).apply {
-            text = "Cloudflare WARP"
-            textSize = 10f
-            setTextColor(0xFF888888.toInt())
         })
         panel.addView(header)
 
