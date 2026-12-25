@@ -490,21 +490,6 @@ class MainActivity : BaseActivity() {
         val d = resources.displayMetrics.density
         val dp = { v: Int -> (v * d).toInt() }
 
-        // ---- Header: WARP branding
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(6))
-        }
-        header.addView(TextView(this).apply {
-            text = "⚡ WARP"
-            textSize = 16f
-            setTextColor(0xFFCF6EF0.toInt())
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        panel.addView(header)
-
         // ---- Mode label
         panel.addView(TextView(this).apply {
             text = "حالت اتصال"
@@ -928,9 +913,13 @@ class MainActivity : BaseActivity() {
                 statusText.setText(R.string.connected)
                 statusText.setTextColor(getColor(R.color.good))
                 // delay IP fetch so tunnel is fully established
-                lastIpFetchState = null
-                ipInfoText.text = "⏳"
-                main.postDelayed({ lastIpFetchState = null; fetchIpInfo() }, 4000)
+                if (lastIpFetchState != VpnState.Status.CONNECTED) {
+                    lastIpFetchState = null
+                    ipInfoText.text = "⏳"
+                    connectedIpRetries = 0
+                    main.removeCallbacksAndMessages("ipfetch")
+                    main.postDelayed({ lastIpFetchState = null; fetchIpInfo() }, 4000)
+                }
             }
             VpnState.Status.CONNECTING -> {
                 connectButton.state = ConnectButton.State.CONNECTING
@@ -1164,7 +1153,16 @@ class MainActivity : BaseActivity() {
                     }
                 }
             } catch (_: Exception) {
-                runOnUiThread { ipInfoText.text = "" }
+                runOnUiThread {
+                    // If connected and fetch failed, retry (DNS may not be ready yet)
+                    if (VpnState.status == VpnState.Status.CONNECTED && connectedIpRetries < 5) {
+                        connectedIpRetries++
+                        lastIpFetchState = null
+                        main.postDelayed({ fetchIpInfo() }, 3000)
+                    } else {
+                        ipInfoText.text = ""
+                    }
+                }
             }
         }.start()
     }
