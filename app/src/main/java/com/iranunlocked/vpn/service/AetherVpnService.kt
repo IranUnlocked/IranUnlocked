@@ -111,6 +111,17 @@ class AetherVpnService : VpnService() {
                 // 4. Read combined stdout+stderr for status messages
                 val reader = BufferedReader(InputStreamReader(proc.inputStream))
                 var socksReady = false
+
+                // Fallback: if no SOCKS-ready line after 20s of process running, try anyway
+                Thread({
+                    try { Thread.sleep(20_000) } catch (_: InterruptedException) { return@Thread }
+                    if (!socksReady && !stopping && proc.isAlive) {
+                        log("⏱ Fallback: 20s timeout — attempting VPN establish without explicit SOCKS ready signal")
+                        socksReady = true
+                        Thread({ establishVpn(store) }, "aether-vpn-fallback").start()
+                    }
+                }, "aether-fallback-timer").apply { isDaemon = true; start() }
+
                 while (!stopping) {
                     val line = reader.readLine() ?: break
                     log("aether: ${line.take(300)}")
@@ -240,7 +251,14 @@ class AetherVpnService : VpnService() {
             l.contains("serving") && l.contains("1819") ||
             l.contains("bind") && l.contains("1819") ||
             l.contains("listening on") ||
-            l.contains("started successfully")
+            l.contains("started successfully") ||
+            l.contains("candidate ok") ||
+            l.contains("tunnel established") ||
+            l.contains("connect-ip") && l.contains("ok") ||
+            l.contains("gateway") && l.contains("ready") ||
+            l.contains("masque") && l.contains("established") ||
+            l.contains("warp") && l.contains("connected") ||
+            l.contains("wireguard") && l.contains("up")
     }
 
     private fun handleOutput(line: String) {
