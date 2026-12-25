@@ -287,7 +287,7 @@ class OpenVpnService : VpnService() {
             dns.forEach { try { b.addDnsServer(it) } catch (_: Exception) { } }
             domains.forEach { try { b.addSearchDomain(it) } catch (_: Exception) { } }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) b.setMetered(false)
-            Tunnel.applyPerApp(b, this)
+            Tunnel.applyPerApp(b, this, excludeSelf = false)  // OpenVPN protects its own sockets (PROTECTFD)
             b.setConfigureIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             val pfd = b.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
             disableBlocking() // the real tunnel replaces any kill-switch blocking interface
@@ -396,7 +396,7 @@ class OpenVpnService : VpnService() {
                 .addAddress("10.10.14.1", 30)
                 .addRoute("0.0.0.0", 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) b.setMetered(false)
-            Tunnel.applyPerApp(b, this)
+            Tunnel.applyPerApp(b, this, excludeSelf = false)
             blockingTun = b.establish()
         } catch (e: Exception) { Log.w(TAG, "blocking tun failed", e) }
     }

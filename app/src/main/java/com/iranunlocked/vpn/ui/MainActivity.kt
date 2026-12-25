@@ -1163,27 +1163,25 @@ class MainActivity : BaseActivity() {
         val timeout = 10000
         val tag = "IpCheck"
 
-        // When connected, use the VPN network directly via ConnectivityManager.
-        // The app is excluded from VPN (addDisallowedApplication), so normal
-        // HttpURLConnection bypasses the tunnel. But Network.openConnection()
-        // explicitly binds to the VPN network, overriding per-app exclusion.
         if (VpnState.status == VpnState.Status.CONNECTED) {
-            val vpnNet = findVpnNetwork()
-            if (vpnNet != null) {
-                android.util.Log.d(tag, "Found VPN network, using Network.openConnection()")
-                val vpnResult = fetchIpViaNetwork(vpnNet, timeout)
-                if (vpnResult != null) return vpnResult
-                android.util.Log.w(tag, "VPN network fetch failed")
-            } else {
-                android.util.Log.w(tag, "No VPN network found in ConnectivityManager")
-            }
-            // Fallback: try SOCKS proxy
+            // Strategy depends on engine:
+            // - OpenVPN: app is INSIDE VPN (excludeSelf=false), so direct HTTP goes through tunnel
+            // - V2Ray/Aether/Psiphon: app is OUTSIDE VPN, use SOCKS proxy on localhost
             val port = VpnState.socksPort
             if (port > 0) {
+                // Engine has a SOCKS port → app is excluded from VPN → use SOCKS
+                android.util.Log.d(tag, "Using SOCKS proxy on port $port")
                 val proxyResult = fetchIpThroughSocks(port, timeout)
                 if (proxyResult != null) return proxyResult
+                android.util.Log.w(tag, "SOCKS proxy fetch failed")
+            } else {
+                // No SOCKS port (OpenVPN) → app is inside VPN → direct HTTP works
+                android.util.Log.d(tag, "No SOCKS port, using direct HTTP (app inside VPN)")
+                val directResult = fetchIpDirect(timeout)
+                if (directResult != null) return directResult
+                android.util.Log.w(tag, "Direct HTTP fetch failed")
             }
-            return null  // don't fall through to direct — that shows real IP, not tunnel IP
+            return null  // don't fall through — would show real IP
         }
 
         // Disconnected: use direct HTTPS to show real IP
