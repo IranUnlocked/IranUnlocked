@@ -21,6 +21,7 @@ import java.util.Locale
 class MainActivity : BaseActivity() {
 
     private lateinit var connectButton: ConnectButton
+    private lateinit var ipInfoText: TextView
     private lateinit var statusText: TextView
     private lateinit var statusDetailText: TextView
     private lateinit var timer: TextView
@@ -67,6 +68,7 @@ class MainActivity : BaseActivity() {
         statusDetailText = findViewById(R.id.statusDetailText)
         timer = findViewById(R.id.timer)
         errorText = findViewById(R.id.errorText)
+        ipInfoText = findViewById(R.id.ipInfoText)
         downText = findViewById(R.id.downText)
         upText = findViewById(R.id.upText)
         serverFlag = findViewById(R.id.serverFlag)
@@ -922,6 +924,9 @@ class MainActivity : BaseActivity() {
                 connectButton.state = ConnectButton.State.ON
                 statusText.setText(R.string.connected)
                 statusText.setTextColor(getColor(R.color.good))
+                // delay IP fetch so tunnel is established
+                lastIpFetchState = null
+                main.postDelayed({ fetchIpInfo() }, 2000)
             }
             VpnState.Status.CONNECTING -> {
                 connectButton.state = ConnectButton.State.CONNECTING
@@ -932,6 +937,7 @@ class MainActivity : BaseActivity() {
                 connectButton.state = ConnectButton.State.OFF
                 statusText.setText(R.string.not_connected)
                 statusText.setTextColor(getColor(R.color.text_secondary))
+                lastIpFetchState = null
             }
         }
         // Show connection detail under "در حال اتصال"
@@ -942,6 +948,8 @@ class MainActivity : BaseActivity() {
         } else {
             statusDetailText.visibility = View.GONE
         }
+
+        fetchIpInfo()
 
         val err = VpnState.lastError
         if (VpnState.status == VpnState.Status.STOPPED && err != null) {
@@ -1114,6 +1122,37 @@ class MainActivity : BaseActivity() {
     private fun waterLevel(bytes: Long): Float {
         if (bytes <= 0) return 0f
         return (0.14 + 0.86 * (bytes.toDouble() / 1_073_741_824.0)).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    // ------------------------------------------------------------ IP info
+
+    private var lastIpFetchState: VpnState.Status? = null
+
+    private fun fetchIpInfo() {
+        val current = VpnState.status
+        if (current == VpnState.Status.CONNECTING) return // skip while connecting
+        if (current == lastIpFetchState) return // already fetched for this state
+        lastIpFetchState = current
+        ipInfoText.text = "..."
+        Thread {
+            try {
+                val url = java.net.URL("http://ip-api.com/json/?fields=query,countryCode,country")
+                val conn = url.openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                val json = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                val ip = org.json.JSONObject(json).optString("query", "?")
+                val cc = org.json.JSONObject(json).optString("countryCode", "")
+                val country = org.json.JSONObject(json).optString("country", "")
+                val flag = Ui.flagEmoji(cc)
+                runOnUiThread {
+                    ipInfoText.text = "$flag  $ip  ($country)"
+                }
+            } catch (_: Exception) {
+                runOnUiThread { ipInfoText.text = "" }
+            }
+        }.start()
     }
 
     companion object {
