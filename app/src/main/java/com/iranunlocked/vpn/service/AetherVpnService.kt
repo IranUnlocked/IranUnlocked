@@ -337,6 +337,7 @@ class AetherVpnService : VpnService() {
                 "mim" -> "MiM"
                 else -> "MASQUE"
             }
+            VpnState.socksPort = SOCKS_PORT
             VpnState.set(VpnState.Status.CONNECTED, "Aether")
             VpnState.setDetail(modeLabel)
             goForeground("Aether · $modeLabel", connected = true)

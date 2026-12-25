@@ -20,6 +20,9 @@ object VpnState {
     @Volatile var statusDetail: String? = null
         private set
 
+    /** Local SOCKS proxy port used by the active engine (for IP checking through tunnel). */
+    @Volatile var socksPort: Int = 0
+
     val running: Boolean get() = status == Status.CONNECTED
 
     private var rxBase = 0L
@@ -51,6 +54,7 @@ object VpnState {
         profileName = name
         lastError = error
         if (s != Status.CONNECTING) statusDetail = null
+        if (s == Status.STOPPED) socksPort = 0
         if (s == Status.CONNECTED) {
             connectedAt = System.currentTimeMillis()
             val uid = android.os.Process.myUid()

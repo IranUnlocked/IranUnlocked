@@ -67,6 +67,7 @@ class XrayVpnService : VpnService() {
                 val config = ConfigBuilder.build(profile, opts, withTun = true)
                 XrayCore.start(this, config, fd.fd)
                 lastConfig = config
+                VpnState.socksPort = opts.socksPort
                 VpnState.set(VpnState.Status.CONNECTED, profile.name)
                 goForeground(profile.name, connected = true)
                 startWatchdog(profile.name)

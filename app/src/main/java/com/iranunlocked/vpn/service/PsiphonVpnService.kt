@@ -422,6 +422,7 @@ class PsiphonVpnService : VpnService() {
             com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, fd.fd)
             log("establishVpn: XrayCore started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
 
+            VpnState.socksPort = localSocksPort
             VpnState.set(VpnState.Status.CONNECTED, "Psiphon")
             goForeground("Psiphon", connected = true)
             log("✅ VPN established (SOCKS=$localSocksPort, HTTP=$localHttpPort)")

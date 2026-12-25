@@ -1171,45 +1171,61 @@ class MainActivity : BaseActivity() {
 
     /** Try multiple IP APIs with fallback. Returns Triple(countryCode, ip, countryName) or null */
     private fun tryIpApis(): Triple<String, String, String>? {
-        val timeout = 6000
-        // 1) ipwho.is — no key needed, works in Iran
-        try {
-            val conn = java.net.URL("https://ipwho.is/").openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = timeout; conn.readTimeout = timeout
-            val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
-            conn.disconnect()
-            if (j.optBoolean("success", false)) {
-                return Triple(j.optString("country_code", ""), j.optString("ip", "?"), j.optString("country", ""))
+        val timeout = 8000
+        val apis = listOf<() -> Triple<String, String, String>?>(
+            {
+                // 1) ipwho.is
+                val conn = openConn("https://ipwho.is/", timeout)
+                val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+                conn.disconnect()
+                if (j.optBoolean("success", false))
+                    Triple(j.optString("country_code", ""), j.optString("ip", "?"), j.optString("country", ""))
+                else null
+            },
+            {
+                // 2) ipapi.co
+                val conn = openConn("https://ipapi.co/json/", timeout)
+                conn.setRequestProperty("User-Agent", "IranUnlocked")
+                val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+                conn.disconnect()
+                Triple(j.optString("country_code", ""), j.optString("ip", "?"), j.optString("country_name", ""))
+            },
+            {
+                // 3) ip-api.com (http)
+                val conn = openConn("http://ip-api.com/json/?fields=query,countryCode,country", timeout)
+                val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+                conn.disconnect()
+                Triple(j.optString("countryCode", ""), j.optString("query", "?"), j.optString("country", ""))
+            },
+            {
+                // 4) ifconfig.me — plain IP
+                val conn = openConn("https://ifconfig.me/ip", timeout)
+                conn.setRequestProperty("User-Agent", "curl/7.0")
+                val ip = conn.inputStream.bufferedReader().readText().trim()
+                conn.disconnect()
+                if (ip.isNotBlank() && ip.length < 50) Triple("", ip, "") else null
             }
-        } catch (_: Exception) {}
-        // 2) ipapi.co
-        try {
-            val conn = java.net.URL("https://ipapi.co/json/").openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = timeout; conn.readTimeout = timeout
-            conn.setRequestProperty("User-Agent", "IranUnlocked")
-            val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
-            conn.disconnect()
-            return Triple(j.optString("country_code", ""), j.optString("ip", "?"), j.optString("country_name", ""))
-        } catch (_: Exception) {}
-        // 3) ip-api.com (http only)
-        try {
-            val conn = java.net.URL("http://ip-api.com/json/?fields=query,countryCode,country").openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = timeout; conn.readTimeout = timeout
-            val j = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
-            conn.disconnect()
-            return Triple(j.optString("countryCode", ""), j.optString("query", "?"), j.optString("country", ""))
-        } catch (_: Exception) {}
-        // 4) icanhazip.com — returns plain IP only (no country)
-        try {
-            val conn = java.net.URL("https://icanhazip.com/").openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = timeout; conn.readTimeout = timeout
-            val ip = conn.inputStream.bufferedReader().readText().trim()
-            conn.disconnect()
-            if (ip.isNotBlank() && ip.length < 50) {
-                return Triple("", ip, "")
-            }
-        } catch (_: Exception) {}
+        )
+        for (api in apis) {
+            try { val r = api(); if (r != null) return r } catch (_: Exception) {}
+        }
         return null
+    }
+
+    private fun openConn(url: String, timeout: Int): java.net.HttpURLConnection {
+        val u = java.net.URL(url)
+        val port = VpnState.socksPort
+        // When VPN is connected and we have a SOCKS port, route through it to get the tunnel IP
+        // (the app is excluded from VPN via addDisallowedApplication, so direct connections bypass the tunnel)
+        val conn = if (VpnState.status == VpnState.Status.CONNECTED && port > 0) {
+            val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
+            u.openConnection(proxy) as java.net.HttpURLConnection
+        } else {
+            u.openConnection() as java.net.HttpURLConnection
+        }
+        conn.connectTimeout = timeout
+        conn.readTimeout = timeout
+        return conn
     }
 
     companion object {
