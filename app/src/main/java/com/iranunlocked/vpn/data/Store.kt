@@ -389,7 +389,7 @@ class Store private constructor(private val ctx: Context) {
 
     /** Force HTTP/2 instead of QUIC (when UDP is blocked) */
     var aetherForceH2: Boolean
-        get() = prefs.getBoolean("aether_h2", false)
+        get() = prefs.getBoolean("aether_h2", true)
         set(v) = prefs.edit().putBoolean("aether_h2", v).apply()
 
     // ---- Scanner result cache
