@@ -40,6 +40,7 @@ class AetherVpnService : VpnService() {
     private val tunnelStarted = AtomicBoolean(false)
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val recentLogs = java.util.LinkedList<String>()
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.iranunlocked.vpn.ui.LocaleHelper.wrap(newBase))
@@ -74,8 +75,10 @@ class AetherVpnService : VpnService() {
                 // 1. Find the Aether binary (bundled as libaether.so)
                 val binary = findAetherBinary()
                 if (binary == null) {
-                    logErr("Aether binary not found")
-                    VpnState.set(VpnState.Status.STOPPED, "Aether", "Binary missing")
+                    val nativeDir = applicationInfo.nativeLibraryDir
+                    val files = File(nativeDir).listFiles()?.map { it.name }?.joinToString(", ") ?: "empty"
+                    logErr("Aether binary not found in $nativeDir: [$files]")
+                    VpnState.set(VpnState.Status.STOPPED, "Aether", "libaether.so not found\n$nativeDir: [$files]")
                     stopForegroundCompat()
                     stopSelf()
                     return@execute
@@ -111,6 +114,10 @@ class AetherVpnService : VpnService() {
                 while (!stopping) {
                     val line = reader.readLine() ?: break
                     log("aether: ${line.take(300)}")
+                    synchronized(recentLogs) {
+                        recentLogs.add(line.take(200))
+                        while (recentLogs.size > 30) recentLogs.removeFirst()
+                    }
                     handleOutput(line)
 
                     // Once we see SOCKS proxy is ready, establish VPN
@@ -124,7 +131,18 @@ class AetherVpnService : VpnService() {
                 val exit = try { proc.waitFor() } catch (_: Exception) { -1 }
                 log("Aether process exited with code $exit")
                 if (!stopping) {
-                    logErr("Aether exited unexpectedly (code $exit)")
+                    val lastLines = synchronized(recentLogs) { recentLogs.takeLast(5).joinToString("\n") }
+                    val detail = "exit=$exit\n$lastLines"
+                    logErr("Aether exited unexpectedly (code $exit)\n$lastLines")
+                    VpnState.set(VpnState.Status.STOPPED, "Aether", detail.take(200))
+                    // Save full log to file for debugging
+                    try {
+                        val logFile = File(filesDir, "aether-last.log")
+                        synchronized(recentLogs) {
+                            logFile.writeText(recentLogs.joinToString("\n"))
+                        }
+                        log("Log saved to ${logFile.absolutePath}")
+                    } catch (_: Exception) {}
                     main.post { stopTunnel() }
                 }
 
