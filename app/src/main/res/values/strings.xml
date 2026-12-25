@@ -426,6 +426,7 @@
     <string name="aether_mode">حالت اتصال</string>
     <string name="aether_mode_masque_desc">سریع‌ترین، HTTP/3 QUIC</string>
     <string name="aether_mode_gool_desc">WireGuard از طریق MASQUE با NAT64</string>
+    <string name="aether_mode_wg_desc">WireGuard خالص، سریع و ساده</string>
     <string name="aether_mode_mim_desc">MASQUE دوبل، سخت‌ترین تشخیص</string>
     <string name="aether_scan">حالت اسکن</string>
     <string name="aether_scan_balanced">متعادل</string>

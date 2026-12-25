@@ -372,7 +372,7 @@ class Store private constructor(private val ctx: Context) {
 
     // ------------------------------------------------------------ Aether Core settings
 
-    /** Aether connection mode: masque, gool, mim */
+    /** Aether connection mode: masque, gool, wg, mim */
     var aetherMode: String
         get() = prefs.getString("aether_mode", "masque") ?: "masque"
         set(v) = prefs.edit().putString("aether_mode", v).apply()

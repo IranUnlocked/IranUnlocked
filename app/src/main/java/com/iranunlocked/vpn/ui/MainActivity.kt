@@ -544,6 +544,7 @@ class MainActivity : BaseActivity() {
         }
         addModeTab("MASQUE", "masque")
         addModeTab("GOOL", "gool")
+        addModeTab("WG", "wg")
         addModeTab("MiM", "mim")
         panel.addView(tabRow)
 
@@ -626,6 +627,7 @@ class MainActivity : BaseActivity() {
         val modes = arrayOf(
             "masque" to "MASQUE — " + getString(R.string.aether_mode_masque_desc),
             "gool" to "Gool — " + getString(R.string.aether_mode_gool_desc),
+            "wg" to "WireGuard — " + getString(R.string.aether_mode_wg_desc),
             "mim" to "MiM — " + getString(R.string.aether_mode_mim_desc)
         )
         val labels = modes.map { it.second }.toTypedArray()

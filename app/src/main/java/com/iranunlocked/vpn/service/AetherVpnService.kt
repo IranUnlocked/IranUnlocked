@@ -198,6 +198,7 @@ class AetherVpnService : VpnService() {
 
         when (store.aetherMode) {
             "gool" -> cmd.add("--gool")
+            "wg" -> cmd.add("--wg")
             "mim" -> cmd.add("--mim")
             else -> cmd.add("--masque")
         }
@@ -273,6 +274,7 @@ class AetherVpnService : VpnService() {
 
             val modeLabel = when (store.aetherMode) {
                 "gool" -> "Gool"
+                "wg" -> "WireGuard"
                 "mim" -> "MiM"
                 else -> "MASQUE"
             }
