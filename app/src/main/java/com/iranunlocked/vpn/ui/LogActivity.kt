@@ -121,7 +121,7 @@ class LogActivity : BaseActivity() {
         tabRow.removeAllViews()
         val tabs = listOf(
             "all" to "همه",
-            XRAY to "Xray",
+            XRAY to "V2Ray",
             OPENVPN to "OpenVPN",
             PSIPHON to "Psiphon",
             AETHER to "Aether",
