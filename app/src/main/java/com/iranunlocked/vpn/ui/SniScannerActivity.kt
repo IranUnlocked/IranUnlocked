@@ -110,6 +110,58 @@ class SniScannerActivity : BaseActivity() {
         }
         box.addView(rangeInfo)
 
+        // ---- CDN IP preset buttons ----
+        box.addView(TextView(this).apply {
+            text = "تولید IP از رنج CDN خاص:"
+            textSize = 11f
+            setTextColor(0xFF888888.toInt())
+            setPadding(0, 0, 0, dp(2f))
+        })
+
+        fun genAndAppendIps(ranges: Array<String>, label: String) {
+            val count = ipCount.coerceAtMost(100)
+            val rng = java.util.Random()
+            val ips = mutableSetOf<String>()
+            var tries = 0
+            while (ips.size < count && tries < count * 10) {
+                tries++
+                val r = ranges[rng.nextInt(ranges.size)]
+                val ip = randomIpFromCidr(r, rng)
+                if (ip != null) ips.add(ip)
+            }
+            val current = store.psiphonCdnEdgeIps.trim()
+            val existing = current.split(Regex("[,\\s]+")).filter { it.isNotBlank() }.toSet()
+            val newIps = ips.filter { it !in existing }
+            store.psiphonCdnEdgeIps = if (current.isBlank()) newIps.joinToString(", ")
+                else current + ", " + newIps.joinToString(", ")
+            Toast.makeText(this, "$label: ${newIps.size} IP اضافه شد", Toast.LENGTH_SHORT).show()
+        }
+
+        fun cdnIpBtn(label: String, ranges: Array<String>): Button = Button(this).apply {
+            text = label; textSize = 10f
+            typeface = Ui.bold(this@SniScannerActivity)
+            setOnClickListener { genAndAppendIps(ranges, label) }
+        }
+        val ipLp = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(3f) } }
+
+        val ipRow1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setPadding(0, dp(2f), 0, 0)
+        }
+        ipRow1.addView(cdnIpBtn("Cloudflare", CDN_IP_CLOUDFLARE), ipLp())
+        ipRow1.addView(cdnIpBtn("Akamai", CDN_IP_AKAMAI), ipLp())
+        ipRow1.addView(cdnIpBtn("Fastly", CDN_IP_FASTLY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(ipRow1)
+
+        val ipRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setPadding(0, dp(2f), 0, dp(8f))
+        }
+        ipRow2.addView(cdnIpBtn("Amazon CF", CDN_IP_AMAZON), ipLp())
+        ipRow2.addView(cdnIpBtn("Gcore", CDN_IP_GCORE), ipLp())
+        ipRow2.addView(cdnIpBtn("Azure", CDN_IP_AZURE), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(ipRow2)
+
         // ---- SNI Hostnames ----
         val sniLabel = TextView(this).apply {
             setText(R.string.sni_scanner_sni_label)
@@ -630,23 +682,34 @@ class SniScannerActivity : BaseActivity() {
             "googlevideo.com\ngoogle.com\nyoutube.com\n" +
             "ggpht.com\ngoogleusercontent.com"
 
-        /** Known CDN CIDR ranges — IPs are generated randomly from these */
-        private val CDN_RANGES = arrayOf(
-            // Cloudflare
-            "104.16.0.0/14",   "104.20.0.0/16",  "104.21.0.0/16",
-            "104.22.0.0/16",   "104.24.0.0/14",
-            "172.67.0.0/16",   "141.101.64.0/18", "162.159.128.0/17",
+        // ---- Per-CDN IP ranges ----
+        private val CDN_IP_CLOUDFLARE = arrayOf(
+            "104.16.0.0/14", "104.20.0.0/16", "104.21.0.0/16",
+            "104.22.0.0/16", "104.24.0.0/14",
+            "172.67.0.0/16", "141.101.64.0/18", "162.159.128.0/17",
             "198.41.128.0/17", "190.93.240.0/20", "188.114.96.0/20",
-            "197.234.240.0/22","108.162.192.0/18", "131.0.72.0/22",
-            // Fastly
-            "151.101.0.0/16",  "199.232.0.0/16",
-            // Akamai
-            "23.32.0.0/11",    "104.64.0.0/10",
-            // Gcore
-            "92.223.64.0/22",  "92.38.128.0/18",
-            // Amazon CloudFront
-            "13.32.0.0/15",    "13.224.0.0/14",   "52.84.0.0/15",
-            "54.230.0.0/16",   "54.192.0.0/16",
+            "197.234.240.0/22", "108.162.192.0/18", "131.0.72.0/22"
         )
+        private val CDN_IP_FASTLY = arrayOf(
+            "151.101.0.0/16", "199.232.0.0/16", "151.101.64.0/18"
+        )
+        private val CDN_IP_AKAMAI = arrayOf(
+            "23.32.0.0/11", "104.64.0.0/10", "95.100.0.0/15",
+            "184.24.0.0/13", "2.16.0.0/13"
+        )
+        private val CDN_IP_GCORE = arrayOf(
+            "92.223.64.0/22", "92.38.128.0/18"
+        )
+        private val CDN_IP_AMAZON = arrayOf(
+            "13.32.0.0/15", "13.224.0.0/14", "52.84.0.0/15",
+            "54.230.0.0/16", "54.192.0.0/16", "99.84.0.0/16"
+        )
+        private val CDN_IP_AZURE = arrayOf(
+            "13.107.42.0/24", "13.107.213.0/24", "150.171.40.0/24",
+            "204.79.197.0/24", "20.60.0.0/16"
+        )
+
+        /** All CDN CIDR ranges combined */
+        private val CDN_RANGES = CDN_IP_CLOUDFLARE + CDN_IP_FASTLY + CDN_IP_AKAMAI + CDN_IP_GCORE + CDN_IP_AMAZON
     }
 }
