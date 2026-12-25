@@ -901,10 +901,10 @@ async function checkUpdateFromAbout() {
   result.textContent = '';
   try {
     const r = await window.go.main.App.CheckForUpdate();
-    if (r.has_update) {
+    if (r.hasUpdate) {
       result.innerHTML = '✅ نسخه جدید: <b>' + r.latest + '</b>';
-      if (r.download_url) {
-        result.innerHTML += '<br><a href="#" onclick="window.runtime.BrowserOpenURL(appCtx,\'' + r.download_url + '\');return false;" style="color:#29b6f6;">دانلود</a>';
+      if (r.downloadURL) {
+        result.innerHTML += '<br><a href="#" onclick="window.runtime.BrowserOpenURL(appCtx,\'' + r.downloadURL + '\');return false;" style="color:#29b6f6;">دانلود</a>';
       }
     } else {
       result.textContent = '✅ شما آخرین نسخه را دارید.';
