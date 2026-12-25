@@ -27,17 +27,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.find.outputs.run_id }}
         run: |
+          set -euo pipefail
           mkdir -p release
-          # List actual artifact names from the run
           echo "Available artifacts:"
           gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name'
-          # Download each APK artifact (name includes .apk suffix)
-          for name in $(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name' | grep -i iranunlocked | grep -v openvpn); do
+          # Download each IranUnlocked APK artifact
+          gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts" \
+            --jq '.artifacts[].name' | grep -i 'iranunlocked' | while IFS= read -r name; do
             echo "Downloading: $name"
             gh run download "$RUN_ID" -n "$name" -D "tmp-dl" || true
           done
           find tmp-dl -name '*.apk' -exec cp {} release/ \; 2>/dev/null || true
+          echo "Release contents:"
           ls -la release/
+          if [ -z "$(ls release/*.apk 2>/dev/null)" ]; then
+            echo "ERROR: No APK files found!"
+            echo "tmp-dl structure:"
+            find tmp-dl -type f 2>/dev/null || true
+            exit 1
+          fi
 
       - name: Determine version tag
         id: version
