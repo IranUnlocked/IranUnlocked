@@ -906,7 +906,7 @@ class MainActivity : BaseActivity() {
                 if (lastIpFetchState != VpnState.Status.CONNECTED) {
                     lastIpFetchState = null
                     ipInfoText.text = "⏳"
-                    connectedIpRetries = 0
+                    ipRetryCount = 0
                     main.removeCallbacksAndMessages("ipfetch")
                     main.postDelayed({ lastIpFetchState = null; fetchIpInfo() }, 6000)
                 }
