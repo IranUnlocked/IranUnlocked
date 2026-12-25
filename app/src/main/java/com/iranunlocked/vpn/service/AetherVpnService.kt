@@ -112,15 +112,31 @@ class AetherVpnService : VpnService() {
                 val reader = BufferedReader(InputStreamReader(proc.inputStream))
                 var socksReady = false
 
-                // Fallback: if no SOCKS-ready line after 20s of process running, try anyway
+                // Poll: check if SOCKS port is actually listening every 3s
                 Thread({
-                    try { Thread.sleep(20_000) } catch (_: InterruptedException) { return@Thread }
-                    if (!socksReady && !stopping && proc.isAlive) {
-                        log("⏱ Fallback: 20s timeout — attempting VPN establish without explicit SOCKS ready signal")
-                        socksReady = true
-                        Thread({ establishVpn(store) }, "aether-vpn-fallback").start()
+                    for (attempt in 1..60) {  // up to 3 minutes
+                        try { Thread.sleep(3_000) } catch (_: InterruptedException) { return@Thread }
+                        if (socksReady || stopping || !proc.isAlive) return@Thread
+                        try {
+                            java.net.Socket().use { s ->
+                                s.connect(java.net.InetSocketAddress(SOCKS_HOST, SOCKS_PORT), 1000)
+                            }
+                            // Port is open!
+                            if (!socksReady) {
+                                log("✅ SOCKS port $SOCKS_PORT is listening (detected by poll, attempt=$attempt)")
+                                socksReady = true
+                                Thread({ establishVpn(store) }, "aether-vpn-poll").start()
+                            }
+                            return@Thread
+                        } catch (_: Exception) {
+                            if (attempt % 10 == 0) log("⏳ Waiting for SOCKS port... attempt=$attempt")
+                        }
                     }
-                }, "aether-fallback-timer").apply { isDaemon = true; start() }
+                    if (!socksReady && !stopping) {
+                        log("❌ SOCKS port never opened after 3 min")
+                        logErr("Aether: SOCKS proxy never started")
+                    }
+                }, "aether-socks-poll").apply { isDaemon = true; start() }
 
                 var probeCount = 0
                 while (!stopping) {
