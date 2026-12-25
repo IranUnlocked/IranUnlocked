@@ -80,8 +80,14 @@ object Tunnel {
         try { ctx.startService(Intent(ctx, cls).setAction(action)) } catch (_: Exception) { }
     }
 
-    /** Per-app VPN rules shared by both engines. */
-    fun applyPerApp(builder: VpnService.Builder, ctx: Context) {
+    /**
+     * Per-app VPN rules.
+     * @param excludeSelf  true for engines that do NOT protect their own sockets
+     *   (V2Ray, Aether, Psiphon — they rely on the app being excluded from VPN).
+     *   false for OpenVPN, which protects sockets via PROTECTFD — so the app
+     *   stays INSIDE the VPN and normal HTTP requests go through the tunnel.
+     */
+    fun applyPerApp(builder: VpnService.Builder, ctx: Context, excludeSelf: Boolean = true) {
         val store = Store.get(ctx)
         val self = ctx.packageName
         val apps = store.perAppList - self
@@ -90,11 +96,12 @@ object Tunnel {
                 try { builder.addAllowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { }
             }
             store.perAppMode == "bypass" -> {
-                builder.addDisallowedApplication(self)
+                if (excludeSelf) builder.addDisallowedApplication(self)
                 apps.forEach { try { builder.addDisallowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { } }
             }
-            // our own traffic (the cores themselves, sub updates) never goes back into the tunnel
-            else -> builder.addDisallowedApplication(self)
+            else -> {
+                if (excludeSelf) builder.addDisallowedApplication(self)
+            }
         }
     }
 }
