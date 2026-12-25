@@ -72,6 +72,17 @@ class AetherVpnService : VpnService() {
 
         worker.execute {
             try {
+                // 0. Clean up any leftover Aether process from previous run
+                if (aetherProcess?.isAlive == true) {
+                    log("Killing leftover Aether process...")
+                    aetherProcess?.destroyForcibly()
+                    aetherProcess?.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+                    aetherProcess = null
+                }
+                try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+                killPort(SOCKS_PORT)
+                closeTun()
+
                 // 1. Find the Aether binary (bundled as libaether.so)
                 val binary = findAetherBinary()
                 if (binary == null) {
@@ -403,18 +414,34 @@ class AetherVpnService : VpnService() {
         worker.execute {
             // Stop Xray bridge
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
-            // Stop Aether subprocess
+            // Stop Aether subprocess forcibly
             if (tunnelStarted.getAndSet(false)) {
                 try {
-                    aetherProcess?.destroy()
-                    aetherProcess?.waitFor()
+                    aetherProcess?.destroyForcibly()
+                    aetherProcess?.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
                 } catch (_: Exception) {}
                 aetherProcess = null
             }
+            // Kill anything still using SOCKS port
+            killPort(SOCKS_PORT)
             closeTun()
             VpnState.set(VpnState.Status.STOPPED)
             main.post { stopForegroundCompat(); stopSelf() }
         }
+    }
+
+    /** Kill any process still bound to the given port */
+    private fun killPort(port: Int) {
+        try {
+            val proc = Runtime.getRuntime().exec(arrayOf("sh", "-c", "fuser ${port}/tcp 2>/dev/null"))
+            val pids = proc.inputStream.bufferedReader().readText().trim()
+            proc.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+            if (pids.isNotEmpty()) {
+                log("Killing leftover processes on port $port: $pids")
+                Runtime.getRuntime().exec(arrayOf("sh", "-c", "kill -9 $pids")).waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+                Thread.sleep(500) // give OS time to release
+            }
+        } catch (_: Exception) {}
     }
 
     private fun closeTun() {
@@ -429,9 +456,13 @@ class AetherVpnService : VpnService() {
         worker.execute {
             try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
             if (tunnelStarted.getAndSet(false)) {
-                try { aetherProcess?.destroyForcibly() } catch (_: Exception) {}
+                try {
+                    aetherProcess?.destroyForcibly()
+                    aetherProcess?.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (_: Exception) {}
                 aetherProcess = null
             }
+            killPort(SOCKS_PORT)
             closeTun()
         }
         worker.shutdown()
