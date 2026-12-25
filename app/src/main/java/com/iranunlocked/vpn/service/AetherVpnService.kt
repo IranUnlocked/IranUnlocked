@@ -68,6 +68,7 @@ class AetherVpnService : VpnService() {
     // ---------------------------------------------------------------- tunnel lifecycle
 
     private fun startTunnel() {
+        running = true  // ensure running=true even if onCreate didn't re-run
         val store = Store.get(this)
         goForeground("Aether", connected = false)
         VpnState.set(VpnState.Status.CONNECTING, "Aether")

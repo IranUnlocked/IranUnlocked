@@ -67,6 +67,7 @@ class PsiphonVpnService : VpnService() {
     // ---------------------------------------------------------------- tunnel lifecycle
 
     private fun startTunnel() {
+        running = true  // ensure running=true even if onCreate didn't re-run
         val store = Store.get(this)
         goForeground("Psiphon", connected = false)
         VpnState.set(VpnState.Status.CONNECTING, "Psiphon")

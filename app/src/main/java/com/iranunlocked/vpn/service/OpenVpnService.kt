@@ -78,6 +78,7 @@ class OpenVpnService : VpnService() {
     }
 
     private fun startVpn() {
+        running = true  // ensure running=true even if onCreate didn't re-run
         val store = Store.get(this)
         val p = store.profiles().firstOrNull { it.id == store.selectedIdFor("openvpn") }
         goForeground(p?.name ?: "", connected = false)

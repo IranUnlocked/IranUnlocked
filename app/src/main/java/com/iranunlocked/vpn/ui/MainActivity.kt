@@ -1169,11 +1169,20 @@ class MainActivity : BaseActivity() {
             // - V2Ray/Aether/Psiphon: app is OUTSIDE VPN, use SOCKS proxy on localhost
             val port = VpnState.socksPort
             if (port > 0) {
-                // Engine has a SOCKS port → app is excluded from VPN → use SOCKS
+                // Engine has a SOCKS port → app is excluded from VPN
+                // Strategy 1: Use VPN network binding (most reliable)
+                val vpnNet = findVpnNetwork()
+                if (vpnNet != null) {
+                    android.util.Log.d(tag, "Trying VPN network binding (app excluded, port=$port)")
+                    val netResult = fetchIpViaNetwork(vpnNet, timeout)
+                    if (netResult != null) return netResult
+                    android.util.Log.w(tag, "VPN network binding failed, trying SOCKS")
+                }
+                // Strategy 2: Raw SOCKS proxy
                 android.util.Log.d(tag, "Using SOCKS proxy on port $port")
                 val proxyResult = fetchIpThroughSocks(port, timeout)
                 if (proxyResult != null) return proxyResult
-                android.util.Log.w(tag, "SOCKS proxy fetch failed")
+                android.util.Log.w(tag, "SOCKS proxy fetch also failed")
             } else {
                 // No SOCKS port (OpenVPN) → app is inside VPN → direct HTTP works
                 android.util.Log.d(tag, "No SOCKS port, using direct HTTP (app inside VPN)")

@@ -48,6 +48,7 @@ class XrayVpnService : VpnService() {
     }
 
     private fun startVpn() {
+        running = true  // ensure running=true even if onCreate didn't re-run
         val store = Store.get(this)
         val profile = store.profile(store.selectedId)
         // must call startForeground() quickly after startForegroundService(), even on failure
