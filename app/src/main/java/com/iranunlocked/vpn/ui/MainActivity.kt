@@ -924,9 +924,10 @@ class MainActivity : BaseActivity() {
                 connectButton.state = ConnectButton.State.ON
                 statusText.setText(R.string.connected)
                 statusText.setTextColor(getColor(R.color.good))
-                // delay IP fetch so tunnel is established
+                // delay IP fetch so tunnel is fully established
                 lastIpFetchState = null
-                main.postDelayed({ fetchIpInfo() }, 2000)
+                ipInfoText.text = "⏳"
+                main.postDelayed({ lastIpFetchState = null; fetchIpInfo() }, 4000)
             }
             VpnState.Status.CONNECTING -> {
                 connectButton.state = ConnectButton.State.CONNECTING
@@ -949,7 +950,8 @@ class MainActivity : BaseActivity() {
             statusDetailText.visibility = View.GONE
         }
 
-        fetchIpInfo()
+        // fetch IP only for STOPPED state; CONNECTED uses delayed fetch above
+        if (VpnState.status == VpnState.Status.STOPPED) fetchIpInfo()
 
         val err = VpnState.lastError
         if (VpnState.status == VpnState.Status.STOPPED && err != null) {
@@ -1128,17 +1130,30 @@ class MainActivity : BaseActivity() {
 
     private var lastIpFetchState: VpnState.Status? = null
 
+    private var lastDisconnectedIp: String? = null
+    private var connectedIpRetries = 0
+
     private fun fetchIpInfo() {
         val current = VpnState.status
         if (current == VpnState.Status.CONNECTING) return
         if (current == lastIpFetchState) return
         lastIpFetchState = current
+        if (current == VpnState.Status.CONNECTED) connectedIpRetries = 0
         ipInfoText.text = "⏳"
         Thread {
             try {
                 val result = tryIpApis()
                 runOnUiThread {
                     if (result != null) {
+                        val ip = result.second
+                        // If connected but still showing old IP, retry (tunnel not ready yet)
+                        if (current == VpnState.Status.CONNECTED && ip == lastDisconnectedIp && connectedIpRetries < 3) {
+                            connectedIpRetries++
+                            lastIpFetchState = null
+                            main.postDelayed({ fetchIpInfo() }, 3000)
+                            return@runOnUiThread
+                        }
+                        if (current == VpnState.Status.STOPPED) lastDisconnectedIp = ip
                         val flag = Ui.flagEmoji(result.first)
                         ipInfoText.text = "$flag  ${result.second}  (${result.third})"
                     } else {
