@@ -86,12 +86,20 @@ class AetherVpnService : VpnService() {
                 val cmd = buildCommand(binary, store)
                 log("Command: ${cmd.joinToString(" ")}")
 
-                // 3. Start Aether subprocess
+                // 3. Prepare persistent data directory for WARP identity
+                val aetherDataDir = File(filesDir, "aether-data").apply { mkdirs() }
+                log("Aether data dir: ${aetherDataDir.absolutePath}")
+
+                // 4. Start Aether subprocess
                 log("Starting Aether subprocess...")
                 val pb = ProcessBuilder(cmd)
                     .redirectErrorStream(true)
-                pb.environment()["HOME"] = filesDir.absolutePath
+                    .directory(aetherDataDir)
+                pb.environment()["HOME"] = aetherDataDir.absolutePath
+                pb.environment()["XDG_DATA_HOME"] = aetherDataDir.absolutePath
+                pb.environment()["XDG_CONFIG_HOME"] = aetherDataDir.absolutePath
                 // Non-interactive mode — skip prompts
+                pb.environment()["AETHER_PROTOCOL"] = store.aetherMode
                 pb.environment()["AETHER_SCAN"] = store.aetherScanMode
                 val proc = pb.start()
                 aetherProcess = proc
@@ -165,6 +173,11 @@ class AetherVpnService : VpnService() {
     private fun buildCommand(binary: File, store: Store): List<String> {
         val cmd = mutableListOf(binary.absolutePath)
 
+        // Point to persistent config/identity directory
+        val aetherDataDir = File(filesDir, "aether-data")
+        cmd.add("--config")
+        cmd.add(File(aetherDataDir, "aether.toml").absolutePath)
+
         when (store.aetherMode) {
             "gool" -> cmd.add("--gool")
             "mim" -> cmd.add("--mim")
@@ -203,9 +216,12 @@ class AetherVpnService : VpnService() {
      */
     private fun isProxyReady(line: String): Boolean {
         val l = line.lowercase()
-        return l.contains("socks") && (l.contains("listening") || l.contains("ready") || l.contains("1819")) ||
+        return l.contains("socks") && (l.contains("listening") || l.contains("ready") || l.contains("started") || l.contains("1819")) ||
             l.contains("proxy ready") ||
-            l.contains("serving") && l.contains("1819")
+            l.contains("serving") && l.contains("1819") ||
+            l.contains("bind") && l.contains("1819") ||
+            l.contains("listening on") ||
+            l.contains("started successfully")
     }
 
     private fun handleOutput(line: String) {
