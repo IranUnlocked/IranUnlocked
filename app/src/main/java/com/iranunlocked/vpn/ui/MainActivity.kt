@@ -1252,24 +1252,60 @@ class MainActivity : BaseActivity() {
     /** Fallback: fetch IP through SOCKS proxy on localhost */
     private fun fetchIpThroughSocks(port: Int, timeout: Int): Triple<String, String, String>? {
         val tag = "IpCheck"
-        android.util.Log.d(tag, "SOCKS fallback on port $port")
-        val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
-        val urls = listOf(
-            "http://ip-api.com/json/?fields=query,countryCode,country",
-            "http://ipinfo.io/json",
+        android.util.Log.d(tag, "SOCKS fetch on 127.0.0.1:$port")
+        // Use raw socket through SOCKS to avoid DNS/HTTPS issues when app is excluded from VPN
+        // ip-api.com resolves to 208.95.112.1 — plain HTTP, no SSL needed
+        val hosts = listOf(
+            Triple("208.95.112.1", "ip-api.com", "/json/?fields=query,countryCode,country"),
+            Triple("34.117.59.81", "ipinfo.io", "/json"),
         )
-        for (url in urls) {
+        for ((ip, host, path) in hosts) {
             try {
-                val conn = java.net.URL(url).openConnection(proxy) as java.net.HttpURLConnection
-                conn.connectTimeout = timeout
-                conn.readTimeout = timeout
-                conn.setRequestProperty("User-Agent", "curl/7.0")
-                val body = conn.inputStream.bufferedReader().readText()
-                conn.disconnect()
-                val parsed = parseIpResponse(url, body)
-                if (parsed != null) return parsed
+                val sock = java.net.Socket()
+                sock.connect(java.net.InetSocketAddress("127.0.0.1", port), timeout)
+                sock.soTimeout = timeout
+
+                // SOCKS5 handshake
+                val out = sock.getOutputStream()
+                val inp = sock.getInputStream()
+                out.write(byteArrayOf(0x05, 0x01, 0x00))  // SOCKS5, 1 method, no auth
+                out.flush()
+                val authResp = ByteArray(2)
+                inp.read(authResp)
+                if (authResp[0] != 0x05.toByte() || authResp[1] != 0x00.toByte()) {
+                    android.util.Log.w(tag, "SOCKS5 auth failed for $host")
+                    sock.close(); continue
+                }
+
+                // Connect to target IP:80
+                val ipBytes = java.net.InetAddress.getByName(ip).address
+                out.write(byteArrayOf(0x05, 0x01, 0x00, 0x01))  // CONNECT, IPv4
+                out.write(ipBytes)
+                out.write(byteArrayOf(0x00, 0x50))  // port 80
+                out.flush()
+                val connResp = ByteArray(10)
+                inp.read(connResp)
+                if (connResp[1] != 0x00.toByte()) {
+                    android.util.Log.w(tag, "SOCKS5 connect failed for $host: ${connResp[1]}")
+                    sock.close(); continue
+                }
+
+                // Send HTTP request
+                val req = "GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: curl/7.0\r\nConnection: close\r\n\r\n"
+                out.write(req.toByteArray())
+                out.flush()
+                val response = inp.bufferedReader().readText()
+                sock.close()
+
+                // Extract body after headers
+                val body = response.substringAfter("\r\n\r\n", "").trim()
+                if (body.isNotEmpty()) {
+                    android.util.Log.d(tag, "SOCKS got response from $host: ${body.take(100)}")
+                    val parsed = parseIpResponse("http://$host$path", body)
+                    if (parsed != null) return parsed
+                }
             } catch (e: Exception) {
-                android.util.Log.w(tag, "SOCKS failed $url: ${e.javaClass.simpleName}: ${e.message}")
+                android.util.Log.w(tag, "SOCKS raw failed $host: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
         return null
