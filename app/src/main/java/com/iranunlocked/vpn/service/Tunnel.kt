@@ -33,15 +33,16 @@ object Tunnel {
                     waited += 200
                 }
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    launchEngine(ctx, store, p)
+                    launchEngine(ctx, store)
                 }
             }.start()
         } else {
-            launchEngine(ctx, store, p)
+            launchEngine(ctx, store)
         }
     }
 
-    private fun launchEngine(ctx: Context, store: Store, p: com.iranunlocked.vpn.data.ServerProfile?) {
+    private fun launchEngine(ctx: Context, store: Store) {
+        val p = store.profile(store.selectedId)
         when {
             store.engine == "aether" -> {
                 launch(ctx, Intent(ctx, AetherVpnService::class.java).setAction(AetherVpnService.ACTION_START))
