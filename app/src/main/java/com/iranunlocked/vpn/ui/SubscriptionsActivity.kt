@@ -63,11 +63,11 @@ class SubscriptionsActivity : BaseActivity() {
 
         // ---- V2Ray section ----
         container.addView(sectionLabel(R.string.sect_v2ray))
+        container.addView(updateButton(R.string.update_v2ray) { updateEngineSubs("v2ray") })
         container.addView(builtinRow(getString(R.string.default_sub_title), getString(R.string.default_sub_desc), App.DEFAULT_SUB))
         for (s in userSubs.filter { !isOvpnSub(it) }) container.addView(userSubRow(s))
         container.addView(freeSubsLabel())
         for ((name, url) in App.freeSubsList(this)) container.addView(builtinRow(name, hostOf(url), url))
-        container.addView(updateButton(R.string.update_v2ray) { updateEngineSubs("v2ray") })
     }
 
     private fun isOvpnSub(s: Subscription): Boolean =
