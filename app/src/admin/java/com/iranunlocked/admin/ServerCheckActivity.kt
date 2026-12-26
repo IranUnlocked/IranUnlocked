@@ -1,8 +1,12 @@
 package com.iranunlocked.admin
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.Gravity
@@ -24,13 +28,19 @@ import java.net.URLEncoder
 /**
  * Connects briefly to each selected OpenVPN config and flags the ones whose data is exhausted
  * (rejected with an auth / username-password error) so they can be removed from GitHub.
- * Supports selective testing via checkboxes and keeps the screen on during test.
+ *
+ * Improvements:
+ * - Robust tunnel stop: waits up to 25s for STOPPED, with extra 2s cooldown between tests
+ * - Foreground notification keeps Android from killing the process in background
+ * - Percentage-based quick-select buttons (25%, 50%, 75%, 100%)
+ * - Screen + CPU stay on via FLAG_KEEP_SCREEN_ON + PARTIAL_WAKE_LOCK
  */
 class ServerCheckActivity : BaseActivity() {
 
     private lateinit var progress: TextView
     private lateinit var rows: LinearLayout
     private lateinit var selectAllCb: CheckBox
+    private lateinit var selectionContainer: LinearLayout
     private val token by lazy { AdminStore.token(this) }
     private val dead = mutableListOf<String>()
     private val resultViews = mutableMapOf<String, TextView>()
@@ -42,12 +52,19 @@ class ServerCheckActivity : BaseActivity() {
     private var cancelBtn: TextView? = null
 
     private val ALIVE = 0; private val DEAD = 1; private val OTHER = 2
+    private val NOTIF_CHANNEL = "server_check"
+    private val NOTIF_ID = 9910
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (token.isEmpty()) { toast(getString(R.string.admin_need_token)); finish(); return }
         val (scroll, col) = AdminUi.scroll(this)
         val d = resources.displayMetrics.density
+
+        // ── selection controls container ──
+        selectionContainer = LinearLayout(this)
+        selectionContainer.orientation = LinearLayout.VERTICAL
+        col.addView(selectionContainer)
 
         // select all checkbox
         val selRow = LinearLayout(this)
@@ -64,7 +81,28 @@ class ServerCheckActivity : BaseActivity() {
         selLabel.setPadding((8 * d).toInt(), 0, 0, 0)
         selLabel.setOnClickListener { selectAllCb.performClick() }
         selRow.addView(selLabel)
-        col.addView(selRow)
+        selectionContainer.addView(selRow)
+
+        // percentage quick-select buttons row
+        val pctRow = LinearLayout(this)
+        pctRow.orientation = LinearLayout.HORIZONTAL
+        pctRow.gravity = Gravity.CENTER
+        pctRow.setPadding((8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
+        for (pct in listOf(25, 50, 75, 100)) {
+            val btn = TextView(this)
+            btn.text = "$pct%"
+            btn.textSize = 13f; btn.typeface = Ui.bold(this)
+            btn.setTextColor(getColor(R.color.text))
+            btn.setBackgroundResource(R.drawable.bg_card)
+            btn.gravity = Gravity.CENTER
+            btn.setPadding((14 * d).toInt(), (10 * d).toInt(), (14 * d).toInt(), (10 * d).toInt())
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            lp.setMargins((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+            btn.layoutParams = lp
+            btn.setOnClickListener { selectPercentage(pct) }
+            pctRow.addView(btn)
+        }
+        selectionContainer.addView(pctRow)
 
         col.addView(AdminUi.button(this, R.string.admin_check_start) { prepareAndStart() })
 
@@ -77,6 +115,24 @@ class ServerCheckActivity : BaseActivity() {
         col.addView(rows)
         setContentView(screen(R.string.admin_server_check, scroll))
         loadConfigList()
+    }
+
+    private fun selectPercentage(pct: Int) {
+        if (allNames.isEmpty()) return
+        selected.clear()
+        val count = if (pct >= 100) allNames.size else (allNames.size * pct / 100).coerceAtLeast(1)
+        // pick evenly spaced servers for better coverage
+        if (count >= allNames.size) {
+            selected.addAll(allNames)
+        } else {
+            val step = allNames.size.toDouble() / count
+            for (i in 0 until count) {
+                selected.add(allNames[(i * step).toInt()])
+            }
+        }
+        selectAllCb.isChecked = selected.size == allNames.size
+        renderCheckboxes()
+        progress.text = "${selected.size} از ${allNames.size} سرور انتخاب شد ($pct%)"
     }
 
     private fun loadConfigList() {
@@ -161,8 +217,17 @@ class ServerCheckActivity : BaseActivity() {
         // acquire wake lock so CPU stays on even when activity is in background
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IranUnlocked:ServerCheck").apply { acquire(30 * 60 * 1000L) }
-        } catch (_: SecurityException) { /* missing permission — test runs without wake lock */ }
+            wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "IranUnlocked:ServerCheck"
+            ).apply { acquire(60 * 60 * 1000L) } // 1 hour max
+        } catch (_: SecurityException) { }
+
+        // show persistent notification to keep process alive in background
+        showForegroundNotification("تست سلامت شروع شد…")
+
+        // hide selection controls during test
+        selectionContainer.visibility = android.view.View.GONE
 
         // re-render as result list (remove checkboxes)
         rows.removeAllViews(); resultViews.clear()
@@ -176,6 +241,7 @@ class ServerCheckActivity : BaseActivity() {
             val d = resources.displayMetrics.density
             setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
             setBackgroundResource(R.drawable.bg_card)
+            gravity = Gravity.CENTER
             setOnClickListener {
                 cancelled = true
                 this.isEnabled = false
@@ -187,28 +253,32 @@ class ServerCheckActivity : BaseActivity() {
 
         Thread {
             var tested = 0
+            var alive = 0
             try {
                 toTest.forEachIndexed { i, name ->
                     if (cancelled) return@forEachIndexed
                     main.post {
-                        progress.text = "در حال تست ${i + 1} از ${toTest.size}"
+                        progress.text = "در حال تست ${i + 1} از ${toTest.size}  —  ✅$alive  🔑${dead.size}"
                         addResultRow(name)
                     }
+                    updateNotification("تست ${i + 1} از ${toTest.size}  —  ✅$alive  🔑${dead.size}")
                     val verdict = testOne(name)
                     tested = i + 1
-                    if (verdict == DEAD) dead.add(name)
+                    if (verdict == DEAD) dead.add(name) else if (verdict == ALIVE) alive++
                     main.post { resultViews[name]?.text = "$name — ${label(verdict)}" }
                 }
             } catch (e: Exception) {
                 main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
             } finally {
-                wakeLock?.let { if (it.isHeld) it.release() }; wakeLock = null
+                releaseWakeLock()
+                cancelNotification()
                 main.post {
                     running = false
                     cancelBtn?.let { (it.parent as? LinearLayout)?.removeView(it) }; cancelBtn = null
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    val msg = if (cancelled) "لغو شد — $tested از ${toTest.size} تست شد — ${dead.size} خراب"
-                        else "تمام شد — ${dead.size} سرور خراب"
+                    selectionContainer.visibility = android.view.View.VISIBLE
+                    val msg = if (cancelled) "لغو شد — $tested از ${toTest.size} تست شد — ✅$alive  🔑${dead.size}"
+                        else "تمام شد — ✅$alive سالم  —  🔑${dead.size} خراب  —  ⚠️${tested - alive - dead.size} بی‌پاسخ"
                     progress.text = msg
                     if (dead.isNotEmpty()) rows.addView(
                         AdminUi.buttonText(this, getString(R.string.admin_remove_dead, dead.size)) { removeDead() })
@@ -235,6 +305,9 @@ class ServerCheckActivity : BaseActivity() {
 
     /** Connects to one config and classifies it. Blocking — call off the main thread. */
     private fun testOne(name: String): Int {
+        // ensure VPN is fully stopped before starting
+        ensureStopped()
+
         val text = try { com.iranunlocked.vpn.core.CfgCrypt.open(httpGet(ovpnUrl(name))) } catch (_: Exception) { return OTHER }
         if (!OvpnConfig.looksLikeOvpn(text)) return OTHER
         val p = OvpnConfig.toProfile(text, name)
@@ -242,15 +315,20 @@ class ServerCheckActivity : BaseActivity() {
         OvpnConfig.save(this, p.id, text)
         store.saveProfiles(store.profiles() + p)
         store.selectedId = p.id
+
+        // reset last error before connecting
+        VpnState.lastError = null
+
         var verdict = OTHER
         try {
             Tunnel.start(this)
-            // wait until it starts connecting (leaves STOPPED), up to 6s
+            // wait until it starts connecting (leaves STOPPED), up to 8s
             var w = 0
-            while (VpnState.status == VpnState.Status.STOPPED && w < 15) { Thread.sleep(400); w++ }
-            // then wait for a result, up to 16s
-            val deadline = System.currentTimeMillis() + 16_000
+            while (VpnState.status == VpnState.Status.STOPPED && w < 20) { Thread.sleep(400); w++ }
+            // then wait for a result, up to 20s
+            val deadline = System.currentTimeMillis() + 20_000
             while (System.currentTimeMillis() < deadline) {
+                if (cancelled) break
                 when (VpnState.status) {
                     VpnState.Status.CONNECTED -> { verdict = ALIVE; break }
                     VpnState.Status.STOPPED -> { verdict = if (isAuth(VpnState.lastError)) DEAD else OTHER; break }
@@ -260,8 +338,11 @@ class ServerCheckActivity : BaseActivity() {
             }
         } finally {
             Tunnel.stop(this)
+            // wait up to 25s for full stop
             var w = 0
-            while (VpnState.status != VpnState.Status.STOPPED && w < 20) { Thread.sleep(300); w++ }
+            while (VpnState.status != VpnState.Status.STOPPED && w < 50) { Thread.sleep(500); w++ }
+            // extra cooldown to let VPN interface fully release
+            Thread.sleep(2000)
             OvpnConfig.delete(this, p.id)
             store.saveProfiles(store.profiles().filter { it.id != p.id })
             store.selectedId = null
@@ -269,11 +350,58 @@ class ServerCheckActivity : BaseActivity() {
         return verdict
     }
 
+    /** Make absolutely sure VPN is stopped before starting next test */
+    private fun ensureStopped() {
+        if (VpnState.status != VpnState.Status.STOPPED) {
+            Tunnel.stop(this)
+            var w = 0
+            while (VpnState.status != VpnState.Status.STOPPED && w < 50) { Thread.sleep(500); w++ }
+            Thread.sleep(1000)
+        }
+    }
+
     private fun isAuth(err: String?): Boolean {
         if (err == null) return false
         if (err == getString(R.string.ovpn_auth_failed)) return true
         val e = err.lowercase()
         return e.contains("auth") || e.contains("verification") || err.contains("رمز") || err.contains("کاربری")
+    }
+
+    // ── Notification helpers ──
+
+    private fun showForegroundNotification(text: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel(NOTIF_CHANNEL, "تست سلامت سرور", NotificationManager.IMPORTANCE_LOW)
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
+        }
+        val n = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, NOTIF_CHANNEL)
+        } else {
+            @Suppress("DEPRECATION") Notification.Builder(this)
+        }
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("تست سلامت سرورها")
+            .setContentText(text)
+            .setOngoing(true)
+            .build()
+        nm.notify(NOTIF_ID, n)
+    }
+
+    private fun updateNotification(text: String) {
+        try { showForegroundNotification(text) } catch (_: Exception) { }
+    }
+
+    private fun cancelNotification() {
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIF_ID)
+        } catch (_: Exception) { }
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }; wakeLock = null
     }
 
     private fun removeDead() {
@@ -299,7 +427,8 @@ class ServerCheckActivity : BaseActivity() {
 
     override fun onDestroy() {
         cancelled = true
-        wakeLock?.let { if (it.isHeld) it.release() }; wakeLock = null
+        releaseWakeLock()
+        cancelNotification()
         super.onDestroy()
     }
 
