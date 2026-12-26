@@ -376,16 +376,15 @@ class ServerCheckActivity : BaseActivity() {
             ch.setShowBadge(false)
             nm.createNotificationChannel(ch)
         }
-        val n = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, NOTIF_CHANNEL)
         } else {
             @Suppress("DEPRECATION") Notification.Builder(this)
         }
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("تست سلامت سرورها")
-            .setContentText(text)
-            .setOngoing(true)
-            .build()
+        builder.setSmallIcon(R.drawable.ic_shield_check)
+        builder.setContentText(text)
+        builder.setOngoing(true)
+        val n = builder.build()
         nm.notify(NOTIF_ID, n)
     }
 

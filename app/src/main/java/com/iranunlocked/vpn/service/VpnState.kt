@@ -15,7 +15,7 @@ object VpnState {
     @Volatile var connectedAt: Long = 0
         private set
     @Volatile var lastError: String? = null
-        private set
+        internal set
     /** Detail line shown under "در حال اتصال" (e.g. which CDN/IP is being tried). */
     @Volatile var statusDetail: String? = null
         private set
