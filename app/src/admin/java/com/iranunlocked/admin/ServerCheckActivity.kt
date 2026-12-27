@@ -1,10 +1,8 @@
 package com.iranunlocked.admin
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -53,8 +51,6 @@ class ServerCheckActivity : BaseActivity() {
     private var cancelBtn: TextView? = null
 
     private val ALIVE = 0; private val DEAD = 1; private val OTHER = 2
-    private val NOTIF_CHANNEL = "server_check"
-    private val NOTIF_ID = 9910
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -370,10 +366,8 @@ class ServerCheckActivity : BaseActivity() {
     private fun isAuth(err: String?): Boolean {
         if (err == null) return false
         if (err == getString(R.string.ovpn_auth_failed)) return true
-        if (err == getString(R.string.ovpn_server_not_working)) return true
         val e = err.lowercase()
         return e.contains("auth") || e.contains("verification") || err.contains("رمز") || err.contains("کاربری")
-            || err.contains("کار نمی") || err.contains("not working")
     }
 
     /** Re-run health check on a specific list of servers */
@@ -431,25 +425,19 @@ class ServerCheckActivity : BaseActivity() {
         }.start()
     }
 
-    // ── Notification helpers ──
+    // ── Foreground Service helpers ──
 
     private fun showForegroundNotification(text: String) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(NOTIF_CHANNEL, "تست سلامت سرور", NotificationManager.IMPORTANCE_LOW)
-            ch.setShowBadge(false)
-            nm.createNotificationChannel(ch)
+        try {
+            val intent = Intent(this, HealthCheckService::class.java).putExtra("text", text)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (e: Exception) {
+            Log.w("ServerCheck", "Failed to start foreground service", e)
         }
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, NOTIF_CHANNEL)
-        } else {
-            @Suppress("DEPRECATION") Notification.Builder(this)
-        }
-        builder.setSmallIcon(R.drawable.ic_shield_check)
-        builder.setContentText(text)
-        builder.setOngoing(true)
-        val n = builder.build()
-        nm.notify(NOTIF_ID, n)
     }
 
     private fun updateNotification(text: String) {
@@ -457,10 +445,7 @@ class ServerCheckActivity : BaseActivity() {
     }
 
     private fun cancelNotification() {
-        try {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.cancel(NOTIF_ID)
-        } catch (_: Exception) { }
+        try { stopService(Intent(this, HealthCheckService::class.java)) } catch (_: Exception) { }
     }
 
     private fun releaseWakeLock() {
