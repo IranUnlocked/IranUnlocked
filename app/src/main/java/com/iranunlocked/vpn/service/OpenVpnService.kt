@@ -418,6 +418,13 @@ class OpenVpnService : VpnService() {
         if (stopping) return
         val store = Store.get(this)
         val dead = profile ?: run { fail(err); return }
+        // admin health-check: don't auto-remove — just stop with the real auth error
+        // so ServerCheckActivity.testOne() can detect it
+        if (dead.subscriptionId == "admincheck") {
+            Log.i(TAG, "admin check: auth failed for ${dead.name}")
+            stopVpn(err)
+            return
+        }
         // silently remove the dead profile and its config file
         OvpnConfig.delete(this, dead.id)
         store.saveProfiles(store.profiles().filter { it.id != dead.id })
