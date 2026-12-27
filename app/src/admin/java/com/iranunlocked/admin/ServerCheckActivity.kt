@@ -43,6 +43,7 @@ class ServerCheckActivity : BaseActivity() {
     private lateinit var selectionContainer: LinearLayout
     private val token by lazy { AdminStore.token(this) }
     private val dead = mutableListOf<String>()
+    private val noResponse = mutableListOf<String>()
     private val resultViews = mutableMapOf<String, TextView>()
     private val selected = linkedSetOf<String>()
     private var allNames = listOf<String>()
@@ -206,7 +207,7 @@ class ServerCheckActivity : BaseActivity() {
     private fun startCheck() {
         running = true
         cancelled = false
-        dead.clear()
+        dead.clear(); noResponse.clear()
         store.autoReconnect = false
         store.killSwitch = false
         store.engine = "openvpn"
@@ -264,7 +265,7 @@ class ServerCheckActivity : BaseActivity() {
                     updateNotification("تست ${i + 1} از ${toTest.size}  —  ✅$alive  🔑${dead.size}")
                     val verdict = testOne(name)
                     tested = i + 1
-                    if (verdict == DEAD) dead.add(name) else if (verdict == ALIVE) alive++
+                    when (verdict) { DEAD -> dead.add(name); OTHER -> noResponse.add(name); ALIVE -> alive++ }
                     main.post { resultViews[name]?.text = "$name — ${label(verdict)}" }
                 }
             } catch (e: Exception) {
@@ -280,8 +281,13 @@ class ServerCheckActivity : BaseActivity() {
                     val msg = if (cancelled) "لغو شد — $tested از ${toTest.size} تست شد — ✅$alive  🔑${dead.size}"
                         else "تمام شد — ✅$alive سالم  —  🔑${dead.size} خراب  —  ⚠️${tested - alive - dead.size} بی‌پاسخ"
                     progress.text = msg
-                    if (dead.isNotEmpty()) rows.addView(
-                        AdminUi.buttonText(this, getString(R.string.admin_remove_dead, dead.size)) { removeDead() })
+                    if (dead.isNotEmpty()) {
+                        rows.addView(AdminUi.buttonText(this, "🗑 حذف ${dead.size} خراب") { removeDead() })
+                        rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${dead.size} خراب") { retestList(dead.toList()) })
+                    }
+                    if (noResponse.isNotEmpty()) {
+                        rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${noResponse.size} بی‌پاسخ") { retestList(noResponse.toList()) })
+                    }
                 }
             }
         }.start()
@@ -368,6 +374,61 @@ class ServerCheckActivity : BaseActivity() {
         val e = err.lowercase()
         return e.contains("auth") || e.contains("verification") || err.contains("رمز") || err.contains("کاربری")
             || err.contains("کار نمی") || err.contains("not working")
+    }
+
+    /** Re-run health check on a specific list of servers */
+    private fun retestList(names: List<String>) {
+        if (running || names.isEmpty()) return
+        running = true; cancelled = false
+        dead.clear(); noResponse.clear()
+        rows.removeAllViews(); resultViews.clear()
+        selectionContainer.visibility = android.view.View.GONE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "IranUnlocked:ServerCheck"
+            ).apply { acquire(60 * 60 * 1000L) }
+        } catch (_: SecurityException) { }
+        showForegroundNotification("بررسی دوباره ${names.size} سرور…")
+        progress.text = "بررسی دوباره ${names.size} سرور…"
+
+        Thread {
+            var tested = 0; var alive = 0
+            try {
+                names.forEachIndexed { i, name ->
+                    if (cancelled) return@forEachIndexed
+                    main.post {
+                        progress.text = "بررسی دوباره ${i + 1} از ${names.size}  —  ✅$alive  🔑${dead.size}"
+                        addResultRow(name)
+                    }
+                    updateNotification("بررسی دوباره ${i + 1} از ${names.size}")
+                    val verdict = testOne(name)
+                    tested = i + 1
+                    when (verdict) { DEAD -> dead.add(name); OTHER -> noResponse.add(name); ALIVE -> alive++ }
+                    main.post { resultViews[name]?.text = "$name — ${label(verdict)}" }
+                }
+            } catch (e: Exception) {
+                main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
+            } finally {
+                releaseWakeLock(); cancelNotification()
+                main.post {
+                    running = false
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    selectionContainer.visibility = android.view.View.VISIBLE
+                    val msg = "تمام شد — ✅$alive سالم  —  🔑${dead.size} خراب  —  ⚠️${noResponse.size} بی‌پاسخ"
+                    progress.text = msg
+                    if (dead.isNotEmpty()) {
+                        rows.addView(AdminUi.buttonText(this, "🗑 حذف ${dead.size} خراب") { removeDead() })
+                        rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${dead.size} خراب") { retestList(dead.toList()) })
+                    }
+                    if (noResponse.isNotEmpty()) {
+                        rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${noResponse.size} بی‌پاسخ") { retestList(noResponse.toList()) })
+                    }
+                }
+            }
+        }.start()
     }
 
     // ── Notification helpers ──
