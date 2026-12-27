@@ -343,7 +343,8 @@ class ServerCheckActivity : BaseActivity() {
             while (VpnState.status != VpnState.Status.STOPPED && w < 50) { Thread.sleep(500); w++ }
             // extra cooldown to let VPN interface fully release
             Thread.sleep(2000)
-            OvpnConfig.delete(this, p.id)
+            // cleanup — profile may already be removed by OpenVpnService.removeAndTryNext()
+            try { OvpnConfig.delete(this, p.id) } catch (_: Exception) {}
             store.saveProfiles(store.profiles().filter { it.id != p.id })
             store.selectedId = null
         }
@@ -363,8 +364,10 @@ class ServerCheckActivity : BaseActivity() {
     private fun isAuth(err: String?): Boolean {
         if (err == null) return false
         if (err == getString(R.string.ovpn_auth_failed)) return true
+        if (err == getString(R.string.ovpn_server_not_working)) return true
         val e = err.lowercase()
         return e.contains("auth") || e.contains("verification") || err.contains("رمز") || err.contains("کاربری")
+            || err.contains("کار نمی") || err.contains("not working")
     }
 
     // ── Notification helpers ──
