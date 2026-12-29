@@ -155,8 +155,10 @@ jobs:
             find core-contents -name 'classes.jar' | while read jar; do
               zip -d "$jar" 'go/Seq*.class' 'go/Universe*.class' 'go/error.class' 2>/dev/null || true
             done
-            # Remove duplicate libgojni.so (already in libv2ray.aar)
-            find core-contents/jni -name 'libgojni.so' -delete 2>/dev/null || true
+            # Rename libgojni.so → libgocore.so (avoid clash with libv2ray.aar's copy)
+            find core-contents/jni -name 'libgojni.so' | while read so; do
+              mv "$so" "$(dirname "$so")/libgocore.so"
+            done
             # Repack
             cd core-contents
             zip -qr /tmp/core-strip/core-stripped.aar .

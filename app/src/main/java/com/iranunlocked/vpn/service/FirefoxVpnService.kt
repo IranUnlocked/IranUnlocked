@@ -566,6 +566,11 @@ class FirefoxVpnService : VpnService() {
     }
 
     companion object {
+        init {
+            // Load the Firefox Go core native library (renamed from libgojni.so
+            // to libgocore.so to avoid clash with libv2ray.aar's Go runtime)
+            try { System.loadLibrary("gocore") } catch (_: UnsatisfiedLinkError) {}
+        }
         private const val TAG = "FirefoxVpnService"
         private const val CHANNEL = "vpn"
         private const val NOTIF_ID = 1
