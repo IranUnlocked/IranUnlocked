@@ -14,11 +14,16 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import android.content.res.Configuration
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.service.VpnState
 import java.util.Locale
 
 class MainActivity : BaseActivity() {
+
+    private fun isDark(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
 
     private lateinit var connectButton: ConnectButton
     private lateinit var ipInfoText: TextView
@@ -515,12 +520,12 @@ class MainActivity : BaseActivity() {
             }
             r.addView(android.widget.TextView(this).apply {
                 text = label; textSize = 13f
-                setTextColor(0xFFCCCCCC.toInt())
+                setTextColor(getColor(R.color.text_secondary))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             r.addView(android.widget.TextView(this).apply {
                 text = value; textSize = 13f
-                setTextColor(0xFF5BA6EE.toInt())
+                setTextColor(if (isDark()) 0xFF5BA6EE.toInt() else 0xFF2563EB.toInt())
             })
             return r
         }
@@ -560,8 +565,12 @@ class MainActivity : BaseActivity() {
             startActivity(android.content.Intent(this, FirefoxServersActivity::class.java))
         })
 
-        panel.addView(row("اکانت فایرفاکس", "👤") {
-            startActivity(android.content.Intent(this, FirefoxLoginActivity::class.java))
+        panel.addView(row("مدیریت اکانت‌ها", "👤") {
+            startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java))
+        })
+
+        panel.addView(row("مصرف داده", "📊") {
+            startActivity(android.content.Intent(this, FirefoxUsageActivity::class.java))
         })
 
         panel.addView(row("تنظیمات بیشتر", "⚙️") {
@@ -581,15 +590,24 @@ class MainActivity : BaseActivity() {
         panel.addView(TextView(this).apply {
             text = "حالت اتصال"
             textSize = 13f
-            setTextColor(0xFF8B949E.toInt())
+            setTextColor(getColor(R.color.text_secondary))
             setPadding(dp(8), dp(4), dp(8), 0)
         })
 
         // ---- Mode tabs row (MASQUE | GOOL | WG | MiM)
+        val dark = isDark()
+        val tabBg = if (dark) 0xFF1A1A2E.toInt() else 0xFFF0F0F5.toInt()
+        val chipBg = if (dark) 0xFF1A1A2E.toInt() else 0xFFE8E8F0.toInt()
+        val selColor = 0xFF6C3AED.toInt()
+        val selText = 0xFFFFFFFF.toInt()
+        val unselText = if (dark) 0xFF888888.toInt() else 0xFF555555.toInt()
+        val chipValText = if (dark) 0xFFFFFFFF.toInt() else 0xFF222222.toInt()
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER
-            setBackgroundColor(0xFF1A1A2E.toInt())
+            val g = android.graphics.drawable.GradientDrawable()
+            g.setColor(tabBg); g.cornerRadius = dp(12).toFloat()
+            background = g
             setPadding(dp(4), dp(6), dp(4), dp(6))
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(4)
@@ -602,12 +620,12 @@ class MainActivity : BaseActivity() {
                 textSize = 11f
                 maxLines = 1
                 setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-                setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF888888.toInt())
+                setTextColor(if (selected) selText else unselText)
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 if (selected) {
                     val bg = android.graphics.drawable.GradientDrawable()
-                    bg.setColor(0xFF6C3AED.toInt())
+                    bg.setColor(selColor)
                     bg.cornerRadius = dp(16).toFloat()
                     background = bg
                 }
@@ -639,7 +657,7 @@ class MainActivity : BaseActivity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = android.view.Gravity.CENTER
                 val bg = android.graphics.drawable.GradientDrawable()
-                bg.setColor(0xFF1A1A2E.toInt())
+                bg.setColor(chipBg)
                 bg.cornerRadius = dp(8).toFloat()
                 background = bg
                 setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -649,14 +667,14 @@ class MainActivity : BaseActivity() {
                 addView(TextView(this@MainActivity).apply {
                     text = title
                     textSize = 9f
-                    setTextColor(0xFF888888.toInt())
+                    setTextColor(unselText)
                     gravity = android.view.Gravity.CENTER
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = value
                     textSize = 12f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setTextColor(0xFFFFFFFF.toInt())
+                    setTextColor(chipValText)
                     gravity = android.view.Gravity.CENTER
                     setPadding(0, dp(2), 0, 0)
                 })

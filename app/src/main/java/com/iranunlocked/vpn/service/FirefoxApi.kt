@@ -215,4 +215,40 @@ object FirefoxApi {
         post("/api/power", JSONObject().put("on", on))
 
     fun restart(): JSONObject? = post("/api/proxy/restart")
+
+    // ---- Data usage ----
+
+    fun usage(): JSONObject? = get("/api/usage")
+
+    fun resetUsage(): JSONObject? = delete("/api/usage")
+
+    // ---- Account ordering ----
+
+    /** Reorder accounts. ids = ordered list of account IDs. */
+    fun orderAccounts(ids: List<String>): JSONObject? {
+        val arr = JSONArray()
+        ids.forEach { arr.put(it) }
+        return post("/api/accounts/order", JSONObject().put("order", arr))
+    }
+
+    // ---- Connections ----
+
+    fun connections(): JSONObject? = get("/api/connections")
+
+    fun clearConnections(): JSONObject? = delete("/api/connections")
+
+    // ---- WARP ----
+
+    fun warpStatus(): JSONObject? = get("/api/warp")
+
+    fun warpTest(): JSONObject? = post("/api/warp/test")
+
+    // ---- Logs ----
+
+    fun logs(): JSONObject? = get("/api/logs")
+
+    // ---- Sign-in again (for re-auth) ----
+
+    fun signInAgain(accountId: String): JSONObject? =
+        post("/api/accounts/$accountId/refresh")
 }
