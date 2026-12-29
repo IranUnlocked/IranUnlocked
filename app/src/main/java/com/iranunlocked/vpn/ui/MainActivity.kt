@@ -374,7 +374,7 @@ class MainActivity : BaseActivity() {
         val restrictRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(3f), 0, dp(3f))
+            setPadding(0, dp(1f), 0, dp(1f))
             setBackgroundColor(if (store.psiphonRestrictionMode) 0x1AFF5722.toInt() else 0)
         }
         restrictRow.addView(TextView(this).apply {
@@ -1078,7 +1078,7 @@ class MainActivity : BaseActivity() {
         val footerDp = if (hasFooterFabs) 44f else 0f       // auto-connect + refresh row
         val panelDp = when {
             isFirefox -> 140f   // 3 tiles row
-            isPsiphon -> 190f   // restriction + proto + beast + CDN + dividers (compact)
+            isPsiphon -> 155f   // restriction + proto + beast + CDN + dividers (compact)
             isAether -> 180f    // mode tabs + chips
             else -> 0f
         }
