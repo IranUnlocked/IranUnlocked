@@ -410,18 +410,17 @@ class MainActivity : BaseActivity() {
         panel.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.divider))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(2f); bottomMargin = dp(2f)
+            topMargin = dp(1f); bottomMargin = dp(1f)
         })
 
-        // ---- Protocol selector
-        panel.addView(quickLabel("پروتکل اتصال"))
-        panel.addView(quickChip(protocolLabel()) { pickPsiphonProtocol() })
+        // ---- Protocol selector (inline label)
+        panel.addView(quickChip("پروتکل اتصال: ${protocolLabel()}") { pickPsiphonProtocol() })
 
         // ---- Beast mode toggle
         val beastRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(3f), 0, dp(3f))
+            setPadding(0, dp(1f), 0, dp(1f))
         }
         beastRow.addView(TextView(this).apply {
             text = getString(R.string.psiphon_beast_mode)
@@ -439,26 +438,13 @@ class MainActivity : BaseActivity() {
         panel.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.divider))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(2f); bottomMargin = dp(2f)
+            topMargin = dp(1f); bottomMargin = dp(1f)
         })
 
-        // ---- CDN Edge IPs
-        panel.addView(quickLabel("آی‌پی‌های CDN"))
+        // ---- CDN Edge IPs (inline label)
         panel.addView(quickChip(
-            if (store.psiphonCdnEdgeIps.isBlank()) "پیش‌فرض" else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} آی‌پی"
+            "آی‌پی‌های CDN: " + (if (store.psiphonCdnEdgeIps.isBlank()) "پیش‌فرض" else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} آی‌پی")
         ) { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) })
-
-        // ---- SNI Scanner
-        panel.addView(View(this).apply {
-            setBackgroundColor(getColor(R.color.divider))
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(2f); bottomMargin = dp(2f)
-        })
-        panel.addView(quickChip("🔍  " + getString(R.string.psiphon_sni_scanner)) {
-            startActivity(Intent(this@MainActivity, SniScannerActivity::class.java))
-        })
-
-        // ---- Reset to defaults button
     }
 
     private fun quickLabel(text: String): TextView {
@@ -1088,7 +1074,7 @@ class MainActivity : BaseActivity() {
         val footerDp = if (hasFooterFabs) 44f else 0f       // auto-connect + refresh row
         val panelDp = when {
             isFirefox -> 140f   // 3 tiles row
-            isPsiphon -> 240f   // restriction + proto + beast + CDN + SNI + dividers
+            isPsiphon -> 190f   // restriction + proto + beast + CDN + dividers (compact)
             isAether -> 180f    // mode tabs + chips
             else -> 0f
         }
