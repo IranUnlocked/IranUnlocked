@@ -560,6 +560,10 @@ class MainActivity : BaseActivity() {
             startActivity(android.content.Intent(this, FirefoxServersActivity::class.java))
         })
 
+        panel.addView(row("اکانت فایرفاکس", "👤") {
+            startActivity(android.content.Intent(this, FirefoxLoginActivity::class.java))
+        })
+
         panel.addView(row("تنظیمات بیشتر", "⚙️") {
             startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java))
         })
