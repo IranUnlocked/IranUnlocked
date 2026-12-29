@@ -31,6 +31,7 @@ class OvpnToolsActivity : BaseActivity() {
     private val REQ_FOLDER = 500
     private val REQ_FILES  = 501
     private val REQ_AMB    = 502
+    private val REQ_EXPORT_FOLDER = 503
     private var treeUri: Uri? = null
     private var configs = mutableListOf<OvpnFile>()
     private val selected = linkedSetOf<Int>() // indices
@@ -127,6 +128,11 @@ class OvpnToolsActivity : BaseActivity() {
             REQ_FOLDER -> { treeUri = data.data ?: return; loadFolder() }
             REQ_FILES  -> loadPickedFiles(data)
             REQ_AMB    -> loadAmbFile(data)
+            REQ_EXPORT_FOLDER -> {
+                val uri = data.data ?: return
+                exportPending?.let { doExport(uri, it) }
+                exportPending = null
+            }
         }
     }
 
@@ -266,6 +272,9 @@ class OvpnToolsActivity : BaseActivity() {
             })
             container.addView(AdminUi.buttonText(this, "☁️  ارسال ${selected.size} فایل به ساب GitHub") {
                 confirmUploadToSub()
+            })
+            container.addView(AdminUi.buttonText(this, "📥  دریافت ${selected.size} فایل") {
+                exportSelectedConfigs()
             })
             container.addView(AdminUi.buttonText(this, "🔒  حذف persist-key/tun از ${selected.size} فایل") {
                 removePersistFromSelected()
@@ -1240,6 +1249,32 @@ class OvpnToolsActivity : BaseActivity() {
 
         toast("✏️ $count فایل تغییر نام داده شد")
         render()
+    }
+
+    private fun exportSelectedConfigs() {
+        val list = selected.map { configs[it] }
+        // Save to Download folder via SAF — ask user to pick a folder
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        exportPending = list
+        startActivityForResult(intent, REQ_EXPORT_FOLDER)
+    }
+
+    private var exportPending: List<OvpnFile>? = null
+
+    private fun doExport(treeUri: Uri, list: List<OvpnFile>) {
+        contentResolver.takePersistableUriPermission(treeUri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri,
+            DocumentsContract.getTreeDocumentId(treeUri))
+        var count = 0
+        for (cfg in list) {
+            val fileName = normalizeFileName(cfg.displayName)
+            val fileUri = DocumentsContract.createDocument(contentResolver, docUri,
+                "application/octet-stream", fileName) ?: continue
+            contentResolver.openOutputStream(fileUri)?.use { it.write(cfg.content.toByteArray()) }
+            count++
+        }
+        toast("✅ $count فایل ذخیره شد")
     }
 
     private fun normalizeFileName(name: String): String {
