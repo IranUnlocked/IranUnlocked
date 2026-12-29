@@ -79,6 +79,67 @@ jobs:
           curl -fL --retry 3 -o app/libs/libv2ray.aar \
             https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
 
+      - name: Stub out Firefox engine (admin doesn't use core.aar)
+        run: |
+          # FirefoxApi and FirefoxVpnService import 'mobile.Mobile' from core.aar.
+          # Admin never runs Firefox — replace with compile-safe stubs.
+          SVC=app/src/main/java/com/iranunlocked/vpn/service
+          UI=app/src/main/java/com/iranunlocked/vpn/ui
+
+          cat > "$SVC/FirefoxApi.kt" <<'STUB'
+          package com.iranunlocked.vpn.service
+          object FirefoxApi {
+              fun init(dataDir: String) {}
+              fun ensureCoreRunning(dataDir: String) {}
+              fun refreshToken(dataDir: String) {}
+              fun usage(): org.json.JSONObject? = null
+              fun resetUsage() {}
+              fun signInProxyOpen(): org.json.JSONObject? = null
+              fun signInBrowser(email: String, sessionToken: String): org.json.JSONObject? = null
+              fun signInStart(email: String, pass: String): org.json.JSONObject? = null
+              fun signInGet(id: String): org.json.JSONObject? = null
+              fun signInAnswer(id: String, code: String): org.json.JSONObject? = null
+              fun servers(): org.json.JSONArray = org.json.JSONArray()
+              fun selectServer(hostname: String): Boolean = false
+              fun currentServer(): String = ""
+              fun accountInfo(): org.json.JSONObject? = null
+              fun removeAccount() {}
+              fun deviceList(): org.json.JSONArray = org.json.JSONArray()
+              fun removeDevice(pubKey: String): Boolean = false
+          }
+          STUB
+
+          cat > "$SVC/FirefoxVpnService.kt" <<'STUB'
+          package com.iranunlocked.vpn.service
+          import android.content.Intent
+          import android.net.VpnService
+          class FirefoxVpnService : VpnService() {
+              companion object {
+                  const val ACTION_START = "start"
+                  const val ACTION_STOP  = "stop"
+                  @JvmStatic var running = false
+              }
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  stopSelf(); return START_NOT_STICKY
+              }
+          }
+          STUB
+
+          # Also stub Firefox UI activities that import FirefoxApi
+          for f in FirefoxLoginActivity FirefoxServersActivity FirefoxAccountsActivity \
+                   FirefoxUsageActivity FirefoxSettingsActivity FirefoxConnectionsActivity \
+                   FirefoxBackupActivity FirefoxLogsActivity FirefoxWarpActivity; do
+            if [ -f "$UI/$f.kt" ]; then
+              cat > "$UI/$f.kt" <<STUB
+          package com.iranunlocked.vpn.ui
+          import android.os.Bundle
+          class $f : BaseActivity() {
+              override fun onCreate(s: Bundle?) { super.onCreate(s); finish() }
+          }
+          STUB
+            fi
+          done
+
       - name: Prepare signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ADMIN_KEYSTORE_BASE64 }}
