@@ -1011,8 +1011,9 @@ class OvpnToolsActivity : BaseActivity() {
         }
 
         // Password
+        val savedPass = AdminStore.ambPassword(this)
         col.addView(AdminUi.label(this, "رمز عبور فایل .amb"))
-        val etPass = AdminUi.edit(this, "password", "", ltr = true)
+        val etPass = AdminUi.edit(this, "password", savedPass, ltr = true)
         col.addView(etPass)
 
         // AW_READER key
@@ -1049,6 +1050,7 @@ class OvpnToolsActivity : BaseActivity() {
 
                 // Save keys if requested
                 if (cbSave.isChecked) {
+                    AdminStore.setAmbPassword(this, pw)
                     AdminStore.setAmbReaderKey(this, reader ?: "")
                     AdminStore.setAmbPublisherKey(this, pub ?: "")
                 }

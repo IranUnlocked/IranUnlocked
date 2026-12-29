@@ -43,6 +43,10 @@ class AdminSettingsActivity : BaseActivity() {
         val ambPub = AdminUi.edit(this, "{\"kty\":\"EC\",\"x\":\"…\",\"y\":\"…\",\"crv\":\"P-256\"}", AdminStore.ambPublisherKey(this), multiline = true, ltr = true)
         col.addView(ambPub)
 
+        col.addView(AdminUi.label(this, "🔑 رمز عبور AMB"))
+        val ambPass = AdminUi.edit(this, "password (خالی = بدون رمز)", AdminStore.ambPassword(this), multiline = false, ltr = true)
+        col.addView(ambPass)
+
         col.addView(AdminUi.button(this, R.string.admin_save) {
             AdminStore.setPrivateKey(this, pk.text.toString())
             AdminStore.setToken(this, token.text.toString())
@@ -51,6 +55,7 @@ class AdminSettingsActivity : BaseActivity() {
             AdminStore.setAdminSecret(this, admSecret.text.toString())
             AdminStore.setAmbReaderKey(this, ambReader.text.toString())
             AdminStore.setAmbPublisherKey(this, ambPub.text.toString())
+            AdminStore.setAmbPassword(this, ambPass.text.toString())
             toast(getString(R.string.admin_saved))
             finish()
         })
@@ -67,6 +72,7 @@ class AdminSettingsActivity : BaseActivity() {
             json.put("adminSecret", admSecret.text.toString())
             json.put("amb_reader", ambReader.text.toString())
             json.put("amb_pub", ambPub.text.toString())
+            json.put("amb_pass", ambPass.text.toString())
             val clip = getSystemService(ClipboardManager::class.java)
             clip.setPrimaryClip(ClipData.newPlainText("admin-backup", json.toString()))
             toast(getString(R.string.admin_backup_copied))
@@ -84,6 +90,7 @@ class AdminSettingsActivity : BaseActivity() {
                 admSecret.setText(json.optString("adminSecret", ""))
                 ambReader.setText(json.optString("amb_reader", ""))
                 ambPub.setText(json.optString("amb_pub", ""))
+                ambPass.setText(json.optString("amb_pass", ""))
                 // auto-save
                 AdminStore.setPrivateKey(this, pk.text.toString())
                 AdminStore.setToken(this, token.text.toString())
@@ -92,6 +99,7 @@ class AdminSettingsActivity : BaseActivity() {
                 AdminStore.setAdminSecret(this, admSecret.text.toString())
                 AdminStore.setAmbReaderKey(this, ambReader.text.toString())
                 AdminStore.setAmbPublisherKey(this, ambPub.text.toString())
+                AdminStore.setAmbPassword(this, ambPass.text.toString())
                 toast(getString(R.string.admin_backup_restored))
             } catch (_: Exception) {
                 toast(getString(R.string.admin_backup_invalid))

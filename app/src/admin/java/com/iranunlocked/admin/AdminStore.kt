@@ -40,7 +40,12 @@ object AdminStore {
 
     /** AmirWeb publisher public key JWK JSON — empty means use built-in default */
     fun ambPublisherKey(ctx: Context): String = Crypt.readText(f(ctx, "admin_amb_pub.enc")) ?: ""
-    fun setAmbPublisherKey(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_amb_pub.enc"), v.trim())}
+    fun setAmbPublisherKey(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_amb_pub.enc"), v.trim())
+
+    /** AmirWeb .amb password — empty means no password */
+    fun ambPassword(ctx: Context): String = Crypt.readText(f(ctx, "admin_amb_pass.enc")) ?: ""
+    fun setAmbPassword(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_amb_pass.enc"), v.trim())
+}
 
 /** Repos and paths the admin app edits. */
 object AdminConfig {
