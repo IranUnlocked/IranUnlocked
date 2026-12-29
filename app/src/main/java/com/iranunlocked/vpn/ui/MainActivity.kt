@@ -233,7 +233,10 @@ class MainActivity : BaseActivity() {
     }
 
     /** Check if international internet is blocked (national internet) */
+    private var restrictionCheckDone = false
     private fun checkRestriction() {
+        if (restrictionCheckDone) return
+        restrictionCheckDone = true
         Thread {
             val blocked = try {
                 val sock = java.net.Socket()
@@ -243,10 +246,11 @@ class MainActivity : BaseActivity() {
             } catch (_: Exception) { true }
             if (blocked) {
                 runOnUiThread {
-                    if (isFinishing) return@runOnUiThread
+                    if (isFinishing || store.engine != "psiphon") return@runOnUiThread
                     android.app.AlertDialog.Builder(this)
                         .setMessage(R.string.restriction_detected)
                         .setPositiveButton(R.string.enable) { _, _ ->
+                            if (store.engine != "psiphon") return@setPositiveButton
                             store.psiphonRestrictionMode = true
                             store.psiphonBeastMode = true
                             store.psiphonProtocol = "FRONTED-MEEK-CDN-OSSH"
