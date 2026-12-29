@@ -22,15 +22,21 @@ import com.iranunlocked.vpn.ui.Ui
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.EditText
+import android.widget.HorizontalScrollView
 
 /**
  * Connects briefly to each selected OpenVPN config and flags the ones whose data is exhausted
  * (rejected with an auth / username-password error) so they can be removed from GitHub.
  *
- * Improvements:
- * - Robust tunnel stop: waits up to 25s for STOPPED, with extra 2s cooldown between tests
- * - Foreground notification keeps Android from killing the process in background
+ * Features:
+ * - Search bar to filter servers by name
+ * - Segment filters: first/second half, or quarters (Q1-Q4) of the list
  * - Percentage-based quick-select buttons (25%, 50%, 75%, 100%)
+ * - Robust tunnel stop with 25s timeout + 2s cooldown
+ * - Foreground notification keeps process alive
  * - Screen + CPU stay on via FLAG_KEEP_SCREEN_ON + PARTIAL_WAKE_LOCK
  */
 class ServerCheckActivity : BaseActivity() {
@@ -45,6 +51,9 @@ class ServerCheckActivity : BaseActivity() {
     private val resultViews = mutableMapOf<String, TextView>()
     private val selected = linkedSetOf<String>()
     private var allNames = listOf<String>()
+    private var filteredNames = listOf<String>()
+    private var searchQuery = ""
+    private var activeSegment = "all"
     @Volatile private var running = false
     @Volatile private var cancelled = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -62,6 +71,72 @@ class ServerCheckActivity : BaseActivity() {
         selectionContainer = LinearLayout(this)
         selectionContainer.orientation = LinearLayout.VERTICAL
         col.addView(selectionContainer)
+
+        // ── Search bar ──
+        val searchBox = EditText(this).apply {
+            hint = "🔍 جستجوی سرور..."
+            textSize = 14f; typeface = Ui.regular(this@ServerCheckActivity)
+            setTextColor(getColor(R.color.text))
+            setHintTextColor(getColor(R.color.text_secondary))
+            setBackgroundResource(R.drawable.bg_card)
+            setPadding((14 * d).toInt(), (12 * d).toInt(), (14 * d).toInt(), (12 * d).toInt())
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
+            layoutParams = lp
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    searchQuery = s?.toString()?.trim() ?: ""
+                    applyFilters()
+                }
+            })
+        }
+        selectionContainer.addView(searchBox)
+
+        // ── Segment filter buttons ──
+        val segScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
+            layoutParams = lp
+        }
+        val segRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+        }
+        val segments = listOf(
+            "all" to "همه",
+            "first_half" to "نیمه اول",
+            "second_half" to "نیمه دوم",
+            "q1" to "ربع ۱",
+            "q2" to "ربع ۲",
+            "q3" to "ربع ۳",
+            "q4" to "ربع ۴"
+        )
+        val segBtns = mutableMapOf<String, TextView>()
+        for ((key, label) in segments) {
+            val btn = TextView(this).apply {
+                text = label; textSize = 12f; typeface = Ui.bold(this@ServerCheckActivity)
+                gravity = Gravity.CENTER
+                setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+                val lp = LinearLayout.LayoutParams(-2, -2)
+                lp.setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0)
+                layoutParams = lp
+                setOnClickListener {
+                    activeSegment = key
+                    updateSegmentStyle(segBtns)
+                    applyFilters()
+                }
+            }
+            segBtns[key] = btn
+            segRow.addView(btn)
+        }
+        segScroll.addView(segRow)
+        selectionContainer.addView(segScroll)
+        this.segBtns = segBtns
+        updateSegmentStyle(segBtns)
 
         // select all checkbox
         val selRow = LinearLayout(this)
@@ -114,22 +189,61 @@ class ServerCheckActivity : BaseActivity() {
         loadConfigList()
     }
 
-    private fun selectPercentage(pct: Int) {
-        if (allNames.isEmpty()) return
-        selected.clear()
-        val count = if (pct >= 100) allNames.size else (allNames.size * pct / 100).coerceAtLeast(1)
-        // pick evenly spaced servers for better coverage
-        if (count >= allNames.size) {
-            selected.addAll(allNames)
-        } else {
-            val step = allNames.size.toDouble() / count
-            for (i in 0 until count) {
-                selected.add(allNames[(i * step).toInt()])
+    private var segBtns = mutableMapOf<String, TextView>()
+
+    private fun updateSegmentStyle(btns: Map<String, TextView>) {
+        val dark = isDark()
+        for ((key, btn) in btns) {
+            if (key == activeSegment) {
+                btn.setBackgroundResource(R.drawable.bg_card)
+                btn.setTextColor(if (dark) 0xFF93B4F4.toInt() else 0xFF1A56DB.toInt())
+            } else {
+                btn.background = null
+                btn.setTextColor(getColor(R.color.text_secondary))
             }
         }
-        selectAllCb.isChecked = selected.size == allNames.size
+    }
+
+    private fun applyFilters() {
+        var list = allNames
+        // segment filter
+        when (activeSegment) {
+            "first_half" -> list = list.take(list.size / 2)
+            "second_half" -> list = list.drop(list.size / 2)
+            "q1" -> list = list.take(list.size / 4)
+            "q2" -> { val q = list.size / 4; list = list.drop(q).take(q) }
+            "q3" -> { val q = list.size / 4; list = list.drop(q * 2).take(q) }
+            "q4" -> list = list.drop(list.size * 3 / 4)
+        }
+        // search filter
+        if (searchQuery.isNotEmpty()) {
+            list = list.filter { it.contains(searchQuery, ignoreCase = true) }
+        }
+        filteredNames = list
+        // keep selected only within filtered
+        selected.retainAll(filteredNames.toSet())
+        selected.addAll(filteredNames)
+        selectAllCb.isChecked = selected.containsAll(filteredNames) && filteredNames.isNotEmpty()
         renderCheckboxes()
-        progress.text = "${selected.size} از ${allNames.size} سرور انتخاب شد ($pct%)"
+        progress.text = "${filteredNames.size} سرور (${selected.size} انتخاب شده)"
+    }
+
+    private fun selectPercentage(pct: Int) {
+        val base = filteredNames.ifEmpty { allNames }
+        if (base.isEmpty()) return
+        selected.clear()
+        val count = if (pct >= 100) base.size else (base.size * pct / 100).coerceAtLeast(1)
+        if (count >= base.size) {
+            selected.addAll(base)
+        } else {
+            val step = base.size.toDouble() / count
+            for (i in 0 until count) {
+                selected.add(base[(i * step).toInt()])
+            }
+        }
+        selectAllCb.isChecked = selected.size == base.size
+        renderCheckboxes()
+        progress.text = "${selected.size} از ${base.size} سرور انتخاب شد ($pct%)"
     }
 
     private fun loadConfigList() {
@@ -140,9 +254,11 @@ class ServerCheckActivity : BaseActivity() {
                 val names = index.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
                 main.post {
                     allNames = names
+                    filteredNames = names
                     selected.addAll(names)
                     selectAllCb.isChecked = true
                     renderCheckboxes()
+                    progress.text = "${names.size} سرور بارگذاری شد"
                 }
             } catch (e: Exception) {
                 main.post { toast(getString(R.string.admin_error, e.message ?: "")) }
@@ -153,7 +269,7 @@ class ServerCheckActivity : BaseActivity() {
     private fun renderCheckboxes() {
         rows.removeAllViews(); resultViews.clear()
         val d = resources.displayMetrics.density
-        for (name in allNames) {
+        for (name in filteredNames) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
@@ -167,7 +283,7 @@ class ServerCheckActivity : BaseActivity() {
             cb.isChecked = name in selected
             cb.setOnClickListener {
                 if (cb.isChecked) selected.add(name) else selected.remove(name)
-                selectAllCb.isChecked = selected.size == allNames.size
+                selectAllCb.isChecked = selected.containsAll(filteredNames.toSet()) && filteredNames.isNotEmpty()
             }
             row.addView(cb)
 
@@ -183,8 +299,11 @@ class ServerCheckActivity : BaseActivity() {
     }
 
     private fun toggleSelectAll(checked: Boolean) {
-        selected.clear()
-        if (checked) selected.addAll(allNames)
+        if (checked) {
+            selected.addAll(filteredNames)
+        } else {
+            selected.removeAll(filteredNames.toSet())
+        }
         renderCheckboxes()
     }
 
