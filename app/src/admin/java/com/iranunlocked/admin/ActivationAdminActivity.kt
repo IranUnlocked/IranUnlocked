@@ -46,7 +46,7 @@ class ActivationAdminActivity : BaseActivity() {
             setPadding(dp(16), dp(8), dp(16), dp(16))
         }
         searchBox = EditText(this).apply {
-            hint = "🔍 جستجو (کد، نام، یوزرنیم)..."
+            hint = "🔍 جستجو (کد دستگاه، آیدی تلگرام)..."
             textSize = 14f
             typeface = Ui.regular(this@ActivationAdminActivity)
             setTextColor(getColor(R.color.text))
@@ -143,9 +143,6 @@ class ActivationAdminActivity : BaseActivity() {
         // Filter by search query
         val filtered = if (searchQuery.isEmpty()) items else items.filter { item ->
             item.device.lowercase().contains(searchQuery) ||
-            item.firstName.lowercase().contains(searchQuery) ||
-            item.lastName.lowercase().contains(searchQuery) ||
-            item.username.lowercase().contains(searchQuery) ||
             item.userId.toString().contains(searchQuery)
         }
 
