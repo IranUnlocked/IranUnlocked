@@ -502,6 +502,8 @@ class MainActivity : BaseActivity() {
         firefoxPanelBuilt = true
         panel.removeAllViews()
         panel.visibility = View.VISIBLE
+        // The panel's parent ScrollView starts as GONE — make it visible too
+        (panel.parent as? View)?.visibility = View.VISIBLE
 
         fun row(label: String, value: String, onClick: (() -> Unit)? = null): View {
             val r = LinearLayout(this).apply {
@@ -1138,7 +1140,7 @@ class MainActivity : BaseActivity() {
         psiphonScroll?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         psiphonQuickPanel?.visibility = if (isPsiphon) View.VISIBLE else View.GONE
         val aetherScroll = findViewById<View>(R.id.aetherQuickScroll)
-        aetherScroll?.visibility = if (isAether) View.VISIBLE else View.GONE
+        aetherScroll?.visibility = if (isAether || isFirefox) View.VISIBLE else View.GONE
         renderActivation()
         renderProtocol()
         renderTicker()
