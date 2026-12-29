@@ -519,12 +519,12 @@ class MainActivity : BaseActivity() {
                 if (onClick != null) setOnClickListener { onClick() }
             }
             r.addView(android.widget.TextView(this).apply {
-                text = label; textSize = 13f
+                text = label; textSize = 12f
                 setTextColor(getColor(R.color.text_secondary))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             r.addView(android.widget.TextView(this).apply {
-                text = value; textSize = 13f
+                text = value; textSize = 12f
                 setTextColor(if (isDark()) 0xFF5BA6EE.toInt() else 0xFF2563EB.toInt())
             })
             return r
@@ -1096,11 +1096,21 @@ class MainActivity : BaseActivity() {
         serverCard.visibility = if (isAether || isFirefox) View.GONE else View.VISIBLE
 
         if (isFirefox) {
-            // Firefox engine — compact button to avoid scrolling
-            val btnSize = Ui.dp(this, 140f)
+            // Firefox engine — dynamically size to fit any screen without scrolling
+            val dm = resources.displayMetrics
+            val screenDp = dm.heightPixels / dm.density
+            // Fixed elements: header(~46) + status(~20) + telemetry + activationRow(~32) + bottomBar(60) + margins(~40)
+            // Panel needs ~9 rows × 28dp = ~252dp
+            val fixedDp = 46f + 20f + 32f + 60f + 40f
+            val panelDp = 252f  // 9 quick-panel rows
+            val teleDp = 44f   // telemetry strip
+            val availForBtn = screenDp - fixedDp - panelDp - teleDp
+            // Clamp button between 80dp and 180dp
+            val btnDp = availForBtn.coerceIn(80f, 180f)
+            val btnSize = Ui.dp(this, btnDp)
             connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
             val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-            telemetryStrip?.layoutParams?.height = Ui.dp(this, 48f)
+            telemetryStrip?.layoutParams?.height = Ui.dp(this, teleDp)
             telemetryStrip?.requestLayout()
             buildFirefoxQuickPanel()
         } else if (isAether) {
