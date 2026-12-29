@@ -1,13 +1,16 @@
 package com.iranunlocked.vpn.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
-import android.app.Activity
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
+import com.iranunlocked.vpn.service.FirefoxApi
 
 /**
  * Settings screen for the Firefox VPN engine.
@@ -144,15 +147,20 @@ class FirefoxSettingsActivity : Activity() {
         container.addView(switch("اتصال مستقیم سایت‌های داخلی", store.firefoxDirectLocal) { store.firefoxDirectLocal = it })
         container.addView(switch("مسدود کردن تبلیغات", store.firefoxBlockAds) { store.firefoxBlockAds = it })
 
+        // ---- Server selection
+        section(container, "انتخاب سرور")
+        container.addView(button("انتخاب سرور") {
+            startActivity(Intent(ctx, FirefoxServersActivity::class.java))
+        })
+
         // ---- Accounts
         section(container, "اکانت‌های فایرفاکس")
         val accountsList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         container.addView(accountsList)
-        refreshAccounts(accountsList)
+        refreshAccountsFromApi(accountsList)
 
         container.addView(button("افزودن اکانت") {
-            // TODO: open Firefox account login flow
-            Toast.makeText(ctx, "به‌زودی...", Toast.LENGTH_SHORT).show()
+            startActivityForResult(Intent(ctx, FirefoxLoginActivity::class.java), 1001)
         })
 
         // ---- Save button
@@ -254,8 +262,79 @@ class FirefoxSettingsActivity : Activity() {
         }
     }
 
-    private fun refreshAccounts(container: LinearLayout) {
+    private fun refreshAccountsFromApi(container: LinearLayout) {
         container.removeAllViews()
+        container.addView(TextView(ctx).apply {
+            text = "در حال دریافت اکانت‌ها..."
+            textSize = 13f; setTextColor(0x99FFFFFF.toInt())
+            setPadding(0, dp(4), 0, dp(4))
+        })
+
+        Thread {
+            val result = FirefoxApi.accounts()
+            runOnUiThread {
+                container.removeAllViews()
+                if (result == null) {
+                    // Core not running — fall back to local store
+                    refreshAccountsLocal(container)
+                    return@runOnUiThread
+                }
+
+                val arr = result.optJSONArray("accounts")
+                if (arr == null || arr.length() == 0) {
+                    container.addView(TextView(ctx).apply {
+                        text = "هنوز اکانتی اضافه نشده"
+                        textSize = 13f; setTextColor(0x99FFFFFF.toInt())
+                        setPadding(0, dp(4), 0, dp(4))
+                    })
+                    return@runOnUiThread
+                }
+
+                for (i in 0 until arr.length()) {
+                    val acc = arr.getJSONObject(i)
+                    val id = acc.optString("id", "")
+                    val email = acc.optString("email", id)
+                    val enabled = acc.optBoolean("enabled", true)
+
+                    container.addView(LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(4), 0, dp(4))
+
+                        addView(TextView(ctx).apply {
+                            text = "${i + 1}. $email"
+                            textSize = 13f
+                            setTextColor(if (enabled) Color.WHITE else 0x66FFFFFF)
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        })
+
+                        // Enable/disable toggle
+                        addView(Switch(ctx).apply {
+                            isChecked = enabled
+                            setOnCheckedChangeListener { _, v ->
+                                Thread { FirefoxApi.enableAccount(id, v) }.start()
+                            }
+                        })
+
+                        // Delete button
+                        addView(ImageButton(ctx).apply {
+                            setImageResource(android.R.drawable.ic_delete)
+                            setColorFilter(0xFFF44336.toInt())
+                            setBackgroundColor(0)
+                            setOnClickListener {
+                                Thread {
+                                    FirefoxApi.removeAccount(id)
+                                    runOnUiThread { refreshAccountsFromApi(container) }
+                                }.start()
+                            }
+                        })
+                    })
+                }
+            }
+        }.start()
+    }
+
+    private fun refreshAccountsLocal(container: LinearLayout) {
         val accounts = store.firefoxAccounts()
         if (accounts.isEmpty()) {
             container.addView(TextView(ctx).apply {
@@ -266,26 +345,21 @@ class FirefoxSettingsActivity : Activity() {
             return
         }
         accounts.forEachIndexed { i, acc ->
-            container.addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+            container.addView(TextView(ctx).apply {
+                text = "${i + 1}. ${acc.email}"
+                textSize = 13f; setTextColor(if (acc.enabled) Color.WHITE else 0x66FFFFFF)
                 setPadding(0, dp(4), 0, dp(4))
-                addView(TextView(ctx).apply {
-                    text = "${i + 1}. ${acc.email}"
-                    textSize = 13f; setTextColor(if (acc.enabled) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                addView(Switch(ctx).apply {
-                    isChecked = acc.enabled
-                    setOnCheckedChangeListener { _, v ->
-                        val list = store.firefoxAccounts().toMutableList()
-                        if (i < list.size) {
-                            list[i] = list[i].copy(enabled = v)
-                            store.saveFirefoxAccounts(list)
-                        }
-                    }
-                })
             })
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1001 && resultCode == RESULT_OK) {
+            // Reload accounts after successful login
+            val accountsList = findViewById<LinearLayout>(android.R.id.content)
+            // Just recreate to refresh
+            recreate()
         }
     }
 }

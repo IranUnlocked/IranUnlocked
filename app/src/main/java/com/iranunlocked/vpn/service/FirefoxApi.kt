@@ -1,0 +1,205 @@
+package com.iranunlocked.vpn.service
+
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Client for the Firefox Go core's local Dashboard HTTP API.
+ *
+ * The Go core (mobile.Mobile) runs a localhost HTTP server.
+ * DashboardAddress() returns its address (e.g. "127.0.0.1:12345").
+ * A local-api.token file in the data directory authorizes requests.
+ *
+ * Key endpoints:
+ *   GET  /api/status          → core status, accounts, connection
+ *   GET  /api/accounts        → list accounts
+ *   POST /api/signin          → start email/password sign-in
+ *   POST /api/signin/browser  → submit browser session token
+ *   GET  /api/signin/{id}     → poll sign-in status
+ *   POST /api/signin/{id}     → answer sign-in challenge
+ *   DELETE /api/signin/{id}   → cancel sign-in
+ *   DELETE /api/accounts/{id} → remove account
+ *   POST /api/accounts/{id}/enabled  → enable/disable
+ *   POST /api/accounts/{id}/activate → switch to this account
+ *   GET  /api/locations       → list server locations
+ *   POST /api/location        → select server location
+ *   GET  /api/settings        → get settings
+ *   PUT  /api/settings        → update settings
+ *   POST /api/locations/ping  → measure latencies
+ */
+object FirefoxApi {
+    private const val TAG = "FirefoxApi"
+    private var token: String = ""
+    private var baseUrl: String = ""
+
+    /** Initialize with the data directory to read the local token. */
+    fun init(dataDir: String) {
+        try {
+            val tokenFile = File(dataDir, "local-api.token")
+            if (tokenFile.exists()) {
+                token = tokenFile.readText().trim()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read local-api.token: ${e.message}")
+        }
+    }
+
+    /** Refresh base URL from the running Go core. */
+    private fun refreshBase(): String {
+        if (baseUrl.isNotEmpty()) return baseUrl
+        try {
+            val addr = mobile.Mobile.dashboardAddress()
+            if (addr.isNotEmpty()) {
+                baseUrl = "http://$addr"
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "DashboardAddress failed: ${e.message}")
+        }
+        return baseUrl
+    }
+
+    /** Re-read the token (the core writes it after Start). */
+    fun refreshToken(dataDir: String) {
+        baseUrl = "" // force refresh
+        init(dataDir)
+    }
+
+    // ---- HTTP helpers ----
+
+    private fun get(path: String): JSONObject? {
+        val base = refreshBase()
+        if (base.isEmpty()) return null
+        return request("GET", "$base$path", null)
+    }
+
+    private fun post(path: String, body: JSONObject? = null): JSONObject? {
+        val base = refreshBase()
+        if (base.isEmpty()) return null
+        return request("POST", "$base$path", body)
+    }
+
+    private fun put(path: String, body: JSONObject): JSONObject? {
+        val base = refreshBase()
+        if (base.isEmpty()) return null
+        return request("PUT", "$base$path", body)
+    }
+
+    private fun delete(path: String): JSONObject? {
+        val base = refreshBase()
+        if (base.isEmpty()) return null
+        return request("DELETE", "$base$path", null)
+    }
+
+    private fun request(method: String, url: String, body: JSONObject?): JSONObject? {
+        return try {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = method
+            conn.setRequestProperty("Content-Type", "application/json")
+            if (token.isNotEmpty()) {
+                conn.setRequestProperty("X-Local-Token", token)
+            }
+            conn.connectTimeout = 5000
+            conn.readTimeout = 10000
+            if (body != null) {
+                conn.doOutput = true
+                conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            val code = conn.responseCode
+            val text = try {
+                conn.inputStream.bufferedReader().readText()
+            } catch (_: Exception) {
+                conn.errorStream?.bufferedReader()?.readText() ?: ""
+            }
+            conn.disconnect()
+            if (text.isNotEmpty()) {
+                val json = JSONObject(text)
+                json.put("_status", code)
+                json
+            } else {
+                JSONObject().put("_status", code)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "$method $url failed: ${e.message}")
+            null
+        }
+    }
+
+    // ---- Status ----
+
+    fun status(): JSONObject? = get("/api/status")
+
+    // ---- Accounts ----
+
+    fun accounts(): JSONObject? = get("/api/accounts")
+
+    fun removeAccount(id: String): JSONObject? = delete("/api/accounts/$id")
+
+    fun enableAccount(id: String, enabled: Boolean): JSONObject? =
+        post("/api/accounts/$id/enabled", JSONObject().put("enabled", enabled))
+
+    fun activateAccount(id: String): JSONObject? =
+        post("/api/accounts/$id/activate")
+
+    fun refreshAccount(id: String): JSONObject? =
+        post("/api/accounts/$id/refresh")
+
+    // ---- Sign-in ----
+
+    /** Start email/password sign-in. Returns sign-in session with id. */
+    fun signInStart(email: String, password: String): JSONObject? =
+        post("/api/signin", JSONObject().apply {
+            put("email", email)
+            put("password", password)
+        })
+
+    /** Submit browser session token (from WebView FxA flow). */
+    fun signInBrowser(email: String, sessionToken: String): JSONObject? =
+        post("/api/signin/browser", JSONObject().apply {
+            put("email", email)
+            put("session_token", sessionToken)
+        })
+
+    /** Poll sign-in session status. */
+    fun signInGet(id: String): JSONObject? = get("/api/signin/$id")
+
+    /** Answer a sign-in challenge (e.g. verification code). */
+    fun signInAnswer(id: String, value: String): JSONObject? =
+        post("/api/signin/$id", JSONObject().put("value", value))
+
+    /** Cancel a sign-in. */
+    fun signInCancel(id: String): JSONObject? = delete("/api/signin/$id")
+
+    /** Open sign-in proxy for WebView. Returns proxy address. */
+    fun signInProxyOpen(): JSONObject? = post("/api/signin/browser/proxy")
+
+    /** Close sign-in proxy. */
+    fun signInProxyClose(): JSONObject? = delete("/api/signin/browser/proxy")
+
+    // ---- Locations ----
+
+    fun locations(): JSONObject? = get("/api/locations")
+
+    fun setLocation(country: String): JSONObject? =
+        post("/api/location", JSONObject().put("country", country))
+
+    fun pingLocations(): JSONObject? =
+        post("/api/locations/ping", JSONObject().put("fresh", true))
+
+    // ---- Settings ----
+
+    fun getSettings(): JSONObject? = get("/api/settings")
+
+    fun putSettings(settings: JSONObject): JSONObject? =
+        put("/api/settings", settings)
+
+    // ---- Power ----
+
+    fun power(on: Boolean): JSONObject? =
+        post("/api/power", JSONObject().put("on", on))
+
+    fun restart(): JSONObject? = post("/api/proxy/restart")
+}

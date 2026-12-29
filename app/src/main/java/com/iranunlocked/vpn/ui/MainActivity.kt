@@ -554,6 +554,10 @@ class MainActivity : BaseActivity() {
             })
         })
 
+        panel.addView(row("انتخاب سرور", "🌐") {
+            startActivity(android.content.Intent(this, FirefoxServersActivity::class.java))
+        })
+
         panel.addView(row("تنظیمات بیشتر", "⚙️") {
             startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java))
         })
