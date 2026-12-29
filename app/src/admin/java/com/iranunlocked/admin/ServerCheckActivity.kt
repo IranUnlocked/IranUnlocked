@@ -192,7 +192,7 @@ class ServerCheckActivity : BaseActivity() {
     private var segBtns = mutableMapOf<String, TextView>()
 
     private fun updateSegmentStyle(btns: Map<String, TextView>) {
-        val dark = isDark()
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         for ((key, btn) in btns) {
             if (key == activeSegment) {
                 btn.setBackgroundResource(R.drawable.bg_card)
