@@ -331,7 +331,7 @@ class FirefoxLoginActivity : Activity() {
                 Log.i(TAG, "FxA login: email=$email token=${sessionToken.take(8)}...")
                 if (sessionToken.isNotEmpty() && !sessionCaptured) {
                     sessionCaptured = true
-                    runOnUiThread { onSessionCaptured(email, sessionToken) }
+                    runOnUiThread { onSessionCaptured(email, sessionToken, 0) }
                 }
             }
             "fxaccounts:loaded" -> {
@@ -354,8 +354,10 @@ class FirefoxLoginActivity : Activity() {
         }
     }
 
-    private fun onSessionCaptured(email: String, sessionToken: String) {
-        statusText.text = "✓ ورود موفق — در حال ثبت اکانت..."
+    private fun onSessionCaptured(email: String, sessionToken: String, attempt: Int) {
+        val maxRetries = 3
+        statusText.text = if (attempt == 0) "✓ ورود موفق — در حال ثبت اکانت..."
+            else "تلاش مجدد (${attempt + 1}/$maxRetries)..."
         statusText.setTextColor(0xFF4CAF50.toInt())
         progressBar.visibility = View.VISIBLE
 
@@ -365,7 +367,6 @@ class FirefoxLoginActivity : Activity() {
                 val ok = result != null && (result.optInt("_status") in 200..299)
 
                 if (ok) {
-                    // Start polling sign-in state
                     val id = result?.optString("id", "") ?: ""
                     if (id.isNotEmpty()) {
                         signInId = id
@@ -377,21 +378,30 @@ class FirefoxLoginActivity : Activity() {
                             finish()
                         }
                     }
+                } else if (attempt < maxRetries - 1) {
+                    // Retry after a delay
+                    Thread.sleep(2000)
+                    runOnUiThread { onSessionCaptured(email, sessionToken, attempt + 1) }
                 } else {
                     runOnUiThread {
                         val err = result?.optString("error", "خطای نامشخص") ?: "خطای ارتباط"
-                        statusText.text = "خطا: $err"
+                        statusText.text = "خطا: $err — دوباره وارد شوید"
                         statusText.setTextColor(Color.RED)
                         progressBar.visibility = View.GONE
                         sessionCaptured = false
                     }
                 }
             } catch (e: Exception) {
-                runOnUiThread {
-                    statusText.text = "خطا: ${e.message}"
-                    statusText.setTextColor(Color.RED)
-                    progressBar.visibility = View.GONE
-                    sessionCaptured = false
+                if (attempt < maxRetries - 1) {
+                    Thread.sleep(2000)
+                    runOnUiThread { onSessionCaptured(email, sessionToken, attempt + 1) }
+                } else {
+                    runOnUiThread {
+                        statusText.text = "خطای اتصال — دوباره تلاش کنید"
+                        statusText.setTextColor(Color.RED)
+                        progressBar.visibility = View.GONE
+                        sessionCaptured = false
+                    }
                 }
             }
         }.start()
@@ -601,13 +611,25 @@ class FirefoxLoginActivity : Activity() {
                 FirefoxApi.ensureCoreRunning(filesDir.absolutePath)
                 // Re-read token after core start
                 FirefoxApi.refreshToken(filesDir.absolutePath)
+                // Wait for core to be fully ready
+                Thread.sleep(1500)
                 runOnUiThread { statusText.text = "در حال ورود..." }
-                val result = FirefoxApi.signInStart(email, pass)
+
+                // Try up to 3 times
+                var result: org.json.JSONObject? = null
+                for (attempt in 0..2) {
+                    result = FirefoxApi.signInStart(email, pass)
+                    if (result != null) break
+                    if (attempt < 2) {
+                        runOnUiThread { statusText.text = "تلاش مجدد (${attempt + 2}/3)..." }
+                        Thread.sleep(3000)
+                    }
+                }
                 Log.i(TAG, "signInStart result: $result")
                 runOnUiThread {
                     progressBar.visibility = View.GONE
                     if (result == null) {
-                        statusText.text = "هسته Firefox فعال نیست"
+                        statusText.text = "خطای اتصال به هسته — اینترنت یا VPN را بررسی کنید"
                         statusText.setTextColor(Color.RED)
                         return@runOnUiThread
                     }

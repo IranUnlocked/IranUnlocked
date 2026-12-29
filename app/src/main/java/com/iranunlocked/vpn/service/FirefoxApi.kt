@@ -140,8 +140,8 @@ object FirefoxApi {
             if (token.isNotEmpty()) {
                 conn.setRequestProperty("X-Local-Token", token)
             }
-            conn.connectTimeout = 5000
-            conn.readTimeout = 10000
+            conn.connectTimeout = 15000
+            conn.readTimeout = 30000
             if (body != null) {
                 conn.doOutput = true
                 conn.outputStream.use { it.write(body.toString().toByteArray()) }
@@ -317,8 +317,8 @@ object FirefoxApi {
             val conn = java.net.URL("$base/api/logs").openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
             if (token.isNotEmpty()) conn.setRequestProperty("X-Local-Token", token)
-            conn.connectTimeout = 5000
-            conn.readTimeout = 10000
+            conn.connectTimeout = 15000
+            conn.readTimeout = 30000
             val text = conn.inputStream.bufferedReader().readText()
             conn.disconnect()
             text
