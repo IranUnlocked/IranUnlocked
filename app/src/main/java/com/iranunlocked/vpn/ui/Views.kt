@@ -159,11 +159,25 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     private fun argb(a: Float, r: Int, g: Int, b: Int) =
         Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
 
+    private fun isLightTheme(): Boolean {
+        val mode = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        return mode != android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
+
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
         val outer = min(width, height) / 2f * pressScale
         val r = outer * 0.42f
+
+        // ---- dark backdrop for light theme so animations stay visible
+        if (isLightTheme()) {
+            fillP.shader = RadialGradient(cx, cy, outer,
+                intArrayOf(0xFF1A1A24.toInt(), 0xFF0D0D14.toInt(), 0x00000000),
+                floatArrayOf(0f, 0.82f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, outer, fillP)
+            fillP.shader = null
+        }
 
         // ---- soft bloom behind everything
         val bloomA = 0.06f + 0.30f * fill * (0.85f + 0.15f * sin(time * 2f))

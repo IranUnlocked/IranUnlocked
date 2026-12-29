@@ -124,6 +124,8 @@
                 android:layout_height="88dp"
                 android:layout_marginTop="14dp"
                 android:background="@drawable/bg_card"
+                android:clipChildren="true"
+                android:clipToOutline="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -278,7 +280,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="10dp" />
+                    android:padding="8dp" />
             </ScrollView>
 
             <!-- Aether quick settings (visible only when Aether is selected) -->

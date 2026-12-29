@@ -370,7 +370,7 @@ class MainActivity : BaseActivity() {
         val restrictRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6f), 0, dp(6f))
+            setPadding(0, dp(3f), 0, dp(3f))
             setBackgroundColor(if (store.psiphonRestrictionMode) 0x1AFF5722.toInt() else 0)
         }
         restrictRow.addView(TextView(this).apply {
@@ -410,7 +410,7 @@ class MainActivity : BaseActivity() {
         panel.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.divider))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(4f); bottomMargin = dp(4f)
+            topMargin = dp(2f); bottomMargin = dp(2f)
         })
 
         // ---- Protocol selector
@@ -421,7 +421,7 @@ class MainActivity : BaseActivity() {
         val beastRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6f), 0, dp(6f))
+            setPadding(0, dp(3f), 0, dp(3f))
         }
         beastRow.addView(TextView(this).apply {
             text = getString(R.string.psiphon_beast_mode)
@@ -439,7 +439,7 @@ class MainActivity : BaseActivity() {
         panel.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.divider))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(4f); bottomMargin = dp(4f)
+            topMargin = dp(2f); bottomMargin = dp(2f)
         })
 
         // ---- CDN Edge IPs
@@ -452,17 +452,10 @@ class MainActivity : BaseActivity() {
         panel.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.divider))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(4f); bottomMargin = dp(4f)
+            topMargin = dp(2f); bottomMargin = dp(2f)
         })
         panel.addView(quickChip("🔍  " + getString(R.string.psiphon_sni_scanner)) {
             startActivity(Intent(this@MainActivity, SniScannerActivity::class.java))
-        })
-
-        // ---- divider
-        panel.addView(View(this).apply {
-            setBackgroundColor(getColor(R.color.divider))
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(4f); bottomMargin = dp(4f)
         })
 
         // ---- Reset to defaults button
@@ -485,10 +478,10 @@ class MainActivity : BaseActivity() {
             textSize = 13f
             setTextColor(getColor(R.color.text))
             setBackgroundResource(R.drawable.bg_pill_soft)
-            setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+            setPadding((12 * d).toInt(), (6 * d).toInt(), (12 * d).toInt(), (6 * d).toInt())
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = (3 * d).toInt()
+            lp.topMargin = (2 * d).toInt()
             layoutParams = lp
             setOnClickListener { onClick() }
         }
@@ -1094,12 +1087,12 @@ class MainActivity : BaseActivity() {
         val serverCardDp = if (hasServerCard) 60f else 0f   // server ticket
         val footerDp = if (hasFooterFabs) 44f else 0f       // auto-connect + refresh row
         val panelDp = when {
-            isFirefox -> 196f   // 7 quick-panel rows
-            isPsiphon -> 200f   // restriction + proto + beast + CDN + SNI + dividers
+            isFirefox -> 140f   // 3 tiles row
+            isPsiphon -> 240f   // restriction + proto + beast + CDN + SNI + dividers
             isAether -> 180f    // mode tabs + chips
             else -> 0f
         }
-        val teleDp = 44f  // telemetry strip
+        val teleDp = 76f  // telemetry strip
         val availForBtn = screenDp - chromeDp - serverCardDp - footerDp - panelDp - teleDp
         // Clamp: small phones get at least 80dp, large phones max 240dp
         val btnDp = availForBtn.coerceIn(80f, 240f)
@@ -1107,6 +1100,13 @@ class MainActivity : BaseActivity() {
         connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
         val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
         telemetryStrip?.layoutParams?.height = Ui.dp(this, teleDp)
+        // Clip water wave animations to card's rounded corners
+        telemetryStrip?.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) {
+                o.setRoundRect(0, 0, v.width, v.height, Ui.dp(this@MainActivity, 24f).toFloat())
+            }
+        }
+        telemetryStrip?.clipToOutline = true
         telemetryStrip?.requestLayout()
         // Server card sizing
         if (hasServerCard) {
