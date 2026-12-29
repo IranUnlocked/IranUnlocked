@@ -1,7 +1,6 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -26,9 +25,9 @@ import org.json.JSONObject
  */
 class FirefoxUsageActivity : Activity() {
 
-    private lateinit var totalDown: TextView
-    private lateinit var totalUp: TextView
-    private lateinit var totalAll: TextView
+    private lateinit var totalDown: LinearLayout
+    private lateinit var totalUp: LinearLayout
+    private lateinit var totalAll: LinearLayout
     private lateinit var tableContainer: LinearLayout
     private lateinit var periodLabel: TextView
     private lateinit var progressBar: ProgressBar
@@ -36,13 +35,12 @@ class FirefoxUsageActivity : Activity() {
     private var currentPeriod = "all" // all, week, month
     private var autoRefresh = true
 
-    private fun isDark(): Boolean =
-        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    private val bgColor get() = if (isDark()) 0xFF121212.toInt() else getColor(R.color.bg)
-    private val cardColor get() = if (isDark()) 0xFF1E1E1E.toInt() else getColor(R.color.card)
-    private val textColor get() = if (isDark()) Color.WHITE else getColor(R.color.text)
-    private val subTextColor get() = if (isDark()) 0xFF888888.toInt() else getColor(R.color.text_secondary)
-    private val dividerColor get() = if (isDark()) 0x1AFFFFFF else getColor(R.color.divider)
+    private val t by lazy { FirefoxTheme(this) }
+    private val bgColor get() = t.bgColor()
+    private val cardColor get() = t.cardColor()
+    private val textColor get() = t.textColor()
+    private val subTextColor get() = t.textSecondary()
+    private val dividerColor get() = t.dividerColor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +58,7 @@ class FirefoxUsageActivity : Activity() {
         val topBar = RelativeLayout(this).apply { setPadding(dp(4), dp(8), dp(4), dp(8)) }
         topBar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_back)
-            setColorFilter(Color.WHITE); setBackgroundColor(0)
+            setColorFilter(textColor); setBackgroundColor(0)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { finish() }
         }, RelativeLayout.LayoutParams(
@@ -68,7 +66,7 @@ class FirefoxUsageActivity : Activity() {
         ).apply { addRule(RelativeLayout.ALIGN_PARENT_START); addRule(RelativeLayout.CENTER_VERTICAL) })
 
         topBar.addView(TextView(this).apply {
-            text = "مصرف داده"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            text = "مصرف داده"; textSize = 18f; setTextColor(textColor); gravity = Gravity.CENTER
         }, RelativeLayout.LayoutParams(
             RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT
         ).apply { addRule(RelativeLayout.CENTER_IN_PARENT) })
@@ -241,7 +239,7 @@ class FirefoxUsageActivity : Activity() {
         return row
     }
 
-    private fun bigStat(label: String, initialValue: String): TextView {
+    private fun bigStat(label: String, initialValue: String): LinearLayout {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -249,16 +247,16 @@ class FirefoxUsageActivity : Activity() {
         col.addView(TextView(this).apply {
             text = label; textSize = 11f; setTextColor(subTextColor); gravity = Gravity.CENTER
         })
-        val valueView = TextView(this).apply {
+        col.addView(TextView(this).apply {
             text = initialValue; textSize = 16f; setTextColor(textColor); gravity = Gravity.CENTER
             tag = "value"
-        }
-        col.addView(valueView)
-        return valueView // We'll traverse parent to update
+        })
+        return col
     }
 
-    private fun setStatValue(tv: TextView, value: String) {
-        tv.text = value
+    private fun setStatValue(col: LinearLayout, value: String) {
+        val tv = col.findViewWithTag<TextView>("value")
+        tv?.text = value
     }
 
     private fun chip(text: String, selected: Boolean, onClick: () -> Unit): View {
@@ -267,7 +265,7 @@ class FirefoxUsageActivity : Activity() {
             setTextColor(if (selected) Color.WHITE else subTextColor)
             setPadding(dp(14), dp(6), dp(14), dp(6))
             background = GradientDrawable().apply {
-                if (selected) setColor(0xFF7C4DFF.toInt()) else setStroke(1, if (isDark()) 0xFF444444.toInt() else 0xFFCCCCCC.toInt())
+                if (selected) setColor(t.primaryColor()) else { setColor(t.chipOff()); setStroke(1, t.cardBorder()) }
                 cornerRadius = dp(14).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
@@ -315,23 +313,9 @@ class FirefoxUsageActivity : Activity() {
         else -> "$bytes B"
     }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply {
-            setColor(cardColor); cornerRadius = dp(12).toFloat()
-            if (!isDark()) setStroke(1, dividerColor)
-        }
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) }
-    }
+    private fun card(): LinearLayout = t.card()
 
-    private fun thinDivider(): View = View(this).apply {
-        setBackgroundColor(dividerColor)
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-            marginStart = dp(16); marginEnd = dp(16)
-        }
-    }
+    private fun thinDivider(): View = t.thinDivider()
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }

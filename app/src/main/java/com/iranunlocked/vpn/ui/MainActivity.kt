@@ -514,8 +514,8 @@ class MainActivity : BaseActivity() {
             val r = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(Ui.dp(this@MainActivity, 16f), Ui.dp(this@MainActivity, 10f),
-                    Ui.dp(this@MainActivity, 16f), Ui.dp(this@MainActivity, 10f))
+                setPadding(Ui.dp(this@MainActivity, 14f), Ui.dp(this@MainActivity, 6f),
+                    Ui.dp(this@MainActivity, 14f), Ui.dp(this@MainActivity, 6f))
                 if (onClick != null) setOnClickListener { onClick() }
             }
             r.addView(android.widget.TextView(this).apply {
@@ -1096,11 +1096,11 @@ class MainActivity : BaseActivity() {
         serverCard.visibility = if (isAether || isFirefox) View.GONE else View.VISIBLE
 
         if (isFirefox) {
-            // Firefox engine — same button size as Aether
-            val btnSize = Ui.dp(this, 220f)
+            // Firefox engine — compact button to avoid scrolling
+            val btnSize = Ui.dp(this, 140f)
             connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
             val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-            telemetryStrip?.layoutParams?.height = Ui.dp(this, 68f)
+            telemetryStrip?.layoutParams?.height = Ui.dp(this, 48f)
             telemetryStrip?.requestLayout()
             buildFirefoxQuickPanel()
         } else if (isAether) {
