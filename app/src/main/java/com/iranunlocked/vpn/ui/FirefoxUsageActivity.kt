@@ -44,6 +44,10 @@ class FirefoxUsageActivity : Activity() {
     private val subTextColor get() = t.textSecondary(ctx)
     private val dividerColor get() = t.dividerColor(ctx)
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FirefoxTheme.applySystemBars(this)

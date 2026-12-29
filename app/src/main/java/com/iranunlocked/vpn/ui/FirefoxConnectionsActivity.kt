@@ -1,6 +1,7 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -22,6 +23,10 @@ class FirefoxConnectionsActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var listContainer: LinearLayout
     private var autoRefresh = true
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

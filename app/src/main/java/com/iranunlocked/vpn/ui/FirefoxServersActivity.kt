@@ -1,6 +1,7 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -26,6 +27,10 @@ class FirefoxServersActivity : Activity() {
     private var locations: JSONArray? = null
     private val ctx get() = this as android.content.Context
     private val t get() = FirefoxTheme
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

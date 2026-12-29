@@ -9,6 +9,7 @@
     <color name="card_border">#24242A</color>
     <color name="text">#EDEDF0</color>
     <color name="text_secondary">#8E8E98</color>
+    <color name="text_tertiary">#5E5E66</color>
     <color name="divider">#202026</color>
     <color name="selected_bg">#3A1219</color>
     <color name="good">#3DD68C</color>

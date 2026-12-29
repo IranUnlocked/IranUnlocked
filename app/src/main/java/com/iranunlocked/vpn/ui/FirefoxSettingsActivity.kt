@@ -1,6 +1,7 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -17,6 +18,10 @@ class FirefoxSettingsActivity : Activity() {
     private lateinit var store: Store
     private val ctx get() = this as android.content.Context
     private val t get() = FirefoxTheme
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

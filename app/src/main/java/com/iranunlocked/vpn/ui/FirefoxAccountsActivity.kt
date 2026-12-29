@@ -1,6 +1,7 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
+import android.content.Context
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.Configuration
@@ -41,6 +42,10 @@ class FirefoxAccountsActivity : Activity() {
     private val textColor get() = if (isDark()) Color.WHITE else getColor(R.color.text)
     private val subTextColor get() = if (isDark()) 0xFF888888.toInt() else getColor(R.color.text_secondary)
     private val dividerColor get() = if (isDark()) 0x1AFFFFFF else getColor(R.color.divider)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

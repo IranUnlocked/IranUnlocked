@@ -1,6 +1,7 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Typeface
@@ -31,6 +32,10 @@ class FirefoxLogsActivity : Activity() {
     private val allEntries = mutableListOf<LogEntry>()
 
     data class LogEntry(val level: String, val message: String, val time: String)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

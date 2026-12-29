@@ -2,6 +2,7 @@ package com.iranunlocked.vpn.ui
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Bundle
@@ -77,6 +78,10 @@ class FirefoxLoginActivity : Activity() {
     private var pollTimer: java.util.Timer? = null
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FirefoxTheme.applySystemBars(this)

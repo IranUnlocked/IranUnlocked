@@ -204,7 +204,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             val r2 = outer * (if (major) 0.90f else 0.875f)
             tick.strokeWidth = outer * (if (major) 0.016f else 0.009f)
             tick.color = if (on > 0.2f) argb(on, 255, (70 + on * 110).toInt(), 90)
-                         else idle(if (light) 0.22f else 0.14f)
+                         else idle(if (light) 0.38f else 0.14f)
             val ca = kotlin.math.cos(a)
             val sa = sin(a)
             canvas.drawLine(cx + ca * r1, cy + sa * r1, cx + ca * r2, cy + sa * r2, tick)
@@ -220,7 +220,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             oval.set(cx - radius, cy - radius, cx + radius, cy + radius)
             if (state == State.OFF) {
                 ring.shader = null
-                ring.color = idle(if (light) 0.18f else 0.10f)
+                ring.color = idle(if (light) 0.32f else 0.10f)
                 ring.strokeWidth = width
                 canvas.drawCircle(cx, cy, radius, ring)
                 continue

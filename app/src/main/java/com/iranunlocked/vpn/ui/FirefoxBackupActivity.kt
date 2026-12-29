@@ -1,6 +1,7 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
+import android.content.Context
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -20,6 +21,10 @@ import org.json.JSONObject
 class FirefoxBackupActivity : Activity() {
 
     private val ctx get() = this as android.content.Context
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
