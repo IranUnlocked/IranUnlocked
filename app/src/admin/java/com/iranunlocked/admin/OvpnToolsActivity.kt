@@ -1078,7 +1078,7 @@ class OvpnToolsActivity : BaseActivity() {
                 val wgConfigs = result.configs.filter { it.type == "WireGuard" }
 
                 val newFiles = ovpnConfigs.mapIndexed { i, cfg ->
-                    val safeName = cfg.name.replace(Regex("[^a-zA-Z0-9._\\-\\[\\]()🇦-🇿 ]"), "_")
+                    val safeName = cfg.name.replace(Regex("[^a-zA-Z0-9._@\\-\\[\\]()🇦-🇿 ]"), "_")
                         .take(60) + ".ovpn"
                     OvpnFile("", safeName, cfg.config, Uri.EMPTY)
                 }
