@@ -370,36 +370,37 @@ class MainActivity : BaseActivity() {
         val d = resources.displayMetrics.density
         fun dp(v: Float) = (v * d + 0.5f).toInt()
 
-        // ---- Heavy restriction mode toggle
-        val restrictRow = LinearLayout(this).apply {
+        // ---- Row 1: Restriction mode (toggle) | Beast mode (toggle)
+        val row1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(1f), 0, dp(1f))
-            setBackgroundColor(if (store.psiphonRestrictionMode) 0x1AFF5722.toInt() else 0)
         }
-        restrictRow.addView(TextView(this).apply {
-            text = "🛡️ " + getString(R.string.restriction_mode)
-            textSize = 13f; setTextColor(getColor(R.color.text))
+        // Restriction toggle
+        val restrictCell = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setBackgroundColor(if (store.psiphonRestrictionMode) 0x1AFF5722.toInt() else 0)
+            setPadding(0, dp(2f), dp(4f), dp(2f))
+        }
+        restrictCell.addView(TextView(this).apply {
+            text = "🛡️ محدودیت شدید"
+            textSize = 12f; setTextColor(getColor(R.color.text))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         val restrictSwitch = android.widget.Switch(this).apply {
             isChecked = store.psiphonRestrictionMode
             setOnCheckedChangeListener { _, c ->
                 store.psiphonRestrictionMode = c
-                restrictRow.setBackgroundColor(if (c) 0x1AFF5722.toInt() else 0)
+                restrictCell.setBackgroundColor(if (c) 0x1AFF5722.toInt() else 0)
                 if (c) {
-                    // Auto-enable beast mode + set CDN fronting protocol
                     store.psiphonBeastMode = true
                     store.psiphonProtocol = "FRONTED-MEEK-CDN-OSSH"
-                    // Load cached results if available and no manual IPs
-                    if (store.psiphonCdnEdgeIps.isBlank() && store.cachedEdgeIps.isNotBlank()) {
+                    if (store.psiphonCdnEdgeIps.isBlank() && store.cachedEdgeIps.isNotBlank())
                         store.psiphonCdnEdgeIps = store.cachedEdgeIps
-                    }
-                    if (store.psiphonCdnSniHostnames.isBlank() && store.cachedSniList.isNotBlank()) {
+                    if (store.psiphonCdnSniHostnames.isBlank() && store.cachedSniList.isNotBlank())
                         store.psiphonCdnSniHostnames = store.cachedSniList
-                    }
                     Toast.makeText(this@MainActivity, R.string.restriction_mode_on, Toast.LENGTH_SHORT).show()
-                    // Rebuild panel to reflect changes
                     psiphonPanelBuilt = false
                     buildPsiphonQuickPanel()
                 } else {
@@ -407,48 +408,65 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
-        restrictRow.addView(restrictSwitch)
-        panel.addView(restrictRow)
+        restrictCell.addView(restrictSwitch)
+        row1.addView(restrictCell)
 
-        // ---- divider after restriction mode
-        panel.addView(View(this).apply {
+        // Divider between columns
+        row1.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.divider))
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(1f); bottomMargin = dp(1f)
+        }, LinearLayout.LayoutParams(dp(1f), LinearLayout.LayoutParams.MATCH_PARENT).apply {
+            leftMargin = dp(4f); rightMargin = dp(4f)
         })
 
-        // ---- Protocol selector (inline label)
-        panel.addView(quickChip("پروتکل اتصال: ${protocolLabel()}") { pickPsiphonProtocol() })
-
-        // ---- Beast mode toggle
-        val beastRow = LinearLayout(this).apply {
+        // Beast toggle
+        val beastCell = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(1f), 0, dp(1f))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(dp(4f), dp(2f), 0, dp(2f))
         }
-        beastRow.addView(TextView(this).apply {
+        beastCell.addView(TextView(this).apply {
             text = getString(R.string.psiphon_beast_mode)
-            textSize = 13f; setTextColor(getColor(R.color.text))
+            textSize = 12f; setTextColor(getColor(R.color.text))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        val beastSwitch = android.widget.Switch(this).apply {
+        beastCell.addView(android.widget.Switch(this).apply {
             isChecked = store.psiphonBeastMode
             setOnCheckedChangeListener { _, c -> store.psiphonBeastMode = c }
-        }
-        beastRow.addView(beastSwitch)
-        panel.addView(beastRow)
+        })
+        row1.addView(beastCell)
+        panel.addView(row1)
 
-        // ---- divider
+        // ---- Divider
         panel.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.divider))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1f)).apply {
-            topMargin = dp(1f); bottomMargin = dp(1f)
+            topMargin = dp(2f); bottomMargin = dp(2f)
         })
 
-        // ---- CDN Edge IPs (inline label)
-        panel.addView(quickChip(
-            "آی‌پی‌های CDN: " + (if (store.psiphonCdnEdgeIps.isBlank()) "پیش‌فرض" else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} آی‌پی")
-        ) { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) })
+        // ---- Row 2: Protocol (chip) | CDN IPs (chip)
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row2.addView(quickChip("پروتکل: ${protocolLabel()}") { pickPsiphonProtocol() }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(4f)
+            }
+        })
+        row2.addView(quickChip(
+            "CDN: " + (if (store.psiphonCdnEdgeIps.isBlank()) "پیش‌فرض" else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} IP")
+        ) { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4f)
+            }
+        })
+        panel.addView(row2)
+
+        // ---- Row 3: SNI Scanner (full width chip)
+        panel.addView(quickChip("🔍 " + getString(R.string.psiphon_sni_scanner)) {
+            startActivity(Intent(this@MainActivity, SniScannerActivity::class.java))
+        })
     }
 
     private fun quickLabel(text: String): TextView {
@@ -1074,11 +1092,11 @@ class MainActivity : BaseActivity() {
         // Per-protocol extra content height
         val hasServerCard = !isAether && !isFirefox
         val hasFooterFabs = !isServerless
-        val serverCardDp = if (hasServerCard) 60f else 0f   // server ticket
+        val serverCardDp = if (hasServerCard) 48f else 0f   // server ticket
         val footerDp = if (hasFooterFabs) 44f else 0f       // auto-connect + refresh row
         val panelDp = when {
             isFirefox -> 140f   // 3 tiles row
-            isPsiphon -> 155f   // restriction + proto + beast + CDN + dividers (compact)
+            isPsiphon -> 120f   // 2-col layout: toggles row + chips row + SNI row
             isAether -> 180f    // mode tabs + chips
             else -> 0f
         }
