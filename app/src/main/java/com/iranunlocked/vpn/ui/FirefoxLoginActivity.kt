@@ -480,7 +480,7 @@ class FirefoxLoginActivity : Activity() {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             textSize = 15f; setTextColor(t.textColor(ctx)); setHintTextColor(t.textSecondary(ctx))
-            setPadding(t.dp(ctx, 12), t.dp(ctx, 10), t.dp(ctx, 44), t.dp(ctx, 10))
+            setPadding(t.dp(ctx, 44), t.dp(ctx, 10), t.dp(ctx, 12), t.dp(ctx, 10))
             val bg = android.graphics.drawable.GradientDrawable().apply {
                 setColor(t.chipOff(ctx)); cornerRadius = t.dp(ctx, 8).toFloat()
                 if (!t.isDark(ctx)) setStroke(1, t.cardBorder(ctx))
@@ -502,8 +502,8 @@ class FirefoxLoginActivity : Activity() {
             background = null
             val sz = t.dp(ctx, 40)
             layoutParams = FrameLayout.LayoutParams(sz, sz).apply {
-                gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                marginEnd = t.dp(ctx, 4)
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                marginStart = t.dp(ctx, 4)
             }
             contentDescription = "نمایش رمز عبور"
             setOnClickListener {
