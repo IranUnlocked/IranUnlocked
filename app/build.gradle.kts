@@ -108,6 +108,7 @@ kotlin {
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
     implementation("com.google.zxing:core:3.5.3")
+    implementation("androidx.webkit:webkit:1.12.1")
     // Psiphon runs as a subprocess (ConsoleClient binary bundled as libpsiphoncli.so)
     // No AAR needed — avoids dual Go runtime crash
 }
