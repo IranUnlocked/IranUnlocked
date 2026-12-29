@@ -3,6 +3,9 @@ name: Build hev-socks5-tunnel native lib
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,7 +49,18 @@ jobs:
             fi
           done
 
-      - name: Upload .so artifacts
+      - name: Commit and push .so files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f app/src/main/jniLibs/
+          git commit -m "build: add hev-socks5-tunnel native libs for tun2socks
+
+          Built from heiher/hev-socks5-tunnel with PKGNAME/CLSNAME
+          set to com/iranunlocked/vpn/core/Tun2Socks for JNI binding." || echo "No changes"
+          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git HEAD:main
+
+      - name: Upload .so artifacts (backup)
         uses: actions/upload-artifact@v4
         with:
           name: hev-socks5-tunnel-libs
