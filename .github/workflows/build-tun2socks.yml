@@ -15,30 +15,31 @@ jobs:
         with:
           ndk-version: r26d
 
-      - name: Clone and build hev-socks5-tunnel
+      - name: Clone hev-socks5-tunnel
+        run: git clone --recursive https://github.com/heiher/hev-socks5-tunnel /tmp/hev-src
+
+      - name: Build with ndk-build
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
-          git clone --recursive https://github.com/heiher/hev-socks5-tunnel /tmp/hev-src
+          # hev-socks5-tunnel has its own Android.mk at repo root
+          # ndk-build needs NDK_PROJECT_PATH and APP_BUILD_SCRIPT
           cd /tmp/hev-src
 
-          # Write Application.mk
-          cat > Application.mk << 'APPEOF'
-          APP_ABI := armeabi-v7a arm64-v8a x86 x86_64
-          APP_PLATFORM := android-21
-          APPEOF
-
-          # Build with our package/class names for JNI binding
           $ANDROID_NDK_HOME/ndk-build -j$(nproc) \
+            NDK_PROJECT_PATH=/tmp/hev-src \
+            APP_BUILD_SCRIPT=/tmp/hev-src/Android.mk \
+            APP_ABI="armeabi-v7a arm64-v8a x86 x86_64" \
+            APP_PLATFORM=android-21 \
             APP_CFLAGS="-DPKGNAME=com/iranunlocked/vpn/core -DCLSNAME=Tun2Socks"
 
       - name: Copy .so files to repo
         run: |
           for abi in armeabi-v7a arm64-v8a x86 x86_64; do
             mkdir -p app/src/main/jniLibs/$abi
-            so_file=$(find /tmp/hev-src/libs/$abi -name "libhev-socks5-tunnel.so" 2>/dev/null | head -1)
+            so_file=$(find /tmp/hev-src/libs/$abi -name "*.so" 2>/dev/null | head -1)
             if [ -n "$so_file" ]; then
-              cp "$so_file" app/src/main/jniLibs/$abi/
+              cp "$so_file" app/src/main/jniLibs/$abi/libhev-socks5-tunnel.so
               echo "✓ $abi: $(ls -lh app/src/main/jniLibs/$abi/libhev-socks5-tunnel.so | awk '{print $5}')"
             else
               echo "✗ $abi: not found"
