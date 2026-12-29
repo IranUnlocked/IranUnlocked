@@ -596,8 +596,8 @@ class MainActivity : BaseActivity() {
 
         // ---- Mode tabs row (MASQUE | GOOL | WG | MiM)
         val dark = isDark()
-        val tabBg = if (dark) 0xFF1A1A2E.toInt() else 0xFFF0F0F5.toInt()
-        val chipBg = if (dark) 0xFF1A1A2E.toInt() else 0xFFE8E8F0.toInt()
+        val tabBg = if (dark) 0xFF1A1A2E.toInt() else getColor(R.color.chip_off)
+        val chipBg = if (dark) 0xFF1A1A2E.toInt() else getColor(R.color.chip_off)
         val selColor = 0xFF6C3AED.toInt()
         val selText = 0xFFFFFFFF.toInt()
         val unselText = if (dark) 0xFF888888.toInt() else 0xFF555555.toInt()
