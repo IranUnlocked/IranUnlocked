@@ -1,6 +1,9 @@
 package com.iranunlocked.admin
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.CheckBox
@@ -164,6 +167,19 @@ class FeedbackAdminActivity : BaseActivity() {
             metaTv.setTextColor(getColor(R.color.text_secondary))
             metaTv.setPadding(0, (6 * d).toInt(), 0, 0)
             col.addView(metaTv)
+
+            // copy button
+            val copyBtn = TextView(this)
+            copyBtn.text = "📋 کپی متن"
+            copyBtn.textSize = 13f; copyBtn.typeface = Ui.bold(this)
+            copyBtn.setTextColor(getColor(R.color.accent))
+            copyBtn.setPadding(0, (8 * d).toInt(), 0, 0)
+            copyBtn.setOnClickListener {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("feedback", msg.message))
+                toast("متن کپی شد")
+            }
+            col.addView(copyBtn)
 
             // delete button
             val delBtn = TextView(this)
