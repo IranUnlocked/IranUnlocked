@@ -1,6 +1,7 @@
 package com.iranunlocked.vpn.ui
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -35,12 +36,13 @@ class FirefoxUsageActivity : Activity() {
     private var currentPeriod = "all" // all, week, month
     private var autoRefresh = true
 
-    private val t by lazy { FirefoxTheme(this) }
-    private val bgColor get() = t.bgColor()
-    private val cardColor get() = t.cardColor()
-    private val textColor get() = t.textColor()
-    private val subTextColor get() = t.textSecondary()
-    private val dividerColor get() = t.dividerColor()
+    private val t get() = FirefoxTheme
+    private val ctx get() = this as Context
+    private val bgColor get() = t.bgColor(ctx)
+    private val cardColor get() = t.cardColor(ctx)
+    private val textColor get() = t.textColor(ctx)
+    private val subTextColor get() = t.textSecondary(ctx)
+    private val dividerColor get() = t.dividerColor(ctx)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -265,7 +267,7 @@ class FirefoxUsageActivity : Activity() {
             setTextColor(if (selected) Color.WHITE else subTextColor)
             setPadding(dp(14), dp(6), dp(14), dp(6))
             background = GradientDrawable().apply {
-                if (selected) setColor(t.primaryColor()) else { setColor(t.chipOff()); setStroke(1, t.cardBorder()) }
+                if (selected) setColor(t.primaryColor(ctx)) else { setColor(t.chipOff(ctx)); setStroke(1, t.cardBorder(ctx)) }
                 cornerRadius = dp(14).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
@@ -313,9 +315,9 @@ class FirefoxUsageActivity : Activity() {
         else -> "$bytes B"
     }
 
-    private fun card(): LinearLayout = t.card()
+    private fun card(): LinearLayout = t.card(ctx)
 
-    private fun thinDivider(): View = t.thinDivider()
+    private fun thinDivider(): View = t.thinDivider(ctx)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
