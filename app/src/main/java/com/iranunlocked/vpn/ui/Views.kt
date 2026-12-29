@@ -165,9 +165,11 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (width == 0 || height == 0) return
         val cx = width / 2f
         val cy = height / 2f
         val outer = min(width, height) / 2f * pressScale
+        if (outer < 1f) return
         val r = outer * 0.42f
 
         val light = isLightTheme()
