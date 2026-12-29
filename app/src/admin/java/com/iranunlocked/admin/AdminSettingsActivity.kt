@@ -34,12 +34,23 @@ class AdminSettingsActivity : BaseActivity() {
         val admSecret = AdminUi.edit(this, "ADMIN_SECRET (خالی = استفاده از Webhook Secret)", AdminStore.adminSecret(this), multiline = false, ltr = true)
         col.addView(admSecret)
 
+        // ---- AMB Decoder keys
+        col.addView(AdminUi.label(this, "🔑 کلید خوانش AMB (AW_READER)"))
+        val ambReader = AdminUi.edit(this, "base64url (خالی = پیش‌فرض)", AdminStore.ambReaderKey(this), multiline = false, ltr = true)
+        col.addView(ambReader)
+
+        col.addView(AdminUi.label(this, "🔑 کلید پابلیشر AMB (JWK JSON)"))
+        val ambPub = AdminUi.edit(this, "{\"kty\":\"EC\",\"x\":\"…\",\"y\":\"…\",\"crv\":\"P-256\"}", AdminStore.ambPublisherKey(this), multiline = true, ltr = true)
+        col.addView(ambPub)
+
         col.addView(AdminUi.button(this, R.string.admin_save) {
             AdminStore.setPrivateKey(this, pk.text.toString())
             AdminStore.setToken(this, token.text.toString())
             AdminStore.setWorkerUrl(this, worker.text.toString())
             AdminStore.setWebhookSecret(this, whSecret.text.toString())
             AdminStore.setAdminSecret(this, admSecret.text.toString())
+            AdminStore.setAmbReaderKey(this, ambReader.text.toString())
+            AdminStore.setAmbPublisherKey(this, ambPub.text.toString())
             toast(getString(R.string.admin_saved))
             finish()
         })
@@ -54,6 +65,8 @@ class AdminSettingsActivity : BaseActivity() {
             json.put("worker", worker.text.toString())
             json.put("wh", whSecret.text.toString())
             json.put("adminSecret", admSecret.text.toString())
+            json.put("amb_reader", ambReader.text.toString())
+            json.put("amb_pub", ambPub.text.toString())
             val clip = getSystemService(ClipboardManager::class.java)
             clip.setPrimaryClip(ClipData.newPlainText("admin-backup", json.toString()))
             toast(getString(R.string.admin_backup_copied))
@@ -69,12 +82,16 @@ class AdminSettingsActivity : BaseActivity() {
                 worker.setText(json.optString("worker", ""))
                 whSecret.setText(json.optString("wh", ""))
                 admSecret.setText(json.optString("adminSecret", ""))
+                ambReader.setText(json.optString("amb_reader", ""))
+                ambPub.setText(json.optString("amb_pub", ""))
                 // auto-save
                 AdminStore.setPrivateKey(this, pk.text.toString())
                 AdminStore.setToken(this, token.text.toString())
                 AdminStore.setWorkerUrl(this, worker.text.toString())
                 AdminStore.setWebhookSecret(this, whSecret.text.toString())
                 AdminStore.setAdminSecret(this, admSecret.text.toString())
+                AdminStore.setAmbReaderKey(this, ambReader.text.toString())
+                AdminStore.setAmbPublisherKey(this, ambPub.text.toString())
                 toast(getString(R.string.admin_backup_restored))
             } catch (_: Exception) {
                 toast(getString(R.string.admin_backup_invalid))

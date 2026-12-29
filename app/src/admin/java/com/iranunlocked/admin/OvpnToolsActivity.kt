@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.LinearLayout.LayoutParams.MATCH_PARENT
 import android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import com.iranunlocked.vpn.R
@@ -29,6 +30,7 @@ class OvpnToolsActivity : BaseActivity() {
     private lateinit var container: LinearLayout
     private val REQ_FOLDER = 500
     private val REQ_FILES  = 501
+    private val REQ_AMB    = 502
     private var treeUri: Uri? = null
     private var configs = mutableListOf<OvpnFile>()
     private val selected = linkedSetOf<Int>() // indices
@@ -109,6 +111,13 @@ class OvpnToolsActivity : BaseActivity() {
             }
             startActivityForResult(intent, REQ_FILES)
         })
+        container.addView(AdminUi.buttonText(this, "📦  وارد کردن .amb (AmirWeb)") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            startActivityForResult(intent, REQ_AMB)
+        })
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -117,6 +126,7 @@ class OvpnToolsActivity : BaseActivity() {
         when (requestCode) {
             REQ_FOLDER -> { treeUri = data.data ?: return; loadFolder() }
             REQ_FILES  -> loadPickedFiles(data)
+            REQ_AMB    -> loadAmbFile(data)
         }
     }
 
@@ -251,6 +261,9 @@ class OvpnToolsActivity : BaseActivity() {
         container.addView(AdminUi.buttonText(this, "🌐  شناسایی سرورها (IP/شرکت/کشور)") { identifyServers() })
 
         if (selected.isNotEmpty()) {
+            container.addView(AdminUi.buttonText(this, "✏️  رینیم گروهی ${selected.size} فایل") {
+                batchRenameDialog()
+            })
             container.addView(AdminUi.buttonText(this, "☁️  ارسال ${selected.size} فایل به ساب GitHub") {
                 confirmUploadToSub()
             })
@@ -276,6 +289,13 @@ class OvpnToolsActivity : BaseActivity() {
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             }
             startActivityForResult(intent, REQ_FILES)
+        })
+        container.addView(AdminUi.buttonText(this, "📦  وارد کردن .amb") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            startActivityForResult(intent, REQ_AMB)
         })
 
         // file list
@@ -948,6 +968,276 @@ class OvpnToolsActivity : BaseActivity() {
             .setView(scroll)
             .setPositiveButton(R.string.close, null)
             .show()
+    }
+
+    // ---- AMB import
+
+    private fun loadAmbFile(data: Intent) {
+        val uri = data.data ?: return
+        val raw = try {
+            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+        } catch (e: Exception) { toast("❌ خطا در خواندن فایل: ${e.message}"); return }
+
+        if (raw.isBlank()) { toast("فایل خالیه"); return }
+
+        // Check if locked (needs password)
+        val cleaned = raw.trim().replace("amir://v1/", "").replace(Regex("\\s"), "")
+        val bytes = try {
+            android.util.Base64.decode(
+                cleaned.replace('-', '+').replace('_', '/'),
+                android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP
+            )
+        } catch (_: Exception) { toast("❌ فایل AMB نیست"); return }
+
+        if (bytes.size < 114 || String(bytes, 0, 4, Charsets.UTF_8) != "AWT1") {
+            toast("❌ فایل AMB نیست"); return
+        }
+
+        val locked = bytes[4].toInt() == 1
+        if (locked) {
+            showAmbPasswordDialog(raw)
+        } else {
+            val reader = AdminStore.ambReaderKey(this).ifEmpty { null }
+            val pub = AdminStore.ambPublisherKey(this).ifEmpty { null }
+            decodeAmb(raw, null, reader, pub)
+        }
+    }
+
+    private fun showAmbPasswordDialog(raw: String) {
+        val d = resources.displayMetrics.density
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
+        }
+
+        // Password
+        col.addView(AdminUi.label(this, "رمز عبور فایل .amb"))
+        val etPass = AdminUi.edit(this, "password", "", ltr = true)
+        col.addView(etPass)
+
+        // AW_READER key
+        val savedReader = AdminStore.ambReaderKey(this)
+        col.addView(AdminUi.label(this, "کلید خوانش (AW_READER)"))
+        val etReader = AdminUi.edit(this, "base64url (خالی = پیش‌فرض)", savedReader, ltr = true)
+        etReader.textSize = 11f
+        col.addView(etReader)
+
+        // Publisher public key
+        val savedPub = AdminStore.ambPublisherKey(this)
+        col.addView(AdminUi.label(this, "کلید پابلیشر (JWK JSON)"))
+        val etPub = AdminUi.edit(this, "{\"kty\":\"EC\",...} (خالی = پیش‌فرض)", savedPub, ltr = true)
+        etPub.textSize = 11f
+        etPub.minLines = 2
+        col.addView(etPub)
+
+        // Save checkbox
+        val cbSave = CheckBox(this).apply {
+            text = "ذخیره کلیدها برای دفعات بعد"
+            isChecked = true
+            textSize = 13f; typeface = Ui.regular(this@OvpnToolsActivity)
+            setTextColor(getColor(R.color.text))
+        }
+        col.addView(cbSave)
+
+        AlertDialog.Builder(this)
+            .setTitle("📦 رمزگشایی AMB")
+            .setView(ScrollView(this).also { it.addView(col) })
+            .setPositiveButton("🔓 دیکد") { _, _ ->
+                val pw = etPass.text.toString().trim()
+                val reader = etReader.text.toString().trim().ifEmpty { null }
+                val pub = etPub.text.toString().trim().ifEmpty { null }
+
+                // Save keys if requested
+                if (cbSave.isChecked) {
+                    AdminStore.setAmbReaderKey(this, reader ?: "")
+                    AdminStore.setAmbPublisherKey(this, pub ?: "")
+                }
+
+                decodeAmb(raw, pw.ifEmpty { null }, reader, pub)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun decodeAmb(raw: String, password: String?, readerKey: String? = null, publisherJwk: String? = null) {
+        container.removeAllViews()
+        val progress = ProgressBar(this).apply {
+            isIndeterminate = true
+            val lp = LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+            lp.gravity = Gravity.CENTER
+            layoutParams = lp
+        }
+        container.addView(AdminUi.label(this, "در حال رمزگشایی... (ممکنه ۳۰ ثانیه طول بکشه)"))
+        container.addView(progress)
+
+        Thread {
+            try {
+                val result = AmbDecoder.decode(raw, password, readerKey, publisherJwk)
+
+                val ovpnConfigs = result.configs.filter { it.type == "OpenVPN" }
+                val wgConfigs = result.configs.filter { it.type == "WireGuard" }
+
+                val newFiles = ovpnConfigs.mapIndexed { i, cfg ->
+                    val safeName = cfg.name.replace(Regex("[^a-zA-Z0-9._\\-\\[\\]()🇦-🇿 ]"), "_")
+                        .take(60) + ".ovpn"
+                    OvpnFile("", safeName, cfg.config, Uri.EMPTY)
+                }
+
+                main.post {
+                    configs.addAll(newFiles)
+                    selected.clear()
+                    // Select the newly added ones
+                    val startIdx = configs.size - newFiles.size
+                    for (i in startIdx until configs.size) selected.add(i)
+
+                    val sb = StringBuilder()
+                    sb.append("✅ رمزگشایی موفق!")
+                    sb.append("\n📋 ${result.configs.size} کانفیگ کلی")
+                    sb.append("\n🔑 امضا: ${if (result.signatureValid) "✅ تأیید" else "❌ نامعتبر"}")
+                    if (ovpnConfigs.isNotEmpty()) sb.append("\n🛡 ${ovpnConfigs.size} OpenVPN")
+                    if (wgConfigs.isNotEmpty()) sb.append("\n📡 ${wgConfigs.size} WireGuard (فقط نمایش)")
+
+                    // Show WireGuard info if any
+                    if (wgConfigs.isNotEmpty()) {
+                        sb.append("\n\n--- WireGuard (غیرقابل ارسال) ---")
+                        for (cfg in wgConfigs) {
+                            val endpoint = Regex("Endpoint\\s*=\\s*([^\\s]+)").find(cfg.config)?.groupValues?.get(1) ?: "?"
+                            sb.append("\n• ${cfg.name} → $endpoint")
+                        }
+                    }
+
+                    toast(sb.toString())
+                    render()
+                }
+            } catch (e: Exception) {
+                main.post {
+                    container.removeAllViews()
+                    container.addView(AdminUi.label(this, "❌ رمزگشایی ناموفق:\n${e.message}"))
+                    showPickFolder()
+                }
+            }
+        }.start()
+    }
+
+    // ---- batch rename
+
+    private fun batchRenameDialog() {
+        val d = resources.displayMetrics.density
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
+        }
+
+        col.addView(AdminUi.label(this, "الگوی نام فایل"))
+        val etPattern = AdminUi.edit(this, "IU-Server-{n}", "IU-Server-{n}", ltr = true)
+        col.addView(etPattern)
+
+        col.addView(AdminUi.label(this, "شماره شروع"))
+        val etStart = AdminUi.edit(this, "1", "1", ltr = true)
+        etStart.inputType = InputType.TYPE_CLASS_NUMBER
+        col.addView(etStart)
+
+        col.addView(AdminUi.label(this, "اسم نمایشی (FRIENDLY_NAME)"))
+        val etFriendly = AdminUi.edit(this, "خالی = نام فایل", "", ltr = true)
+        col.addView(etFriendly)
+
+        // Preview
+        val previewTv = TextView(this).apply {
+            textSize = 11f; typeface = Ui.regular(this@OvpnToolsActivity)
+            setTextColor(getColor(R.color.text_secondary))
+            textDirection = View.TEXT_DIRECTION_LTR
+            setPadding((4 * d).toInt(), (8 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
+        }
+        fun updatePreview() {
+            val pattern = etPattern.text.toString()
+            val start = etStart.text.toString().toIntOrNull() ?: 1
+            val sb = StringBuilder("پیش‌نمایش:\n")
+            val sorted = selected.sorted()
+            for ((i, idx) in sorted.withIndex()) {
+                val num = start + i
+                val name = pattern.replace("{n}", "$num")
+                    .replace("{server}", configs[idx].server)
+                    .replace("{proto}", configs[idx].proto)
+                    .replace("{port}", configs[idx].port)
+                sb.append("  ${configs[idx].displayName} → $name.ovpn\n")
+                if (i >= 4) { sb.append("  ...و ${sorted.size - 5} تای دیگه"); break }
+            }
+            previewTv.text = sb.toString()
+        }
+        updatePreview()
+
+        val tw = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { updatePreview() }
+        }
+        etPattern.addTextChangedListener(tw)
+        etStart.addTextChangedListener(tw)
+
+        col.addView(previewTv)
+
+        AlertDialog.Builder(this)
+            .setTitle("✏️ رینیم گروهی ${selected.size} فایل")
+            .setView(ScrollView(this).also { it.addView(col) })
+            .setPositiveButton("✏️ تغییر نام") { _, _ ->
+                val pattern = etPattern.text.toString().trim()
+                val start = etStart.text.toString().toIntOrNull() ?: 1
+                val friendly = etFriendly.text.toString().trim()
+                batchRename(pattern, start, friendly)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun batchRename(pattern: String, start: Int, friendly: String) {
+        val sorted = selected.sorted()
+        var count = 0
+        for ((i, idx) in sorted.withIndex()) {
+            val num = start + i
+            val cfg = configs[idx]
+            val newName = pattern.replace("{n}", "$num")
+                .replace("{server}", cfg.server)
+                .replace("{proto}", cfg.proto)
+                .replace("{port}", cfg.port)
+            val fileName = "$newName.ovpn"
+
+            // Update friendly name in config content
+            var content = cfg.content
+            val friendlyName = friendly.ifEmpty { newName }
+            content = if (content.contains("# OVPN_FRIENDLY_PROFILE_NAME=")) {
+                content.replace(
+                    Regex("# OVPN_FRIENDLY_PROFILE_NAME=.*"),
+                    "# OVPN_FRIENDLY_PROFILE_NAME=$friendlyName"
+                )
+            } else {
+                val lines = content.lines().toMutableList()
+                val clientIdx = lines.indexOfFirst { it.trim() == "client" }
+                if (clientIdx >= 0) lines.add(clientIdx + 1, "# OVPN_FRIENDLY_PROFILE_NAME=$friendlyName")
+                else lines.add(0, "# OVPN_FRIENDLY_PROFILE_NAME=$friendlyName")
+                lines.joinToString("\n")
+            }
+
+            // Try to rename on disk if uri is valid
+            if (cfg.uri != Uri.EMPTY) {
+                try {
+                    val result = DocumentsContract.renameDocument(contentResolver, cfg.uri, fileName)
+                    if (result != null) {
+                        configs[idx] = cfg.copy(displayName = fileName, content = content, uri = result)
+                        // Also save content changes
+                        contentResolver.openOutputStream(result, "wt")?.use { it.write(content.toByteArray()) }
+                        count++
+                        continue
+                    }
+                } catch (_: Exception) {}
+            }
+
+            // For AMB-imported files (uri = EMPTY), just update in-memory
+            configs[idx] = cfg.copy(displayName = fileName, content = content)
+            count++
+        }
+
+        toast("✏️ $count فایل تغییر نام داده شد")
+        render()
     }
 
     private fun normalizeFileName(name: String): String {

@@ -33,7 +33,14 @@ object AdminStore {
         conn.setRequestProperty("X-Admin-Secret", secret)
         return conn
     }
-}
+
+    /** AmirWeb AW_READER key (base64url) — empty means use built-in default */
+    fun ambReaderKey(ctx: Context): String = Crypt.readText(f(ctx, "admin_amb_reader.enc")) ?: ""
+    fun setAmbReaderKey(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_amb_reader.enc"), v.trim())
+
+    /** AmirWeb publisher public key JWK JSON — empty means use built-in default */
+    fun ambPublisherKey(ctx: Context): String = Crypt.readText(f(ctx, "admin_amb_pub.enc")) ?: ""
+    fun setAmbPublisherKey(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_amb_pub.enc"), v.trim())}
 
 /** Repos and paths the admin app edits. */
 object AdminConfig {
