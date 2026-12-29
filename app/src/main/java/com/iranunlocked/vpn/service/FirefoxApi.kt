@@ -68,7 +68,13 @@ object FirefoxApi {
     fun ensureCoreRunning(dataDir: String) {
         ensureCore()
         try {
-            if (mobile.Mobile.running()) return
+            if (mobile.Mobile.running()) {
+                // Core already running — just make sure we have the token and address
+                if (token.isEmpty()) init(dataDir)
+                if (baseUrl.isEmpty()) refreshBase()
+                Log.i(TAG, "Go core already running, token=${token.isNotEmpty()}, base=$baseUrl")
+                return
+            }
             Log.i(TAG, "Starting Go core for sign-in (with tunnel)...")
             mobile.Mobile.start(dataDir, true) // start WITH tunnel so sign-in proxy works
             // Re-read the token the core writes on start

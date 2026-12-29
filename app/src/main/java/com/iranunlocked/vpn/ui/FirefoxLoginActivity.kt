@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Bundle
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -311,14 +313,9 @@ class FirefoxLoginActivity : Activity() {
         Log.i(TAG, "handleWebChannel: cmd=$command data=$data")
         when (command) {
             "fxaccounts:fxa_status" -> {
-                // Reply: no signed-in user, with capabilities
-                val caps = JSONObject().apply {
-                    put("multiService", true)
-                    put("pairing", false)
-                    put("engines", JSONArray())
-                }
+                // Reply: no signed-in user, with empty capabilities (like Arman)
                 val reply = JSONObject().apply {
-                    put("capabilities", caps)
+                    put("capabilities", JSONObject())
                     put("signedInUser", JSONObject.NULL)
                 }
                 replyWebChannel(id, messageId, command, reply)
@@ -404,15 +401,27 @@ class FirefoxLoginActivity : Activity() {
             override fun run() {
                 val state = FirefoxApi.signInGet(id)
                 if (state != null) {
-                    val finished = state.optBoolean("finished", false) ||
-                        state.optString("status", "") == "ready"
-                    if (finished) {
-                        pollTimer?.cancel()
-                        runOnUiThread {
-                            Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
-                            setResult(RESULT_OK)
-                            finish()
+                    val step = state.optString("step", "")
+                    when (step) {
+                        "done" -> {
+                            pollTimer?.cancel()
+                            runOnUiThread {
+                                Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
+                                setResult(RESULT_OK)
+                                finish()
+                            }
                         }
+                        "failed", "cancelled" -> {
+                            pollTimer?.cancel()
+                            val err = state.optString("error", "خطای ورود")
+                            runOnUiThread {
+                                statusText.text = "خطا: $err"
+                                statusText.setTextColor(Color.RED)
+                                progressBar.visibility = View.GONE
+                                sessionCaptured = false
+                            }
+                        }
+                        // For challenge steps, keep polling — user handles in browser
                     }
                 }
             }
@@ -469,14 +478,45 @@ class FirefoxLoginActivity : Activity() {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             textSize = 15f; setTextColor(t.textColor(ctx)); setHintTextColor(t.textSecondary(ctx))
-            setPadding(t.dp(ctx, 12), t.dp(ctx, 10), t.dp(ctx, 12), t.dp(ctx, 10))
+            setPadding(t.dp(ctx, 12), t.dp(ctx, 10), t.dp(ctx, 44), t.dp(ctx, 10))
             val bg = android.graphics.drawable.GradientDrawable().apply {
                 setColor(t.chipOff(ctx)); cornerRadius = t.dp(ctx, 8).toFloat()
                 if (!t.isDark(ctx)) setStroke(1, t.cardBorder(ctx))
             }
             background = bg
         }
-        formCard.addView(passInput)
+        // Password field + eye toggle in a FrameLayout
+        val passFrame = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        passFrame.addView(passInput)
+        var passVisible = false
+        val eyeBtn = ImageButton(ctx).apply {
+            setImageResource(android.R.drawable.ic_menu_view)
+            setColorFilter(t.textSecondary(ctx))
+            background = null
+            val sz = t.dp(ctx, 40)
+            layoutParams = FrameLayout.LayoutParams(sz, sz).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                marginEnd = t.dp(ctx, 4)
+            }
+            contentDescription = "نمایش رمز عبور"
+            setOnClickListener {
+                passVisible = !passVisible
+                passInput.transformationMethod = if (passVisible)
+                    HideReturnsTransformationMethod.getInstance()
+                else
+                    PasswordTransformationMethod.getInstance()
+                passInput.setSelection(passInput.text.length)
+                alpha = if (passVisible) 1f else 0.5f
+            }
+            alpha = 0.5f
+        }
+        passFrame.addView(eyeBtn)
+        formCard.addView(passFrame)
 
         container.addView(formCard)
 
@@ -557,8 +597,11 @@ class FirefoxLoginActivity : Activity() {
             Thread {
                 // Ensure Go core is running
                 FirefoxApi.ensureCoreRunning(filesDir.absolutePath)
+                // Re-read token after core start
+                FirefoxApi.refreshToken(filesDir.absolutePath)
                 runOnUiThread { statusText.text = "در حال ورود..." }
                 val result = FirefoxApi.signInStart(email, pass)
+                Log.i(TAG, "signInStart result: $result")
                 runOnUiThread {
                     progressBar.visibility = View.GONE
                     if (result == null) {
@@ -568,11 +611,33 @@ class FirefoxLoginActivity : Activity() {
                     }
                     val id = result.optString("id", "")
                     val status = result.optInt("_status", 0)
+                    val step = result.optString("step", "")
 
                     if (status in 200..299 && id.isNotEmpty()) {
                         signInId = id
-                        // Check if challenge needed
-                        checkSignInState(id, challengeCard, verifyBtn, challengeStatus)
+                        // Check the step immediately from the response
+                        when (step) {
+                            "done" -> {
+                                Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
+                                setResult(RESULT_OK)
+                                finish()
+                            }
+                            "failed" -> {
+                                val err = result.optString("error", "خطای ورود")
+                                val errCode = result.optString("error_code", "")
+                                statusText.text = when (errCode) {
+                                    "wrong_password" -> "رمز عبور اشتباه است"
+                                    "no_account" -> "حسابی با این ایمیل یافت نشد"
+                                    "too_many_attempts" -> "تلاش‌های زیاد — کمی صبر کنید"
+                                    else -> "خطا: $err"
+                                }
+                                statusText.setTextColor(Color.RED)
+                            }
+                            else -> {
+                                // working, need_email_code, etc.
+                                checkSignInState(id, challengeCard, verifyBtn, challengeStatus)
+                            }
+                        }
                     } else {
                         val err = result.optString("error",
                             result.optString("message", "خطای ورود"))
@@ -586,6 +651,8 @@ class FirefoxLoginActivity : Activity() {
 
     private fun checkSignInState(id: String, challengeCard: View, verifyBtn: View, challengeStatus: TextView) {
         Thread {
+            // Small delay to let the Go core process the sign-in
+            Thread.sleep(500)
             val state = FirefoxApi.signInGet(id)
             runOnUiThread {
                 if (state == null) {
@@ -593,19 +660,65 @@ class FirefoxLoginActivity : Activity() {
                     statusText.setTextColor(Color.RED)
                     return@runOnUiThread
                 }
-                val finished = state.optBoolean("finished", false) ||
-                    state.optString("status", "") == "ready"
-                if (finished) {
-                    Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
-                    setResult(RESULT_OK)
-                    finish()
-                } else {
-                    // Challenge required (email code, TOTP, etc.)
-                    statusText.text = "کد تأیید به ایمیل شما ارسال شد"
-                    statusText.setTextColor(t.primaryColor(ctx))
-                    challengeCard.visibility = View.VISIBLE
-                    verifyBtn.visibility = View.VISIBLE
-                    challengeStatus.visibility = View.GONE
+                val step = state.optString("step", "")
+                when (step) {
+                    "done" -> {
+                        Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
+                        setResult(RESULT_OK)
+                        finish()
+                    }
+                    "failed" -> {
+                        val err = state.optString("error", "خطای ورود")
+                        val errCode = state.optString("error_code", "")
+                        statusText.text = when (errCode) {
+                            "wrong_password" -> "رمز عبور اشتباه است"
+                            "no_account" -> "حسابی با این ایمیل یافت نشد"
+                            "too_many_attempts" -> "تلاش‌های زیاد — کمی صبر کنید"
+                            "network" -> "خطای شبکه — اتصال اینترنت را بررسی کنید"
+                            "dns" -> "خطای DNS — سرور DNS تنظیمات کار نمی‌کند"
+                            else -> "خطا: $err"
+                        }
+                        statusText.setTextColor(Color.RED)
+                        progressBar.visibility = View.GONE
+                    }
+                    "need_email_code" -> {
+                        val email = state.optString("email", "")
+                        statusText.text = if (email.isNotEmpty()) "کد تأیید به $email ارسال شد"
+                            else "کد تأیید به ایمیل شما ارسال شد"
+                        statusText.setTextColor(t.primaryColor(ctx))
+                        challengeCard.visibility = View.VISIBLE
+                        verifyBtn.visibility = View.VISIBLE
+                        challengeStatus.visibility = View.GONE
+                    }
+                    "need_totp" -> {
+                        statusText.text = "کد احراز هویت دو مرحله‌ای را وارد کنید"
+                        statusText.setTextColor(t.primaryColor(ctx))
+                        challengeCard.visibility = View.VISIBLE
+                        verifyBtn.visibility = View.VISIBLE
+                        challengeStatus.visibility = View.GONE
+                    }
+                    "need_unblock_code" -> {
+                        statusText.text = "کد رفع مسدودی به ایمیل شما ارسال شد"
+                        statusText.setTextColor(t.primaryColor(ctx))
+                        challengeCard.visibility = View.VISIBLE
+                        verifyBtn.visibility = View.VISIBLE
+                        challengeStatus.visibility = View.GONE
+                    }
+                    "working" -> {
+                        statusText.text = "در حال ورود..."
+                        progressBar.visibility = View.VISIBLE
+                        // Keep polling
+                        startPolling(id)
+                    }
+                    else -> {
+                        val msg = state.optString("message", "")
+                        if (msg.isNotEmpty()) {
+                            statusText.text = msg
+                        } else {
+                            statusText.text = "در حال ورود..."
+                            startPolling(id)
+                        }
+                    }
                 }
             }
         }.start()
