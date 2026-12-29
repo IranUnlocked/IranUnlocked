@@ -76,6 +76,13 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // Both core.aar (Firefox) and libv2ray.aar (V2Ray) ship libgojni.so from gomobile.
+            // Keep libv2ray's copy (loaded first) — Firefox core loads its own .so by a different name.
+            pickFirsts += setOf("**/libgojni.so")
+        }
+        resources {
+            // Both AARs contain identical Go runtime support classes (go.Seq, etc.)
+            pickFirsts += setOf("META-INF/*")
         }
     }
 

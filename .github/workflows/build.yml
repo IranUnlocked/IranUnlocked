@@ -142,6 +142,28 @@ jobs:
             https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
           ls -la app/libs app/src/main/assets
 
+      - name: Strip duplicate Go runtime from core.aar
+        run: |
+          if [ -f app/libs/core.aar ]; then
+            echo "Removing duplicate Go runtime classes from core.aar (already in libv2ray.aar)..."
+            cd app/libs
+            mkdir -p /tmp/core-strip
+            cp core.aar /tmp/core-strip/core.aar
+            cd /tmp/core-strip
+            unzip -q core.aar -d core-contents
+            # Remove Go runtime support jar (go.Seq, go.Universe etc.)
+            find core-contents -name 'classes.jar' | while read jar; do
+              zip -d "$jar" 'go/Seq*.class' 'go/Universe*.class' 'go/error.class' 2>/dev/null || true
+            done
+            # Remove duplicate libgojni.so (already in libv2ray.aar)
+            find core-contents/jni -name 'libgojni.so' -delete 2>/dev/null || true
+            # Repack
+            cd core-contents
+            zip -qr /tmp/core-strip/core-stripped.aar .
+            cp /tmp/core-strip/core-stripped.aar "$GITHUB_WORKSPACE/app/libs/core.aar"
+            echo "core.aar stripped successfully"
+          fi
+
       - name: Prepare signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
