@@ -410,6 +410,8 @@
     <string name="log_clear">پاک‌کردن</string>
     <string name="log_empty">لاگی وجود ندارد</string>
     <string name="log_menu">مشاهده لاگ</string>
+    <string name="debug_log">لاگ دیباگ</string>
+    <string name="debug_log_desc">نمایش پیام‌های جزئی‌تر برای عیب‌یابی</string>
 
     <!-- Restriction mode -->
     <string name="restriction_mode">حالت محدودیت شدید</string>

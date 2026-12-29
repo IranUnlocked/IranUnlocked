@@ -192,6 +192,7 @@ class LogActivity : BaseActivity() {
             OPENVPN to "OpenVPN",
             PSIPHON to "Psiphon",
             AETHER to "Aether",
+            FIREFOX to "Firefox",
             APP to "برنامه"
         )
         for ((key, label) in tabs) {
@@ -371,6 +372,7 @@ class LogActivity : BaseActivity() {
             OPENVPN -> "OpenVPN"
             PSIPHON -> "Psiphon"
             AETHER -> "Aether"
+            FIREFOX -> "Firefox"
             APP -> "App"
             else -> entry.engine
         }
@@ -379,6 +381,7 @@ class LogActivity : BaseActivity() {
             OPENVPN -> 0xFF8B5CF6.toInt()
             PSIPHON -> 0xFFD29922.toInt()
             AETHER -> 0xFF238636.toInt()
+            FIREFOX -> 0xFFE05D44.toInt()
             APP -> 0xFF484F58.toInt()
             else -> 0xFF484F58.toInt()
         }
@@ -528,6 +531,7 @@ class LogActivity : BaseActivity() {
         const val PSIPHON = "psiphon"
         const val AETHER = "aether"
         const val OPENVPN = "openvpn"
+        const val FIREFOX = "firefox"
         const val APP = "app"
 
         /** Ring buffer */

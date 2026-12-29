@@ -106,6 +106,8 @@ class SettingsActivity : BaseActivity() {
         logCard.addView(actionRow(R.string.log_menu, 0) {
             startActivity(Intent(this, LogActivity::class.java))
         })
+        logCard.addView(divider())
+        logCard.addView(switchRow(R.string.debug_log, R.string.debug_log_desc, store.debugLog) { store.debugLog = it })
         box.addView(logCard)
 
         // ================================================================

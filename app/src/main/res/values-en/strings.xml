@@ -291,6 +291,8 @@
     <string name="log_clear">Clear</string>
     <string name="log_empty">No logs yet</string>
     <string name="log_menu">View Log</string>
+    <string name="debug_log">Debug Log</string>
+    <string name="debug_log_desc">Show detailed messages for troubleshooting</string>
 
     <!-- Restriction mode -->
     <string name="restriction_mode">Heavy Restriction Mode</string>

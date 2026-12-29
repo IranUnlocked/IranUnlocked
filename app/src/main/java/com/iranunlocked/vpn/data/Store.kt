@@ -223,6 +223,11 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("kill_switch", false)
         set(v) = prefs.edit().putBoolean("kill_switch", v).apply()
 
+    /** Enable verbose debug logging for all engines. */
+    var debugLog: Boolean
+        get() = prefs.getBoolean("debug_log", false)
+        set(v) = prefs.edit().putBoolean("debug_log", v).apply()
+
     /** Automatically reconnect the current server if the tunnel drops unexpectedly. */
     var autoReconnect: Boolean
         get() = prefs.getBoolean("auto_reconnect", false)
