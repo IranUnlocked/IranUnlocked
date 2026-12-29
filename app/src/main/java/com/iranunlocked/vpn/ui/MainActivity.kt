@@ -517,80 +517,97 @@ class MainActivity : BaseActivity() {
         val d = resources.displayMetrics.density
         fun dp(v: Float) = (v * d + 0.5f).toInt()
         val dark = isDark()
-        val labelClr = getColor(R.color.text_secondary)
-        val divClr = getColor(R.color.divider)
-        val chevron = "‹"  // RTL arrow
 
-        // ── Divider helper ──
-        fun divider(): View = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 1
-            ).also { it.marginStart = dp(16f); it.marginEnd = dp(16f) }
-            setBackgroundColor(divClr)
+        // ── Tile helper ──
+        data class TileInfo(val iconRes: Int, val label: String,
+                            val iconBg: Int, val iconFg: Int, val onClick: () -> Unit)
+
+        val tiles = listOf(
+            TileInfo(
+                R.drawable.ic_tile_server, "انتخاب سرور",
+                if (dark) 0xFF1A1A2E.toInt() else 0xFFE8F0FE.toInt(),
+                if (dark) 0xFF93B4F4.toInt() else 0xFF1A56DB.toInt()
+            ) { startActivity(android.content.Intent(this, FirefoxServersActivity::class.java)) },
+            TileInfo(
+                R.drawable.ic_tile_accounts, "مدیریت اکانت‌ها",
+                if (dark) 0xFF1A2E1A.toInt() else 0xFFE6F4EA.toInt(),
+                if (dark) 0xFF81C995.toInt() else 0xFF137333.toInt()
+            ) { startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java)) },
+            TileInfo(
+                R.drawable.ic_tile_settings, "تنظیمات بیشتر",
+                if (dark) 0xFF2E2A1A.toInt() else 0xFFFEF3E0.toInt(),
+                if (dark) 0xFFE0B85C.toInt() else 0xFFB45309.toInt()
+            ) { startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java)) }
+        )
+
+        // ══════ Tiles Row ══════
+        val tilesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
         }
 
-        // ── Nav row (icon + label + chevron) ──
-        fun navRow(icon: String, label: String, onClick: () -> Unit): View {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
-                setOnClickListener { onClick() }
+        for (info in tiles) {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                val bg = android.graphics.drawable.GradientDrawable()
+                bg.cornerRadius = dp(16f).toFloat()
+                bg.setColor(getColor(R.color.card))
+                bg.setStroke(1, getColor(R.color.card_border))
+                background = bg
+                setPadding(dp(8f), dp(18f), dp(8f), dp(18f))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
+                    it.marginStart = dp(5f); it.marginEnd = dp(5f)
+                }
+                setOnClickListener { info.onClick() }
                 val attrs = intArrayOf(android.R.attr.selectableItemBackground)
                 val ta = this@MainActivity.obtainStyledAttributes(attrs)
                 foreground = ta.getDrawable(0); ta.recycle()
-
-                // icon circle
-                addView(android.widget.TextView(this@MainActivity).apply {
-                    text = icon; textSize = 16f
-                    gravity = android.view.Gravity.CENTER
-                    val sz = dp(34f)
-                    layoutParams = LinearLayout.LayoutParams(sz, sz).also { it.marginEnd = dp(12f) }
-                    val bg = android.graphics.drawable.GradientDrawable()
-                    bg.shape = android.graphics.drawable.GradientDrawable.OVAL
-                    bg.setColor(if (dark) 0xFF1E1E24.toInt() else 0xFFF3F3F6.toInt())
-                    background = bg
-                })
-                addView(android.widget.TextView(this@MainActivity).apply {
-                    text = label; textSize = 14f
-                    setTextColor(if (dark) 0xFFD4D4DC.toInt() else 0xFF333338.toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                addView(android.widget.TextView(this@MainActivity).apply {
-                    text = chevron; textSize = 18f
-                    setTextColor(labelClr)
-                })
-            }
-        }
-
-        // ══════ Navigation Card ══════
-        val navCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val bg = android.graphics.drawable.GradientDrawable()
-            bg.cornerRadius = dp(16f).toFloat()
-            bg.setColor(getColor(R.color.card))
-            bg.setStroke(1, getColor(R.color.card_border))
-            background = bg
-            clipToOutline = true
-            outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(v: View, o: android.graphics.Outline) {
-                    o.setRoundRect(0, 0, v.width, v.height, dp(16f).toFloat())
+                clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: android.graphics.Outline) {
+                        o.setRoundRect(0, 0, v.width, v.height, dp(16f).toFloat())
+                    }
                 }
             }
+
+            // Icon circle
+            val iconSize = dp(46f)
+            val iconWrap = android.widget.FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
+                val circle = android.graphics.drawable.GradientDrawable()
+                if (dark) {
+                    circle.shape = android.graphics.drawable.GradientDrawable.OVAL
+                    circle.setColor(info.iconBg)
+                } else {
+                    circle.cornerRadius = dp(12f).toFloat()
+                    circle.setColor(info.iconBg)
+                }
+                background = circle
+            }
+            val icon = android.widget.ImageView(this).apply {
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(22f), dp(22f),
+                    android.view.Gravity.CENTER)
+                setImageResource(info.iconRes)
+                setColorFilter(info.iconFg)
+            }
+            iconWrap.addView(icon)
+            tile.addView(iconWrap)
+
+            // Label
+            tile.addView(android.widget.TextView(this).apply {
+                text = info.label; textSize = 12f
+                setTextColor(if (dark) 0xFFD4D4DC.toInt() else 0xFF333338.toInt())
+                gravity = android.view.Gravity.CENTER
+                maxLines = 2
+                setPadding(0, dp(10f), 0, 0)
+            })
+
+            tilesRow.addView(tile)
         }
 
-        navCard.addView(navRow("🌐", "انتخاب سرور") {
-            startActivity(android.content.Intent(this, FirefoxServersActivity::class.java))
-        })
-        navCard.addView(divider())
-        navCard.addView(navRow("👤", "مدیریت اکانت‌ها") {
-            startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java))
-        })
-        navCard.addView(divider())
-        navCard.addView(navRow("⚙️", "تنظیمات بیشتر") {
-            startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java))
-        })
-        panel.addView(navCard)
+        panel.addView(tilesRow)
     }
 
     private fun buildAetherQuickPanel() {
