@@ -82,9 +82,7 @@ class FirefoxAccountsActivity : Activity() {
         topBar.addView(TextView(this).apply {
             text = "➕"; textSize = 20f
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener {
-                startActivityForResult(Intent(this@FirefoxAccountsActivity, FirefoxLoginActivity::class.java), 1001)
-            }
+            setOnClickListener { showAddAccountWarning() }
         }, RelativeLayout.LayoutParams(
             RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT
         ).apply { addRule(RelativeLayout.ALIGN_PARENT_END); addRule(RelativeLayout.CENTER_VERTICAL) })
@@ -156,9 +154,7 @@ class FirefoxAccountsActivity : Activity() {
             setPadding(dp(16), dp(20), dp(16), dp(12))
             gravity = Gravity.CENTER
         })
-        c.addView(actionButton("افزودن اکانت") {
-            startActivityForResult(Intent(this, FirefoxLoginActivity::class.java), 1001)
-        })
+        c.addView(actionButton("افزودن اکانت") { showAddAccountWarning() })
         listContainer.addView(c)
     }
 
@@ -616,6 +612,17 @@ class FirefoxAccountsActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == RESULT_OK) loadAccounts()
+    }
+
+    private fun showAddAccountWarning() {
+        AlertDialog.Builder(this)
+            .setTitle("⚠️ هشدار")
+            .setMessage("توصیه می‌شود از اکانت اصلی Mozilla/Firefox خود استفاده نکنید.\n\nاستفاده از این سرویس ممکن است منجر به مسدود شدن اکانت شما از سمت Firefox شود.\n\nلطفاً یک اکانت جدید و جداگانه بسازید.")
+            .setPositiveButton("متوجه شدم، ادامه") { _, _ ->
+                startActivityForResult(Intent(this, FirefoxLoginActivity::class.java), 1001)
+            }
+            .setNegativeButton("انصراف", null)
+            .show()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
