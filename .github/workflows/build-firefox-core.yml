@@ -1,13 +1,14 @@
 # Builds core.aar from the Arman VPN Go core for the Firefox VPN engine.
-# The AAR is uploaded as a workflow artifact — download it and place in app/libs/.
+# Commits core.aar directly into app/libs/ so it's available for APK builds.
 # Triggered manually only (workflow_dispatch).
+# This workflow does NOT create a release — core.aar is an internal build artifact.
 name: Build Firefox Core (core.aar)
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   GOMOBILE_VERSION: v0.0.0-20260908204917-8b95e45f8d3e
@@ -52,9 +53,22 @@ jobs:
             -o ../app/android/app/libs/core.aar ./mobile
           ls -lh ../app/android/app/libs/core.aar
 
-      - name: Upload core.aar
+      - name: Upload core.aar as artifact
         uses: actions/upload-artifact@v4
         with:
           name: firefox-core-aar
           path: /tmp/arman-vpn/app/android/app/libs/core.aar
           retention-days: 90
+
+      - name: Commit core.aar to repo
+        run: |
+          cp /tmp/arman-vpn/app/android/app/libs/core.aar app/libs/core.aar
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f app/libs/core.aar
+          if git diff --cached --quiet; then
+            echo "core.aar unchanged, nothing to commit"
+          else
+            git commit -m "build: update core.aar (Firefox Go core)"
+            git push
+          fi
