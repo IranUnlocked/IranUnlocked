@@ -510,6 +510,7 @@ class MainActivity : BaseActivity() {
             textSize = 13f
             setTextColor(getColor(R.color.text))
             setBackgroundResource(R.drawable.bg_pill_soft)
+            gravity = Gravity.CENTER
             setPadding((12 * d).toInt(), (6 * d).toInt(), (12 * d).toInt(), (6 * d).toInt())
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
