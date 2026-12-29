@@ -463,10 +463,34 @@ class MainActivity : BaseActivity() {
         })
         panel.addView(row2)
 
-        // ---- Row 3: SNI Scanner (full width chip)
-        panel.addView(quickChip("🔍 " + getString(R.string.psiphon_sni_scanner)) {
+        // ---- Row 3: SNI Scanner | Reset
+        val row3 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row3.addView(quickChip("🔍 " + getString(R.string.psiphon_sni_scanner)) {
             startActivity(Intent(this@MainActivity, SniScannerActivity::class.java))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(4f)
+            }
         })
+        row3.addView(quickChip("↺ بازنشانی") {
+            store.psiphonRestrictionMode = false
+            store.psiphonBeastMode = false
+            store.psiphonProtocol = "auto"
+            store.psiphonCdnEdgeIps = ""
+            store.psiphonCdnSniHostnames = ""
+            store.psiphonRegion = ""
+            Toast.makeText(this@MainActivity, "تنظیمات سایفون بازنشانی شد", Toast.LENGTH_SHORT).show()
+            psiphonPanelBuilt = false
+            buildPsiphonQuickPanel()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4f)
+            }
+        })
+        panel.addView(row3)
     }
 
     private fun quickLabel(text: String): TextView {
