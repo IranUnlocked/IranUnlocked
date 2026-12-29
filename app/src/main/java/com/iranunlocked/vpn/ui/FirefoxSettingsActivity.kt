@@ -18,12 +18,13 @@ import com.iranunlocked.vpn.data.Store
 class FirefoxSettingsActivity : AppCompatActivity() {
 
     private lateinit var store: Store
+    private val ctx get() = this as android.content.Context
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        store = Store.get(this)
+        store = Store.get(ctx)
 
-        val root = ScrollView(this).apply {
+        val root = ScrollView(ctx).apply {
             setBackgroundColor(0xFF1A1A2E.toInt())
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -31,7 +32,7 @@ class FirefoxSettingsActivity : AppCompatActivity() {
             )
         }
 
-        val container = LinearLayout(this).apply {
+        val container = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(48))
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -39,16 +40,16 @@ class FirefoxSettingsActivity : AppCompatActivity() {
         root.addView(container)
 
         // ---- Title bar
-        container.addView(LinearLayout(this).apply {
+        container.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(ImageButton(this@FirefoxSettingsActivity).apply {
+            addView(ImageButton(ctx).apply {
                 setImageResource(R.drawable.ic_back)
                 setColorFilter(0xFFFFFFFF.toInt())
                 setBackgroundColor(0)
-                setOnClickListener { finish() }
+                setOnClickListener { this@FirefoxSettingsActivity.finish() }
             })
-            addView(TextView(this@FirefoxSettingsActivity).apply {
+            addView(TextView(ctx).apply {
                 text = "تنظیمات Firefox"
                 textSize = 18f
                 setTextColor(0xFFFFFFFF.toInt())
@@ -145,17 +146,17 @@ class FirefoxSettingsActivity : AppCompatActivity() {
 
         // ---- Accounts
         section(container, "اکانت‌های فایرفاکس")
-        val accountsList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val accountsList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         container.addView(accountsList)
         refreshAccounts(accountsList)
 
         container.addView(button("افزودن اکانت") {
             // TODO: open Firefox account login flow
-            Toast.makeText(this, "به‌زودی...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "به‌زودی...", Toast.LENGTH_SHORT).show()
         })
 
         // ---- Save button
-        container.addView(View(this).apply {
+        container.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(24))
         })
         container.addView(button("ذخیره") {
@@ -169,8 +170,8 @@ class FirefoxSettingsActivity : AppCompatActivity() {
             try { store.firefoxUpstreamPort = upPort.text.toString().toIntOrNull() ?: 1080 } catch (_: Exception) {}
             store.firefoxUpstreamUser = upUser.text.toString()
             store.firefoxUpstreamPass = upPass.text.toString()
-            Toast.makeText(this, "ذخیره شد ✓", Toast.LENGTH_SHORT).show()
-            finish()
+            Toast.makeText(ctx, "ذخیره شد ✓", Toast.LENGTH_SHORT).show()
+            this@FirefoxSettingsActivity.finish()
         })
 
         setContentView(root)
@@ -182,13 +183,13 @@ class FirefoxSettingsActivity : AppCompatActivity() {
 
     private fun section(parent: LinearLayout, title: String) {
         parent.addView(divider())
-        parent.addView(TextView(this).apply {
+        parent.addView(TextView(ctx).apply {
             text = title; textSize = 15f; setTextColor(0xFFFF6633.toInt())
             setPadding(0, dp(12), 0, dp(4))
         })
     }
 
-    private fun divider(): View = View(this).apply {
+    private fun divider(): View = View(ctx).apply {
         setBackgroundColor(0x33FFFFFF)
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
             topMargin = dp(8); bottomMargin = dp(8)
@@ -196,7 +197,7 @@ class FirefoxSettingsActivity : AppCompatActivity() {
     }
 
     private fun switch(label: String, checked: Boolean, onChange: (Boolean) -> Unit): Switch {
-        return Switch(this).apply {
+        return Switch(ctx).apply {
             text = label; isChecked = checked; textSize = 14f
             setTextColor(0xFFCCCCCC.toInt())
             setPadding(0, dp(4), 0, dp(4))
@@ -205,7 +206,7 @@ class FirefoxSettingsActivity : AppCompatActivity() {
     }
 
     private fun editText(value: String, hint: String): EditText {
-        return EditText(this).apply {
+        return EditText(ctx).apply {
             setText(value); setHint(hint); textSize = 14f
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0x66FFFFFF)
             setBackgroundColor(0x22FFFFFF)
@@ -218,9 +219,9 @@ class FirefoxSettingsActivity : AppCompatActivity() {
     }
 
     private fun labeled(label: String, field: View): LinearLayout {
-        return LinearLayout(this).apply {
+        return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            addView(TextView(this@FirefoxSettingsActivity).apply {
+            addView(TextView(ctx).apply {
                 text = label; textSize = 12f; setTextColor(0x99FFFFFF.toInt())
             })
             addView(field)
@@ -229,7 +230,7 @@ class FirefoxSettingsActivity : AppCompatActivity() {
     }
 
     private fun spinner(items: List<Pair<String, String>>): Spinner {
-        val sp = Spinner(this)
+        val sp = Spinner(ctx)
         sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items.map { it.first })
         sp.setPadding(dp(4), dp(4), dp(4), dp(4))
         return sp
@@ -241,7 +242,7 @@ class FirefoxSettingsActivity : AppCompatActivity() {
     }
 
     private fun button(text: String, onClick: () -> Unit): Button {
-        return Button(this).apply {
+        return Button(ctx).apply {
             this.text = text; textSize = 14f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(0xFFFF6633.toInt())
@@ -257,7 +258,7 @@ class FirefoxSettingsActivity : AppCompatActivity() {
         container.removeAllViews()
         val accounts = store.firefoxAccounts()
         if (accounts.isEmpty()) {
-            container.addView(TextView(this).apply {
+            container.addView(TextView(ctx).apply {
                 text = "هنوز اکانتی اضافه نشده"
                 textSize = 13f; setTextColor(0x99FFFFFF.toInt())
                 setPadding(0, dp(4), 0, dp(4))
@@ -265,16 +266,16 @@ class FirefoxSettingsActivity : AppCompatActivity() {
             return
         }
         accounts.forEachIndexed { i, acc ->
-            container.addView(LinearLayout(this).apply {
+            container.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(4), 0, dp(4))
-                addView(TextView(this@FirefoxSettingsActivity).apply {
+                addView(TextView(ctx).apply {
                     text = "${i + 1}. ${acc.email}"
                     textSize = 13f; setTextColor(if (acc.enabled) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
-                addView(Switch(this@FirefoxSettingsActivity).apply {
+                addView(Switch(ctx).apply {
                     isChecked = acc.enabled
                     setOnCheckedChangeListener { _, v ->
                         val list = store.firefoxAccounts().toMutableList()
