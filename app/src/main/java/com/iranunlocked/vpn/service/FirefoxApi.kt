@@ -69,8 +69,8 @@ object FirefoxApi {
         ensureCore()
         try {
             if (mobile.Mobile.running()) return
-            Log.i(TAG, "Starting Go core for account management...")
-            mobile.Mobile.start(dataDir, false) // start without connecting
+            Log.i(TAG, "Starting Go core for sign-in (with tunnel)...")
+            mobile.Mobile.start(dataDir, true) // start WITH tunnel so sign-in proxy works
             // Re-read the token the core writes on start
             refreshToken(dataDir)
             Log.i(TAG, "Go core started, running=${mobile.Mobile.running()}")
