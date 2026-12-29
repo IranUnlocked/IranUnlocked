@@ -13,6 +13,9 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.EditText
 import android.widget.Toast
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.ui.BaseActivity
@@ -31,7 +34,9 @@ class ActivationAdminActivity : BaseActivity() {
 
     private lateinit var container: LinearLayout
     private lateinit var progress: ProgressBar
+    private lateinit var searchBox: EditText
     private val items = mutableListOf<Item>()
+    private var searchQuery = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +45,28 @@ class ActivationAdminActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(16))
         }
+        searchBox = EditText(this).apply {
+            hint = "🔍 جستجو (کد، نام، یوزرنیم)..."
+            textSize = 14f
+            typeface = Ui.regular(this@ActivationAdminActivity)
+            setTextColor(getColor(R.color.text))
+            setHintTextColor(getColor(R.color.text_secondary))
+            setBackgroundResource(R.drawable.bg_card)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            isSingleLine = true
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    searchQuery = s?.toString()?.trim()?.lowercase() ?: ""
+                    render()
+                }
+            })
+        }
+        val searchLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        searchLp.bottomMargin = dp(8)
+        root.addView(searchBox, searchLp)
+
         progress = ProgressBar(this)
         root.addView(progress, LinearLayout.LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
@@ -113,8 +140,26 @@ class ActivationAdminActivity : BaseActivity() {
         }
         container.addView(summary)
 
+        // Filter by search query
+        val filtered = if (searchQuery.isEmpty()) items else items.filter { item ->
+            item.device.lowercase().contains(searchQuery) ||
+            item.firstName.lowercase().contains(searchQuery) ||
+            item.lastName.lowercase().contains(searchQuery) ||
+            item.username.lowercase().contains(searchQuery) ||
+            item.userId.toString().contains(searchQuery)
+        }
+
+        // Update summary for filtered
+        val activeF = filtered.count { it.active }
+        val expiredF = filtered.size - activeF
+        summary.text = if (searchQuery.isEmpty()) {
+            "کل: ${items.size}  |  فعال: $active  |  منقضی: $expired"
+        } else {
+            "نتایج: ${filtered.size} از ${items.size}  |  فعال: $activeF  |  منقضی: $expiredF"
+        }
+
         // Sort: active first, then by expiry descending
-        val sorted = items.sortedWith(compareByDescending<Item> { it.active }.thenByDescending { it.expiresAt })
+        val sorted = filtered.sortedWith(compareByDescending<Item> { it.active }.thenByDescending { it.expiresAt })
         for (item in sorted) {
             container.addView(createRow(item))
         }

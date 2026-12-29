@@ -5,8 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -21,9 +25,11 @@ import com.iranunlocked.vpn.ui.Ui
 class OvpnAdminActivity : BaseActivity() {
 
     private lateinit var container: LinearLayout
+    private lateinit var searchBox: EditText
     private var entries = mutableListOf<String>()            // filenames
     private val selected = linkedSetOf<String>()             // checked filenames
     private val token by lazy { AdminStore.token(this) }
+    private var searchQuery = ""
     private val REQ_FILE = 992
     private val REQ_FOLDER = 993
 
@@ -32,6 +38,31 @@ class OvpnAdminActivity : BaseActivity() {
         if (token.isEmpty()) { toast(getString(R.string.admin_need_token)); finish(); return }
         val (scroll, col) = AdminUi.scroll(this)
         container = col
+
+        // Add search box at top
+        val d = resources.displayMetrics.density
+        searchBox = EditText(this).apply {
+            hint = "🔍 جستجو در کانفیگ‌ها..."
+            textSize = 14f
+            typeface = Ui.regular(this@OvpnAdminActivity)
+            setTextColor(getColor(R.color.text))
+            setHintTextColor(getColor(R.color.text_secondary))
+            setBackgroundResource(R.drawable.bg_card)
+            setPadding((14 * d).toInt(), (10 * d).toInt(), (14 * d).toInt(), (10 * d).toInt())
+            isSingleLine = true
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    searchQuery = s?.toString()?.trim()?.lowercase() ?: ""
+                    render()
+                }
+            })
+        }
+        val searchLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        searchLp.bottomMargin = (8 * d).toInt()
+        container.addView(searchBox, searchLp)
+
         setContentView(screen(R.string.admin_ovpn, scroll,
             R.drawable.ic_add to { addChooser() },
             R.drawable.ic_shield_check to { confirmEncryptAll() }))
@@ -53,23 +84,33 @@ class OvpnAdminActivity : BaseActivity() {
     }
 
     private fun render() {
-        container.removeAllViews()
+        // Keep search box, remove everything after it
+        while (container.childCount > 1) container.removeViewAt(1)
+
+        val filtered = if (searchQuery.isEmpty()) entries else entries.filter {
+            it.lowercase().contains(searchQuery)
+        }
+
         // server count
         if (entries.isNotEmpty()) {
             val d = resources.displayMetrics.density
             val countTv = TextView(this)
-            countTv.text = "📊 تعداد سرورها: ${entries.size}"
+            countTv.text = if (searchQuery.isEmpty()) {
+                "📊 تعداد سرورها: ${entries.size}"
+            } else {
+                "📊 نتایج: ${filtered.size} از ${entries.size}"
+            }
             countTv.textSize = 14f; countTv.typeface = Ui.bold(this)
             countTv.setTextColor(getColor(R.color.text))
             countTv.setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
             container.addView(countTv)
         }
         // select all / deselect all
-        if (entries.isNotEmpty()) {
-            val allSelected = selected.size == entries.size
+        if (filtered.isNotEmpty()) {
+            val allSelected = selected.containsAll(filtered)
             val label = if (allSelected) "☐ لغو انتخاب همه" else "☑ انتخاب همه"
             container.addView(AdminUi.buttonText(this, label) {
-                if (allSelected) selected.clear() else selected.addAll(entries)
+                if (allSelected) selected.removeAll(filtered.toSet()) else selected.addAll(filtered)
                 render()
             })
         }
@@ -79,10 +120,10 @@ class OvpnAdminActivity : BaseActivity() {
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
         }
         // duplicate check button
-        if (entries.size >= 2) {
+        if (entries.size >= 2 && searchQuery.isEmpty()) {
             container.addView(AdminUi.buttonText(this, "🔍 بررسی تکراری‌ها") { checkDuplicates() })
         }
-        for (name in entries.toList()) container.addView(row(name))
+        for (name in filtered) container.addView(row(name))
     }
 
     private fun row(name: String): LinearLayout {
