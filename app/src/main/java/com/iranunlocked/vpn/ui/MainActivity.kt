@@ -517,7 +517,6 @@ class MainActivity : BaseActivity() {
         val d = resources.displayMetrics.density
         fun dp(v: Float) = (v * d + 0.5f).toInt()
         val dark = isDark()
-        val accent = if (dark) 0xFF5BA6EE.toInt() else 0xFF2563EB.toInt()
         val labelClr = getColor(R.color.text_secondary)
         val divClr = getColor(R.color.divider)
         val chevron = "‹"  // RTL arrow
@@ -528,35 +527,6 @@ class MainActivity : BaseActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, 1
             ).also { it.marginStart = dp(16f); it.marginEnd = dp(16f) }
             setBackgroundColor(divClr)
-        }
-
-        // ── Setting row (label + value chip) ──
-        fun settingRow(label: String, value: String, onClick: () -> Unit): View {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(16f), dp(13f), dp(16f), dp(13f))
-                setOnClickListener { onClick() }
-                // ripple
-                val attrs = intArrayOf(android.R.attr.selectableItemBackground)
-                val ta = this@MainActivity.obtainStyledAttributes(attrs)
-                foreground = ta.getDrawable(0); ta.recycle()
-
-                addView(android.widget.TextView(this@MainActivity).apply {
-                    text = label; textSize = 13f
-                    setTextColor(if (dark) 0xFFE0E0E6.toInt() else 0xFF2C2C30.toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                // value badge
-                addView(android.widget.TextView(this@MainActivity).apply {
-                    text = value; textSize = 12f; setTextColor(accent)
-                    val bg = android.graphics.drawable.GradientDrawable()
-                    bg.cornerRadius = dp(8f).toFloat()
-                    bg.setColor(if (dark) 0xFF1A2A3A.toInt() else 0xFFE8F0FE.toInt())
-                    background = bg
-                    setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
-                })
-            }
         }
 
         // ── Nav row (icon + label + chevron) ──
@@ -593,69 +563,7 @@ class MainActivity : BaseActivity() {
             }
         }
 
-        // ── Section header ──
-        fun sectionHeader(title: String): View {
-            return android.widget.TextView(this).apply {
-                text = title; textSize = 11f
-                setTextColor(labelClr)
-                setPadding(dp(16f), dp(12f), dp(16f), dp(6f))
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                letterSpacing = 0.05f
-            }
-        }
-
-        // ══════ Connection Settings Card ══════
-        panel.addView(sectionHeader("تنظیمات اتصال"))
-
-        val settingsCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val bg = android.graphics.drawable.GradientDrawable()
-            bg.cornerRadius = dp(16f).toFloat()
-            bg.setColor(getColor(R.color.card))
-            bg.setStroke(1, getColor(R.color.card_border))
-            background = bg
-            clipToOutline = true
-            outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(v: View, o: android.graphics.Outline) {
-                    o.setRoundRect(0, 0, v.width, v.height, dp(16f).toFloat())
-                }
-            }
-        }
-
-        val protocolMap = mapOf("http2" to "HTTP/2", "http1" to "HTTP/1.1", "http3" to "HTTP/3 (QUIC)")
-        settingsCard.addView(settingRow("پروتکل", protocolMap[store.firefoxProtocol] ?: "HTTP/2") {
-            val opts = listOf("http2" to "HTTP/2", "http1" to "HTTP/1.1", "http3" to "HTTP/3 (QUIC)")
-            bottomSheet("پروتکل فایرفاکس", opts.map { (k, v) ->
-                SheetItem(R.drawable.ic_shield_check, 0xFFFF6633.toInt(), v, null) {
-                    store.firefoxProtocol = k; firefoxPanelBuilt = false; buildFirefoxQuickPanel()
-                }
-            })
-        })
-        settingsCard.addView(divider())
-        val warpMap = mapOf("auto" to "خودکار", "on" to "روشن", "off" to "خاموش")
-        settingsCard.addView(settingRow("WARP", warpMap[store.firefoxWarpMode] ?: "خودکار") {
-            val opts = listOf("auto" to "خودکار", "on" to "روشن", "off" to "خاموش")
-            bottomSheet("حالت WARP", opts.map { (k, v) ->
-                SheetItem(R.drawable.ic_shield_check, 0xFFFF6633.toInt(), v, null) {
-                    store.firefoxWarpMode = k; firefoxPanelBuilt = false; buildFirefoxQuickPanel()
-                }
-            })
-        })
-        settingsCard.addView(divider())
-        val fragMap = mapOf("off" to "خاموش", "sni" to "SNI", "firstbyte" to "FirstByte", "record" to "Record")
-        settingsCard.addView(settingRow("TLS Fragment", fragMap[store.firefoxTlsFragMode] ?: "خاموش") {
-            val opts = listOf("off" to "خاموش", "sni" to "SNI", "firstbyte" to "FirstByte", "record" to "Record")
-            bottomSheet("TLS Fragmentation", opts.map { (k, v) ->
-                SheetItem(R.drawable.ic_shield_check, 0xFFFF6633.toInt(), v, null) {
-                    store.firefoxTlsFragMode = k; firefoxPanelBuilt = false; buildFirefoxQuickPanel()
-                }
-            })
-        })
-        panel.addView(settingsCard)
-
         // ══════ Navigation Card ══════
-        panel.addView(sectionHeader("دسترسی سریع"))
-
         val navCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val bg = android.graphics.drawable.GradientDrawable()
