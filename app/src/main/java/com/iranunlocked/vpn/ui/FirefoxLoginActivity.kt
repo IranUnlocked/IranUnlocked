@@ -12,6 +12,8 @@ import android.webkit.*
 import android.widget.*
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.service.FirefoxApi
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Firefox Accounts (FxA) sign-in page.
@@ -34,38 +36,25 @@ class FirefoxLoginActivity : Activity() {
         private const val FIREFOX_UA =
             "Mozilla/5.0 (Android 14; Mobile; rv:145.0) Gecko/145.0 Firefox/145.0"
 
+        // Like Arman: forward ALL WebChannel messages to Kotlin, reply from Kotlin
+        // via evaluateJavascript (async). The page may not be ready for a sync reply.
         private const val HOOK_JS = """
 (function() {
   if (window.__iuHooked) return;
   window.__iuHooked = true;
+  var send = function(o) { try { window.__iuFxa.postMessage(JSON.stringify(o)); } catch(e) {} };
   var onChannel = function(e) {
     var d = e.detail;
     if (typeof d === 'string') { try { d = JSON.parse(d); } catch(e) { return; } }
-    if (!d || !d.message) return;
-    var cmd = d.message.command;
-    var data = d.message.data || {};
-    var id = d.id;
-    var messageId = d.message.messageId;
-    if (cmd === 'fxaccounts:fxa_status') {
-      var reply = { id: id, message: { messageId: messageId, command: cmd,
-        data: { capabilities: {}, signedInUser: null } } };
-      window.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: reply }));
-      document.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: reply }));
-    } else if (cmd === 'fxaccounts:can_link_account') {
-      var reply2 = { id: id, message: { messageId: messageId, command: cmd,
-        data: { ok: true } } };
-      window.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: reply2 }));
-      document.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: reply2 }));
-    } else if (cmd === 'fxaccounts:login' || cmd === 'fxaccounts:oauth_login') {
-      var token = data.sessionToken || data.token || '';
-      var email = data.email || '';
-      if (token && token.length >= 32) {
-        window.__iuBridge.onLogin(email, token);
-      }
-    }
+    if (d && d.message) send({ kind: 'webchannel', detail: d });
   };
   window.addEventListener('WebChannelMessageToChrome', onChannel);
   document.addEventListener('WebChannelMessageToChrome', onChannel);
+  window.__iuReply = function(id, messageId, command, data) {
+    var detail = { id: id, message: { messageId: messageId, command: command, data: data } };
+    window.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: detail }));
+    document.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: detail }));
+  };
 })();
 """
     }
@@ -180,16 +169,20 @@ class FirefoxLoginActivity : Activity() {
             // Open Go core sign-in proxy
             val proxyResult = FirefoxApi.signInProxyOpen()
             val proxyAddr = proxyResult?.optString("address", "") ?: ""
+            val coreRunning = try { mobile.Mobile.running() } catch (_: Exception) { false }
+            Log.i(TAG, "Core running=$coreRunning, proxyAddr=$proxyAddr")
             runOnUiThread {
                 if (proxyAddr.isNotEmpty()) {
                     proxyOpen = true
                     statusText.text = "در حال اتصال به پروکسی..."
-                    setWebViewProxy(proxyAddr) {
-                        proxySet = it
+                    setWebViewProxy(proxyAddr) { success ->
+                        proxySet = success
+                        Log.i(TAG, "Proxy set=$success addr=$proxyAddr")
                         loadWebView()
                     }
                 } else {
-                    // No proxy available, load directly
+                    Log.w(TAG, "No sign-in proxy available, loading directly")
+                    // Load directly — works if VPN is already on
                     loadWebView()
                 }
             }
@@ -247,16 +240,26 @@ class FirefoxLoginActivity : Activity() {
                 displayZoomControls = false
             }
 
+            // Like Arman: receive ALL WebChannel messages from JS, reply async
             addJavascriptInterface(object {
                 @JavascriptInterface
-                fun onLogin(email: String, sessionToken: String) {
-                    Log.i(TAG, "FxA login captured: email=$email token=${sessionToken.take(8)}...")
-                    if (!sessionCaptured) {
-                        sessionCaptured = true
-                        post { onSessionCaptured(email, sessionToken) }
+                fun postMessage(json: String) {
+                    try {
+                        val msg = JSONObject(json)
+                        if (msg.optString("kind") != "webchannel") return
+                        val detail = msg.getJSONObject("detail")
+                        val id = detail.optString("id", "")
+                        val message = detail.optJSONObject("message") ?: return
+                        val command = message.optString("command", "")
+                        val messageId = message.opt("messageId")
+                        val data = message.optJSONObject("data")
+                        Log.i(TAG, "WebChannel: cmd=$command id=$id")
+                        handleWebChannel(id, messageId, command, data)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "WebChannel parse error: ${e.message}")
                     }
                 }
-            }, "__iuBridge")
+            }, "__iuFxa")
 
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
@@ -276,7 +279,23 @@ class FirefoxLoginActivity : Activity() {
                                              error: WebResourceError?) {
                     super.onReceivedError(view, request, error)
                     if (request?.isForMainFrame == true) {
-                        statusText.text = "خطا در بارگذاری صفحه"
+                        val desc = error?.description ?: "unknown"
+                        val code = error?.errorCode ?: -1
+                        Log.e(TAG, "WebView error: code=$code desc=$desc url=${request.url}")
+                        statusText.text = "خطا در بارگذاری: $desc"
+                        statusText.setTextColor(Color.RED)
+                    }
+                }
+
+                override fun onReceivedSslError(view: WebView?, handler: android.webkit.SslErrorHandler?,
+                                                 error: android.net.http.SslError?) {
+                    Log.w(TAG, "SSL error: ${error?.primaryError} url=${error?.url}")
+                    // If using sign-in proxy, the cert may be local — proceed
+                    if (proxySet) {
+                        handler?.proceed()
+                    } else {
+                        super.onReceivedSslError(view, handler, error)
+                        statusText.text = "خطای SSL — اتصال امن برقرار نشد"
                         statusText.setTextColor(Color.RED)
                     }
                 }
@@ -286,6 +305,54 @@ class FirefoxLoginActivity : Activity() {
             loadUrl(loginUrl(email))
         }
         rootContainer.addView(webView)
+    }
+
+    private fun handleWebChannel(id: String, messageId: Any?, command: String, data: JSONObject?) {
+        Log.i(TAG, "handleWebChannel: cmd=$command data=$data")
+        when (command) {
+            "fxaccounts:fxa_status" -> {
+                // Reply: no signed-in user, with capabilities
+                val caps = JSONObject().apply {
+                    put("multiService", true)
+                    put("pairing", false)
+                    put("engines", JSONArray())
+                }
+                val reply = JSONObject().apply {
+                    put("capabilities", caps)
+                    put("signedInUser", JSONObject.NULL)
+                }
+                replyWebChannel(id, messageId, command, reply)
+            }
+            "fxaccounts:can_link_account" -> {
+                replyWebChannel(id, messageId, command, JSONObject().put("ok", true))
+            }
+            "fxaccounts:login", "fxaccounts:oauth_login" -> {
+                val email = data?.optString("email", "") ?: ""
+                val sessionToken = data?.optString("sessionToken", "") ?: ""
+                Log.i(TAG, "FxA login: email=$email token=${sessionToken.take(8)}...")
+                if (sessionToken.isNotEmpty() && !sessionCaptured) {
+                    sessionCaptured = true
+                    runOnUiThread { onSessionCaptured(email, sessionToken) }
+                }
+            }
+            "fxaccounts:loaded" -> {
+                Log.i(TAG, "FxA page loaded")
+            }
+            else -> Log.d(TAG, "Unhandled WebChannel command: $command")
+        }
+    }
+
+    private fun replyWebChannel(id: String, messageId: Any?, command: String, data: JSONObject) {
+        val msgId = when (messageId) {
+            is String -> "\"$messageId\""
+            is Number -> messageId.toString()
+            else -> "null"
+        }
+        val js = "window.__iuReply('$id', $msgId, '$command', ${data.toString()});"
+        Log.d(TAG, "replyWebChannel: $js")
+        runOnUiThread {
+            webView.evaluateJavascript(js, null)
+        }
     }
 
     private fun onSessionCaptured(email: String, sessionToken: String) {
