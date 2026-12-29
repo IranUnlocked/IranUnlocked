@@ -78,8 +78,8 @@ class SettingsActivity : BaseActivity() {
         conn.addView(choiceRow(R.string.per_app, "") { startActivity(Intent(this, AppsActivity::class.java)) })
         box.addView(conn)
 
-        // ---- subscriptions (hide for Psiphon — it uses its own servers)
-        if (engine != "psiphon") {
+        // ---- subscriptions (only for V2Ray / OpenVPN — other engines use their own servers)
+        if (engine == "v2ray" || engine == "openvpn") {
             box.addView(section(R.string.subscriptions))
             val subs = card()
             subs.addView(switchRow(R.string.auto_update_subs, 0, store.autoUpdateSubs) { store.autoUpdateSubs = it })
@@ -202,7 +202,7 @@ class SettingsActivity : BaseActivity() {
             net.addView(portsBox)
             box.addView(net)
 
-        } else {
+        } else if (engine == "v2ray" || engine == "openvpn") {
             // ---- V2Ray / OpenVPN: Anti-censorship
             box.addView(section(R.string.anti_censorship))
             val ac = card()
