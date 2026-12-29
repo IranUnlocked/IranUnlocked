@@ -44,6 +44,14 @@ class FirefoxSettingsActivity : Activity() {
         container.addView(accountsCard)
         refreshAccountsFromApi(accountsList)
 
+        // ======== USAGE SECTION ========
+        container.addView(t.sectionHeader(ctx, "مصرف"))
+        val usageCard = t.card(ctx)
+        usageCard.addView(t.actionRow(ctx, "📊", "مصرف داده", "حجم ارسال و دریافت") {
+            startActivity(Intent(ctx, FirefoxUsageActivity::class.java))
+        })
+        container.addView(usageCard)
+
         // ======== SERVER SECTION ========
         container.addView(t.sectionHeader(ctx, "سرور"))
         val serverCard = t.card(ctx)

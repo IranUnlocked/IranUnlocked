@@ -679,10 +679,6 @@ class MainActivity : BaseActivity() {
             startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java))
         })
         navCard.addView(divider())
-        navCard.addView(navRow("📊", "مصرف داده") {
-            startActivity(android.content.Intent(this, FirefoxUsageActivity::class.java))
-        })
-        navCard.addView(divider())
         navCard.addView(navRow("⚙️", "تنظیمات بیشتر") {
             startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java))
         })
