@@ -360,7 +360,7 @@ class FirefoxLoginActivity : Activity() {
     }
 
     private fun onSessionCaptured(email: String, sessionToken: String, attempt: Int) {
-        val maxRetries = 3
+        val maxRetries = 5
         statusText.text = if (attempt == 0) "✓ ورود موفق — در حال ثبت اکانت..."
             else "تلاش مجدد (${attempt + 1}/$maxRetries)..."
         statusText.setTextColor(0xFF4CAF50.toInt())
@@ -373,9 +373,26 @@ class FirefoxLoginActivity : Activity() {
 
                 if (ok) {
                     val id = result?.optString("id", "") ?: ""
+                    val step = result?.optString("step", "") ?: ""
                     if (id.isNotEmpty()) {
                         signInId = id
-                        startPolling(id)
+                        when (step) {
+                            "done" -> {
+                                runOnUiThread {
+                                    Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show()
+                                    setResult(RESULT_OK)
+                                    finish()
+                                }
+                            }
+                            else -> {
+                                // Could be working, need_email_code, etc.
+                                // Poll with longer timeout — user may need to enter email code
+                                runOnUiThread {
+                                    statusText.text = "منتظر تأیید... (ممکن است کد تأیید به ایمیل ارسال شود)"
+                                }
+                                startPolling(id)
+                            }
+                        }
                     } else {
                         runOnUiThread {
                             Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show()
@@ -384,8 +401,8 @@ class FirefoxLoginActivity : Activity() {
                         }
                     }
                 } else if (attempt < maxRetries - 1) {
-                    // Retry after a delay
-                    Thread.sleep(2000)
+                    // Retry after a delay — give more time for confirmation code
+                    Thread.sleep(3000)
                     runOnUiThread { onSessionCaptured(email, sessionToken, attempt + 1) }
                 } else {
                     runOnUiThread {
@@ -398,7 +415,7 @@ class FirefoxLoginActivity : Activity() {
                 }
             } catch (e: Exception) {
                 if (attempt < maxRetries - 1) {
-                    Thread.sleep(2000)
+                    Thread.sleep(3000)
                     runOnUiThread { onSessionCaptured(email, sessionToken, attempt + 1) }
                 } else {
                     runOnUiThread {
@@ -412,10 +429,26 @@ class FirefoxLoginActivity : Activity() {
         }.start()
     }
 
+    private var pollCount = 0
+
     private fun startPolling(id: String) {
+        pollCount = 0
+        pollTimer?.cancel()
         pollTimer = java.util.Timer()
         pollTimer?.schedule(object : java.util.TimerTask() {
             override fun run() {
+                pollCount++
+                // Give up after 5 minutes (150 polls × 2s)
+                if (pollCount > 150) {
+                    pollTimer?.cancel()
+                    runOnUiThread {
+                        statusText.text = "زمان انتظار تمام شد — دوباره تلاش کنید"
+                        statusText.setTextColor(Color.RED)
+                        progressBar.visibility = View.GONE
+                        sessionCaptured = false
+                    }
+                    return
+                }
                 val state = FirefoxApi.signInGet(id)
                 if (state != null) {
                     val step = state.optString("step", "")
@@ -431,18 +464,43 @@ class FirefoxLoginActivity : Activity() {
                         "failed", "cancelled" -> {
                             pollTimer?.cancel()
                             val err = state.optString("error", "خطای ورود")
+                            val errCode = state.optString("error_code", "")
                             runOnUiThread {
-                                statusText.text = "خطا: $err"
+                                statusText.text = when (errCode) {
+                                    "wrong_password" -> "رمز عبور اشتباه است"
+                                    "no_account" -> "حسابی با این ایمیل یافت نشد"
+                                    "too_many_attempts" -> "تلاش‌های زیاد — کمی صبر کنید"
+                                    "login_required" -> "خطا: login required — دوباره وارد شوید"
+                                    else -> "خطا: $err"
+                                }
                                 statusText.setTextColor(Color.RED)
                                 progressBar.visibility = View.GONE
                                 sessionCaptured = false
                             }
                         }
-                        // For challenge steps, keep polling — user handles in browser
+                        "need_email_code" -> {
+                            // Update status but keep polling — user is entering code in browser
+                            runOnUiThread {
+                                val email = state.optString("email", "")
+                                statusText.text = if (email.isNotEmpty())
+                                    "کد تأیید به $email ارسال شد — در مرورگر وارد کنید"
+                                else "منتظر وارد کردن کد تأیید در مرورگر..."
+                                statusText.setTextColor(t.primaryColor(ctx))
+                            }
+                        }
+                        "working" -> {
+                            // Still processing — keep polling silently
+                            if (pollCount % 5 == 0) {
+                                runOnUiThread {
+                                    statusText.text = "در حال پردازش..."
+                                }
+                            }
+                        }
+                        // For other challenge steps, keep polling
                     }
                 }
             }
-        }, 1000, 1000)
+        }, 2000, 2000)
     }
 
     // ==================== EMAIL/PASSWORD FORM ====================
@@ -680,9 +738,14 @@ class FirefoxLoginActivity : Activity() {
 
     private fun checkSignInState(id: String, challengeCard: View, verifyBtn: View, challengeStatus: TextView) {
         Thread {
-            // Small delay to let the Go core process the sign-in
-            Thread.sleep(500)
-            val state = FirefoxApi.signInGet(id)
+            // Give Go core enough time to process the sign-in attempt
+            Thread.sleep(2000)
+            var state = FirefoxApi.signInGet(id)
+            // If still "working", wait a bit more before checking again
+            if (state?.optString("step") == "working") {
+                Thread.sleep(3000)
+                state = FirefoxApi.signInGet(id)
+            }
             runOnUiThread {
                 if (state == null) {
                     statusText.text = "خطا در دریافت وضعیت"
