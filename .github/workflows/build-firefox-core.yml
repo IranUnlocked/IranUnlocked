@@ -1,0 +1,60 @@
+# Builds core.aar from the Arman VPN Go core for the Firefox VPN engine.
+# The AAR is uploaded as a workflow artifact — download it and place in app/libs/.
+# Triggered manually only (workflow_dispatch).
+name: Build Firefox Core (core.aar)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOMOBILE_VERSION: v0.0.0-20260908204917-8b95e45f8d3e
+  ARMAN_REPO: armanlife/arman-vpn-client
+
+jobs:
+  build-core:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout IranUnlocked
+        uses: actions/checkout@v4
+
+      - name: Clone Arman VPN core
+        run: |
+          git clone --depth 1 https://github.com/${{ env.ARMAN_REPO }}.git /tmp/arman-vpn
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.2'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install NDK and gomobile
+        run: |
+          ndk="30.0.16248370"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+          go install "golang.org/x/mobile/cmd/gomobile@${{ env.GOMOBILE_VERSION }}" "golang.org/x/mobile/cmd/gobind@${{ env.GOMOBILE_VERSION }}"
+
+      - name: Build core.aar
+        run: |
+          cd /tmp/arman-vpn/core
+          mkdir -p ../app/android/app/libs
+          flags="-s -w"
+          gomobile bind -target=android -androidapi 24 -trimpath \
+            -ldflags "$flags" \
+            -o ../app/android/app/libs/core.aar ./mobile
+          ls -lh ../app/android/app/libs/core.aar
+
+      - name: Upload core.aar
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-core-aar
+          path: /tmp/arman-vpn/app/android/app/libs/core.aar
+          retention-days: 90

@@ -342,6 +342,9 @@ class MainActivity : BaseActivity() {
     private fun switchEngine(e: String) {
         if (store.engine == e) return
         store.engine = e
+        psiphonPanelBuilt = false
+        aetherPanelBuilt = false
+        firefoxPanelBuilt = false
         renderState()
     }
 
@@ -489,6 +492,72 @@ class MainActivity : BaseActivity() {
     // ------------------------------------------------------------ Aether quick panel
 
     private var aetherPanelBuilt = false
+
+    // ---- Firefox quick panel (reuses aetherQuickPanel view)
+    private var firefoxPanelBuilt = false
+
+    private fun buildFirefoxQuickPanel() {
+        val panel = aetherQuickPanel ?: return
+        if (firefoxPanelBuilt) return
+        firefoxPanelBuilt = true
+        panel.removeAllViews()
+        panel.visibility = View.VISIBLE
+
+        fun row(label: String, value: String, onClick: (() -> Unit)? = null): View {
+            val r = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(Ui.dp(this@MainActivity, 16f), Ui.dp(this@MainActivity, 10f),
+                    Ui.dp(this@MainActivity, 16f), Ui.dp(this@MainActivity, 10f))
+                if (onClick != null) setOnClickListener { onClick() }
+            }
+            r.addView(android.widget.TextView(this).apply {
+                text = label; textSize = 13f
+                setTextColor(0xFFCCCCCC.toInt())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            r.addView(android.widget.TextView(this).apply {
+                text = value; textSize = 13f
+                setTextColor(0xFF5BA6EE.toInt())
+            })
+            return r
+        }
+
+        val protocolMap = mapOf("http2" to "HTTP/2", "http1" to "HTTP/1.1", "http3" to "HTTP/3 (QUIC)")
+
+        panel.addView(row("پروتکل", protocolMap[store.firefoxProtocol] ?: "HTTP/2") {
+            val opts = listOf("http2" to "HTTP/2", "http1" to "HTTP/1.1", "http3" to "HTTP/3 (QUIC)")
+            bottomSheet("پروتکل فایرفاکس", opts.map { (k, v) ->
+                SheetItem(R.drawable.ic_shield_check, 0xFFFF6633.toInt(), v, null) {
+                    store.firefoxProtocol = k; firefoxPanelBuilt = false; buildFirefoxQuickPanel()
+                }
+            })
+        })
+
+        val warpMap = mapOf("auto" to "خودکار", "on" to "روشن", "off" to "خاموش")
+        panel.addView(row("WARP", warpMap[store.firefoxWarpMode] ?: "خودکار") {
+            val opts = listOf("auto" to "خودکار", "on" to "روشن", "off" to "خاموش")
+            bottomSheet("حالت WARP", opts.map { (k, v) ->
+                SheetItem(R.drawable.ic_shield_check, 0xFFFF6633.toInt(), v, null) {
+                    store.firefoxWarpMode = k; firefoxPanelBuilt = false; buildFirefoxQuickPanel()
+                }
+            })
+        })
+
+        val fragMap = mapOf("off" to "خاموش", "sni" to "SNI", "firstbyte" to "FirstByte", "record" to "Record")
+        panel.addView(row("TLS Fragment", fragMap[store.firefoxTlsFragMode] ?: "خاموش") {
+            val opts = listOf("off" to "خاموش", "sni" to "SNI", "firstbyte" to "FirstByte", "record" to "Record")
+            bottomSheet("TLS Fragmentation", opts.map { (k, v) ->
+                SheetItem(R.drawable.ic_shield_check, 0xFFFF6633.toInt(), v, null) {
+                    store.firefoxTlsFragMode = k; firefoxPanelBuilt = false; buildFirefoxQuickPanel()
+                }
+            })
+        })
+
+        panel.addView(row("تنظیمات بیشتر", "⚙️") {
+            startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java))
+        })
+    }
 
     private fun buildAetherQuickPanel() {
         val panel = aetherQuickPanel ?: return
@@ -761,6 +830,7 @@ class MainActivity : BaseActivity() {
             "openvpn" -> "OpenVPN"
             "psiphon" -> "Psiphon"
             "aether" -> "Aether"
+            "firefox" -> "Firefox"
             else -> "V2Ray"
         }
     }
@@ -772,6 +842,7 @@ class MainActivity : BaseActivity() {
             SheetItem(R.drawable.ic_shield_check, 0xFF43C49E.toInt(), "OpenVPN", null) { switchEngine("openvpn") },
             SheetItem(R.drawable.ic_shield_check, 0xFFE0A23A.toInt(), "Psiphon", null) { switchEngine("psiphon") },
             SheetItem(R.drawable.ic_shield_check, 0xFFCF6EF0.toInt(), "Aether (WARP)", null) { switchEngine("aether") },
+            SheetItem(R.drawable.ic_shield_check, 0xFFFF6633.toInt(), "Firefox", null) { switchEngine("firefox") },
         ))
     }
 
@@ -947,7 +1018,8 @@ class MainActivity : BaseActivity() {
         // Hide auto-connect and sub-refresh for Psiphon/Aether (they have their own servers)
         val isPsiphon = store.engine == "psiphon"
         val isAether = store.engine == "aether"
-        val isServerless = isPsiphon || isAether
+        val isFirefox = store.engine == "firefox"
+        val isServerless = isPsiphon || isAether || isFirefox
         // Compact layout for Psiphon to leave room for quick panel; Aether gets larger button
         if (isPsiphon) {
             val btnSize = Ui.dp(this, 140f)
@@ -985,9 +1057,17 @@ class MainActivity : BaseActivity() {
         findViewById<View>(R.id.refreshSubLabel)?.visibility = if (isServerless) View.GONE else View.VISIBLE
 
         // Hide server card for Aether (uses Cloudflare, no server selection)
-        serverCard.visibility = if (isAether) View.GONE else View.VISIBLE
+        serverCard.visibility = if (isAether || isFirefox) View.GONE else View.VISIBLE
 
-        if (isAether) {
+        if (isFirefox) {
+            // Firefox engine — same button size as Aether
+            val btnSize = Ui.dp(this, 220f)
+            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
+            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
+            telemetryStrip?.layoutParams?.height = Ui.dp(this, 68f)
+            telemetryStrip?.requestLayout()
+            buildFirefoxQuickPanel()
+        } else if (isAether) {
             buildAetherQuickPanel()
         } else if (isPsiphon) {
             // Psiphon uses its own server network — show branded card

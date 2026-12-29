@@ -15,6 +15,7 @@ object Tunnel {
         stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
         stopService(ctx, PsiphonVpnService::class.java, PsiphonVpnService.ACTION_STOP)
         stopService(ctx, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+        stopService(ctx, FirefoxVpnService::class.java, FirefoxVpnService.ACTION_STOP)
     }
 
     fun start(ctx: Context) {
@@ -25,7 +26,8 @@ object Tunnel {
         Thread {
             var waited = 0
             while (waited < 6000 && (AetherVpnService.running || PsiphonVpnService.running ||
-                    XrayVpnService.running || OpenVpnService.running)) {
+                    XrayVpnService.running || OpenVpnService.running ||
+                    FirefoxVpnService.running)) {
                 Thread.sleep(200)
                 waited += 200
             }
@@ -40,6 +42,9 @@ object Tunnel {
     private fun launchEngine(ctx: Context, store: Store) {
         val p = store.profile(store.selectedId)
         when {
+            store.engine == "firefox" -> {
+                launch(ctx, Intent(ctx, FirefoxVpnService::class.java).setAction(FirefoxVpnService.ACTION_START))
+            }
             store.engine == "aether" -> {
                 launch(ctx, Intent(ctx, AetherVpnService::class.java).setAction(AetherVpnService.ACTION_START))
             }
@@ -70,6 +75,7 @@ object Tunnel {
             OpenVpnService::class.java -> OpenVpnService.running
             PsiphonVpnService::class.java -> PsiphonVpnService.running
             AetherVpnService::class.java -> AetherVpnService.running
+            FirefoxVpnService::class.java -> FirefoxVpnService.running
             else -> false
         }
         if (!running) return

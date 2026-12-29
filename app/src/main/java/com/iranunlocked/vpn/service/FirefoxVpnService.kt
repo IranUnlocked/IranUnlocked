@@ -1,0 +1,578 @@
+package com.iranunlocked.vpn.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import com.iranunlocked.vpn.R
+import com.iranunlocked.vpn.data.Store
+import com.iranunlocked.vpn.ui.MainActivity
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * VPN service that wraps the Firefox VPN Go core (core.aar from Arman VPN project).
+ *
+ * The Go core (mobile.Mobile) connects to Mozilla's Guardian VPN infrastructure
+ * via Firefox Accounts (FxA). It runs a local SOCKS5 proxy. We route device traffic
+ * through hev-socks5-tunnel (Tun2Socks) → Go core SOCKS5 proxy → Mozilla/Fastly CDN.
+ *
+ * Features:
+ *   • Multiple Firefox account switching (auto failover)
+ *   • TLS ClientHello fragmentation for censorship evasion
+ *   • uTLS Firefox fingerprint mimicry
+ *   • HTTP/1.1, HTTP/2, HTTP/3 (QUIC) tunnel protocols
+ *   • WARP fallback when Mozilla is blocked
+ *   • Relay server support (Cloudflare Worker)
+ *   • Upstream proxy support
+ *   • Per-app routing with geosite/geoip rules
+ */
+class FirefoxVpnService : VpnService() {
+
+    @Volatile private var tun: ParcelFileDescriptor? = null
+    @Volatile private var stopping = false
+    private val coreStarted = AtomicBoolean(false)
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.iranunlocked.vpn.ui.LocaleHelper.wrap(newBase))
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+    }
+
+    @Volatile private var latestStartId = 0
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopTunnel(startId)
+                return START_NOT_STICKY
+            }
+            else -> startTunnel()
+        }
+        return START_STICKY
+    }
+
+    // ---------------------------------------------------------------- tunnel lifecycle
+
+    private fun startTunnel() {
+        running = true
+        val store = Store.get(this)
+        goForeground("Firefox VPN", connected = false)
+        VpnState.set(VpnState.Status.CONNECTING, "Firefox")
+        stopping = false
+
+        worker.execute {
+            try {
+                // 0. Set timezone for the Go core
+                try {
+                    val tz = java.util.TimeZone.getDefault()
+                    mobile.Mobile.setTimeZone(tz.id, (tz.getOffset(System.currentTimeMillis()) / 1000).toInt())
+                } catch (e: Exception) {
+                    log("Failed to set timezone: ${e.message}")
+                }
+
+                // 1. Set WARP engine path (Aether binary for fallback)
+                try {
+                    val aetherBinary = java.io.File(applicationInfo.nativeLibraryDir, "libaether.so")
+                    if (aetherBinary.exists()) {
+                        mobile.Mobile.setWarpEngine(aetherBinary.absolutePath)
+                        log("WARP engine set: ${aetherBinary.absolutePath}")
+                    }
+                } catch (e: Exception) {
+                    log("WARP engine not available: ${e.message}")
+                }
+
+                // 2. Check if core is already running
+                if (mobile.Mobile.running()) {
+                    log("Core already running, stopping first...")
+                    mobile.Mobile.stop()
+                    Thread.sleep(1000)
+                }
+
+                // 3. Prepare data directory
+                val dataDir = java.io.File(filesDir, "firefox-data").apply { mkdirs() }
+                log("Data dir: ${dataDir.absolutePath}")
+
+                // 4. Apply Firefox settings before starting
+                applyFirefoxSettings(store, dataDir)
+
+                // 5. Start the Go core daemon
+                val shouldConnect = true // Start connected
+                log("Starting Firefox core (on=$shouldConnect)...")
+                mobile.Mobile.start(dataDir.absolutePath, shouldConnect)
+                coreStarted.set(true)
+                log("Core started, running=${mobile.Mobile.running()}")
+
+                // 6. Wait for connection and set up VPN
+                waitForConnectionAndSetupVpn(store)
+
+                // 7. Register network change callback
+                registerNetworkCallback()
+
+                // 8. Monitor core status
+                monitorCore(store)
+
+            } catch (e: Throwable) {
+                if (!stopping) {
+                    val errMsg = "${e.javaClass.name}: ${e.message}"
+                    Log.e(TAG, "Firefox start failed: $errMsg", e)
+                    logErr("Start failed: $errMsg")
+                    coreStarted.set(false)
+                    VpnState.set(VpnState.Status.STOPPED, "Firefox", e.message?.take(100) ?: e.javaClass.simpleName)
+                    stopForegroundCompat()
+                    stopSelf()
+                }
+            }
+        }
+    }
+
+    /**
+     * Apply Firefox-specific settings to the Go core's config before starting.
+     * Settings are written to JSON files in the data directory that the core reads.
+     */
+    private fun applyFirefoxSettings(store: Store, dataDir: java.io.File) {
+        // The Go core reads its config from files in the data directory.
+        // We write the user's preferences there before starting.
+        try {
+            val config = org.json.JSONObject().apply {
+                // Connection protocol
+                put("protocol", store.firefoxProtocol)
+                put("ipVersion", store.firefoxIpVersion)
+                put("mtu", store.firefoxMtu)
+
+                // Local proxy
+                put("localProxyEnabled", store.firefoxLocalProxy)
+                put("localProxyPort", store.firefoxLocalProxyPort)
+                put("localProxyListen", store.firefoxLocalProxyListen)
+
+                // DNS
+                put("dnsMode", store.firefoxDnsMode)
+                put("dnsCustom", store.firefoxDnsCustom)
+                put("dnsFallbackSystem", store.firefoxDnsFallback)
+
+                // WARP fallback
+                put("warpMode", store.firefoxWarpMode)
+
+                // Relay server
+                put("sharedRelay", store.firefoxSharedRelay)
+                put("personalRelay", store.firefoxPersonalRelay)
+
+                // TLS fragmentation
+                put("tlsFragMode", store.firefoxTlsFragMode)
+                put("tlsFragSize", store.firefoxTlsFragSize)
+
+                // Upstream proxy
+                put("upstreamProxyEnabled", store.firefoxUpstreamProxy)
+                put("upstreamProxyAddress", store.firefoxUpstreamAddress)
+                put("upstreamProxyPort", store.firefoxUpstreamPort)
+                put("upstreamProxyUser", store.firefoxUpstreamUser)
+                put("upstreamProxyPass", store.firefoxUpstreamPass)
+
+                // Routing
+                put("routingCountry", store.firefoxRoutingCountry)
+                put("directLocal", store.firefoxDirectLocal)
+                put("blockAds", store.firefoxBlockAds)
+            }
+
+            java.io.File(dataDir, "app-config.json").writeText(config.toString(2))
+            log("Firefox config written")
+        } catch (e: Exception) {
+            log("Failed to write config: ${e.message}")
+        }
+
+        // Write Firefox accounts
+        try {
+            val accounts = store.firefoxAccounts()
+            if (accounts.isNotEmpty()) {
+                val arr = org.json.JSONArray()
+                accounts.forEach { acc ->
+                    arr.put(org.json.JSONObject().apply {
+                        put("email", acc.email)
+                        put("token", acc.token)
+                        put("enabled", acc.enabled)
+                        put("priority", acc.priority)
+                    })
+                }
+                java.io.File(dataDir, "accounts.json").writeText(arr.toString(2))
+                log("Wrote ${accounts.size} Firefox accounts")
+            }
+        } catch (e: Exception) {
+            log("Failed to write accounts: ${e.message}")
+        }
+    }
+
+    /**
+     * Wait for the Go core to establish connection and set up TUN interface.
+     */
+    private fun waitForConnectionAndSetupVpn(store: Store) {
+        val timeout = 120_000L // 2 minutes
+        val start = System.currentTimeMillis()
+
+        while (!stopping && System.currentTimeMillis() - start < timeout) {
+            if (mobile.Mobile.connectPending()) {
+                VpnState.setDetail("Connecting...")
+                Thread.sleep(500)
+                continue
+            }
+
+            if (mobile.Mobile.running() && mobile.Mobile.isOn()) {
+                // Core is connected, set up VPN TUN interface
+                establishVpn(store)
+                return
+            }
+
+            val lastErr = mobile.Mobile.lastError()
+            if (lastErr.isNotEmpty()) {
+                log("Core error: $lastErr")
+                VpnState.setDetail(lastErr.take(50))
+            }
+
+            Thread.sleep(1000)
+        }
+
+        if (!stopping) {
+            val lastErr = mobile.Mobile.lastError()
+            throw IllegalStateException("Connection timeout: ${lastErr.ifEmpty { "no response from core" }}")
+        }
+    }
+
+    private fun establishVpn(store: Store) {
+        try {
+            log("Setting up VPN TUN interface...")
+
+            val mtu = mobile.Mobile.tunMTU().takeIf { it > 0 } ?: 1500
+            val tunConfigStr = mobile.Mobile.tunConfig(mtu)
+            log("TUN config from core: ${tunConfigStr.take(200)}")
+
+            // Parse tun2socks config from Go core
+            val tunConfig = org.json.JSONObject(tunConfigStr)
+
+            // Build TUN interface
+            val builder = Builder()
+                .setSession("Firefox VPN")
+                .setMtu(mtu)
+                .addAddress("10.10.15.1", 30)
+                .addRoute("0.0.0.0", 0)
+                .addDnsServer("1.1.1.1")
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
+            Tunnel.applyPerApp(builder, this)
+            builder.setConfigureIntent(
+                PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            )
+
+            tun = builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
+            log("TUN interface established, fd=${tun!!.fd}")
+
+            // Write TUN config file for hev-socks5-tunnel
+            val tunCfgFile = java.io.File(filesDir, "firefox-tun.yml")
+            tunCfgFile.writeText(tunConfigStr)
+
+            // Start tun2socks (hev-socks5-tunnel) via Go core
+            // The Go core's TunConfig already includes the proxy listener address
+            // We pass the TUN fd to the native tun2socks
+            startTun2Socks(tun!!.fd, tunConfigStr)
+
+            // Update state
+            val country = try { mobile.Mobile.exitCountry() } catch (_: Exception) { "" }
+            val countryLabel = if (country.isNotEmpty()) " · $country" else ""
+            VpnState.set(VpnState.Status.CONNECTED, "Firefox")
+            VpnState.setDetail("Connected$countryLabel")
+            goForeground("Firefox VPN$countryLabel", connected = true)
+            log("✅ VPN established (Firefox VPN$countryLabel)")
+
+        } catch (e: Throwable) {
+            logErr("❌ VPN establish failed: ${e.javaClass.simpleName}: ${e.message}")
+            Log.e(TAG, "VPN establish failed", e)
+            VpnState.set(VpnState.Status.STOPPED, "Firefox", e.message ?: "VPN failed")
+            stopTunnel()
+        }
+    }
+
+    /**
+     * Start hev-socks5-tunnel to route TUN traffic through the Go core's SOCKS5 proxy.
+     * Uses XrayCore bridge similar to AetherVpnService.
+     */
+    private fun startTun2Socks(tunFd: Int, tunConfig: String) {
+        try {
+            // Extract proxy address from tun config
+            val config = org.json.JSONObject(tunConfig)
+            val proxyAddr = config.optString("socks5", "")
+            val host: String
+            val port: Int
+
+            if (proxyAddr.isNotEmpty() && proxyAddr.contains(":")) {
+                val parts = proxyAddr.split(":")
+                host = parts[0]
+                port = parts[1].toIntOrNull() ?: DEFAULT_PROXY_PORT
+            } else {
+                // Fallback: use the Go core's reported proxy address
+                val coreProxy = try { mobile.Mobile.proxyAddress() } catch (_: Exception) { "" }
+                if (coreProxy.isNotEmpty() && coreProxy.contains(":")) {
+                    val parts = coreProxy.split(":")
+                    host = parts[0]
+                    port = parts[1].toIntOrNull() ?: DEFAULT_PROXY_PORT
+                } else {
+                    host = "127.0.0.1"
+                    port = DEFAULT_PROXY_PORT
+                }
+            }
+
+            log("Tun2Socks proxy: $host:$port")
+
+            // Use XrayCore bridge to route TUN → SOCKS5 (same approach as Aether)
+            val xrayConfig = buildXrayBridgeConfig(host, port)
+            com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, tunFd)
+            log("XrayCore bridge started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
+
+        } catch (e: Exception) {
+            logErr("Failed to start tun2socks: ${e.message}")
+            throw e
+        }
+    }
+
+    private fun buildXrayBridgeConfig(socksHost: String, socksPort: Int): String {
+        return """
+        {
+          "log": {"loglevel": "warning"},
+          "dns": {
+            "hosts": {"localhost": "127.0.0.1"},
+            "servers": ["localhost"],
+            "queryStrategy": "UseIPv4",
+            "disableFallback": true
+          },
+          "inbounds": [{
+            "tag": "tun-in",
+            "protocol": "tun",
+            "settings": {"name": "xray0", "MTU": 1500, "userLevel": 8},
+            "sniffing": {"enabled": true, "destOverride": ["http","tls"], "routeOnly": true}
+          }],
+          "outbounds": [{
+            "tag": "firefox-out",
+            "protocol": "socks",
+            "settings": {
+              "address": "$socksHost",
+              "port": $socksPort
+            }
+          },{
+            "tag": "direct",
+            "protocol": "freedom",
+            "settings": {"domainStrategy": "UseIPv4"}
+          },{
+            "tag": "dns-out",
+            "protocol": "dns"
+          }],
+          "routing": {
+            "domainStrategy": "AsIs",
+            "rules": [
+              {"type": "field", "ip": ["geoip:private"], "outboundTag": "direct"},
+              {"type": "field", "port": "53", "network": "udp", "outboundTag": "firefox-out"},
+              {"type": "field", "port": "0-65535", "outboundTag": "firefox-out"}
+            ]
+          }
+        }
+        """.trimIndent()
+    }
+
+    /**
+     * Monitor Go core status and handle disconnects.
+     */
+    private fun monitorCore(store: Store) {
+        while (!stopping) {
+            Thread.sleep(3000)
+
+            if (!mobile.Mobile.running()) {
+                if (!stopping) {
+                    val err = mobile.Mobile.lastError()
+                    logErr("Core stopped unexpectedly: $err")
+                    VpnState.set(VpnState.Status.STOPPED, "Firefox", err.take(100))
+                    main.post { stopTunnel() }
+                }
+                return
+            }
+
+            // Update speed info
+            try {
+                val speed = mobile.Mobile.speed()
+                if (speed.isNotEmpty()) {
+                    VpnState.setDetail(speed)
+                }
+            } catch (_: Exception) {}
+
+            // Update country
+            try {
+                val country = mobile.Mobile.exitCountry()
+                if (country.isNotEmpty()) {
+                    goForeground("Firefox VPN · $country", connected = true)
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Register network change callback to notify the Go core.
+     */
+    private fun registerNetworkCallback() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    try { mobile.Mobile.networkChanged(true) } catch (_: Exception) {}
+                    log("Network available, notified core")
+                }
+                override fun onLost(network: Network) {
+                    try { mobile.Mobile.networkChanged(false) } catch (_: Exception) {}
+                    log("Network lost, notified core")
+                }
+            }
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(req, cb)
+            networkCallback = cb
+            log("Network callback registered")
+        } catch (e: Exception) {
+            log("Failed to register network callback: ${e.message}")
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        networkCallback?.let {
+            try {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                cm.unregisterNetworkCallback(it)
+            } catch (_: Exception) {}
+            networkCallback = null
+        }
+    }
+
+    private fun stopTunnel(stopStartId: Int = -1) {
+        stopping = true
+        VpnState.set(VpnState.Status.STOPPED)
+        val capturedId = if (stopStartId > 0) stopStartId else latestStartId
+
+        // Stop core
+        try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+        if (coreStarted.getAndSet(false)) {
+            try {
+                mobile.Mobile.stopTun()
+                mobile.Mobile.setOn(false)
+                mobile.Mobile.stop()
+            } catch (_: Exception) {}
+        }
+
+        unregisterNetworkCallback()
+
+        worker.execute {
+            closeTun()
+            running = false
+            main.post {
+                stopForegroundCompat()
+                stopSelf(capturedId)
+            }
+        }
+    }
+
+    private fun closeTun() {
+        try { tun?.close() } catch (_: Exception) {}
+        tun = null
+    }
+
+    override fun onRevoke() { stopTunnel() }
+
+    override fun onDestroy() {
+        stopping = true
+        try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+        if (coreStarted.getAndSet(false)) {
+            try {
+                mobile.Mobile.stopTun()
+                mobile.Mobile.setOn(false)
+                mobile.Mobile.stop()
+            } catch (_: Exception) {}
+        }
+        unregisterNetworkCallback()
+        closeTun()
+        worker.shutdown()
+        running = false
+        if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- notification
+
+    private fun goForeground(name: String, connected: Boolean) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, FirefoxVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        @Suppress("DEPRECATION")
+        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
+        else Notification.Builder(this)
+        val n = b.setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(getString(if (connected) R.string.connected else R.string.connecting))
+            .setContentText(name)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.disconnect), stop).build())
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+        else @Suppress("DEPRECATION") stopForeground(true)
+    }
+
+    // ---------------------------------------------------------------- logging
+
+    private fun log(msg: String) {
+        Log.i(TAG, msg)
+        com.iranunlocked.vpn.ui.LogActivity.appendTo(LOG_TAB, msg)
+    }
+
+    private fun logErr(msg: String) {
+        Log.e(TAG, msg)
+        com.iranunlocked.vpn.ui.LogActivity.appendErrorTo(LOG_TAB, msg)
+    }
+
+    companion object {
+        private const val TAG = "FirefoxVpnService"
+        private const val CHANNEL = "vpn"
+        private const val NOTIF_ID = 1
+        private const val DEFAULT_PROXY_PORT = 10810
+        const val LOG_TAB = "firefox"
+        @Volatile var running = false
+        const val ACTION_START = "com.iranunlocked.vpn.FIREFOX_START"
+        const val ACTION_STOP = "com.iranunlocked.vpn.FIREFOX_STOP"
+    }
+}

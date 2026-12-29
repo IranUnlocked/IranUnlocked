@@ -113,6 +113,7 @@ class Store private constructor(private val ctx: Context) {
         "openvpn" -> "selected_ovpn"
         "psiphon" -> "selected_psiphon"
         "aether" -> "selected_aether"
+        "firefox" -> "selected_firefox"
         else -> "selected"
     }
 
@@ -122,6 +123,7 @@ class Store private constructor(private val ctx: Context) {
             "openvpn" -> it.isOpenVpn
             "psiphon" -> it.protocol == "psiphon"
             "aether" -> false // Aether uses its own servers (WARP), no profiles needed
+            "firefox" -> false // Firefox uses Mozilla accounts, no profiles needed
             else -> !it.isOpenVpn && it.protocol != "psiphon"
         }
     }
@@ -391,6 +393,153 @@ class Store private constructor(private val ctx: Context) {
     var aetherForceH2: Boolean
         get() = prefs.getBoolean("aether_h2", true)
         set(v) = prefs.edit().putBoolean("aether_h2", v).apply()
+
+    // ------------------------------------------------------------ Firefox VPN settings
+
+    /** Firefox connection protocol: "http2", "http1", "http3" */
+    var firefoxProtocol: String
+        get() = prefs.getString("firefox_protocol", "http2") ?: "http2"
+        set(v) = prefs.edit().putString("firefox_protocol", v).apply()
+
+    /** IP version: "auto", "ipv4", "ipv6" */
+    var firefoxIpVersion: String
+        get() = prefs.getString("firefox_ip_version", "auto") ?: "auto"
+        set(v) = prefs.edit().putString("firefox_ip_version", v).apply()
+
+    /** MTU for Firefox tunnel */
+    var firefoxMtu: Int
+        get() = prefs.getInt("firefox_mtu", 1500)
+        set(v) = prefs.edit().putInt("firefox_mtu", v).apply()
+
+    /** Enable local proxy */
+    var firefoxLocalProxy: Boolean
+        get() = prefs.getBoolean("firefox_local_proxy", false)
+        set(v) = prefs.edit().putBoolean("firefox_local_proxy", v).apply()
+
+    var firefoxLocalProxyPort: Int
+        get() = prefs.getInt("firefox_local_proxy_port", 10810)
+        set(v) = prefs.edit().putInt("firefox_local_proxy_port", v).apply()
+
+    var firefoxLocalProxyListen: String
+        get() = prefs.getString("firefox_local_proxy_listen", "127.0.0.1") ?: "127.0.0.1"
+        set(v) = prefs.edit().putString("firefox_local_proxy_listen", v).apply()
+
+    /** DNS mode: "auto", "cloudflare", "google", "quad9", "custom" */
+    var firefoxDnsMode: String
+        get() = prefs.getString("firefox_dns_mode", "auto") ?: "auto"
+        set(v) = prefs.edit().putString("firefox_dns_mode", v).apply()
+
+    var firefoxDnsCustom: String
+        get() = prefs.getString("firefox_dns_custom", "") ?: ""
+        set(v) = prefs.edit().putString("firefox_dns_custom", v).apply()
+
+    var firefoxDnsFallback: Boolean
+        get() = prefs.getBoolean("firefox_dns_fallback", true)
+        set(v) = prefs.edit().putBoolean("firefox_dns_fallback", v).apply()
+
+    /** WARP fallback: "auto", "on", "off" */
+    var firefoxWarpMode: String
+        get() = prefs.getString("firefox_warp_mode", "auto") ?: "auto"
+        set(v) = prefs.edit().putString("firefox_warp_mode", v).apply()
+
+    /** Shared relay server enabled */
+    var firefoxSharedRelay: Boolean
+        get() = prefs.getBoolean("firefox_shared_relay", true)
+        set(v) = prefs.edit().putBoolean("firefox_shared_relay", v).apply()
+
+    /** Personal relay URL (Cloudflare Worker) */
+    var firefoxPersonalRelay: String
+        get() = prefs.getString("firefox_personal_relay", "") ?: ""
+        set(v) = prefs.edit().putString("firefox_personal_relay", v).apply()
+
+    /** TLS fragmentation mode: "off", "sni", "firstbyte", "record" */
+    var firefoxTlsFragMode: String
+        get() = prefs.getString("firefox_tls_frag_mode", "off") ?: "off"
+        set(v) = prefs.edit().putString("firefox_tls_frag_mode", v).apply()
+
+    /** TLS fragment size */
+    var firefoxTlsFragSize: String
+        get() = prefs.getString("firefox_tls_frag_size", "50-100") ?: "50-100"
+        set(v) = prefs.edit().putString("firefox_tls_frag_size", v).apply()
+
+    /** Upstream proxy enabled */
+    var firefoxUpstreamProxy: Boolean
+        get() = prefs.getBoolean("firefox_upstream_proxy", false)
+        set(v) = prefs.edit().putBoolean("firefox_upstream_proxy", v).apply()
+
+    var firefoxUpstreamAddress: String
+        get() = prefs.getString("firefox_upstream_addr", "") ?: ""
+        set(v) = prefs.edit().putString("firefox_upstream_addr", v).apply()
+
+    var firefoxUpstreamPort: Int
+        get() = prefs.getInt("firefox_upstream_port", 1080)
+        set(v) = prefs.edit().putInt("firefox_upstream_port", v).apply()
+
+    var firefoxUpstreamUser: String
+        get() = prefs.getString("firefox_upstream_user", "") ?: ""
+        set(v) = prefs.edit().putString("firefox_upstream_user", v).apply()
+
+    var firefoxUpstreamPass: String
+        get() = prefs.getString("firefox_upstream_pass", "") ?: ""
+        set(v) = prefs.edit().putString("firefox_upstream_pass", v).apply()
+
+    /** Routing country for Firefox (geosite/geoip rules) */
+    var firefoxRoutingCountry: String
+        get() = prefs.getString("firefox_routing_country", "ir") ?: "ir"
+        set(v) = prefs.edit().putString("firefox_routing_country", v).apply()
+
+    /** Direct connection for local sites */
+    var firefoxDirectLocal: Boolean
+        get() = prefs.getBoolean("firefox_direct_local", true)
+        set(v) = prefs.edit().putBoolean("firefox_direct_local", v).apply()
+
+    /** Block ads via Firefox engine */
+    var firefoxBlockAds: Boolean
+        get() = prefs.getBoolean("firefox_block_ads", false)
+        set(v) = prefs.edit().putBoolean("firefox_block_ads", v).apply()
+
+    // ---- Firefox accounts
+    private val firefoxAccountsFile = File(ctx.filesDir, "firefox_accounts.json")
+
+    data class FirefoxAccount(
+        val email: String,
+        val token: String,
+        val enabled: Boolean = true,
+        val priority: Int = 0
+    )
+
+    @Synchronized
+    fun firefoxAccounts(): List<FirefoxAccount> {
+        val list = mutableListOf<FirefoxAccount>()
+        try {
+            val txt = firefoxAccountsFile.readText()
+            val arr = org.json.JSONArray(txt)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(FirefoxAccount(
+                    email = o.optString("email", ""),
+                    token = o.optString("token", ""),
+                    enabled = o.optBoolean("enabled", true),
+                    priority = o.optInt("priority", i)
+                ))
+            }
+        } catch (_: Exception) {}
+        return list.sortedBy { it.priority }
+    }
+
+    @Synchronized
+    fun saveFirefoxAccounts(accounts: List<FirefoxAccount>) {
+        val arr = org.json.JSONArray()
+        accounts.forEachIndexed { i, acc ->
+            arr.put(org.json.JSONObject().apply {
+                put("email", acc.email)
+                put("token", acc.token)
+                put("enabled", acc.enabled)
+                put("priority", i)
+            })
+        }
+        firefoxAccountsFile.writeText(arr.toString())
+    }
 
     // ---- Scanner result cache
     var cachedEdgeIps: String
