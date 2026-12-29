@@ -44,6 +44,7 @@ class FirefoxAccountsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirefoxTheme.applySystemBars(this)
         store = Store.get(this)
 
         val root = LinearLayout(this).apply {

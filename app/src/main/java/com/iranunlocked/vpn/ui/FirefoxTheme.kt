@@ -22,6 +22,19 @@ object FirefoxTheme {
         return mode == Configuration.UI_MODE_NIGHT_YES
     }
 
+    /** Apply dark/light system bars to match the theme */
+    fun applySystemBars(activity: Activity) {
+        activity.window.statusBarColor = bgColor(activity)
+        activity.window.navigationBarColor = bgColor(activity)
+        if (!isDark(activity)) {
+            @Suppress("DEPRECATION")
+            activity.window.decorView.systemUiVisibility =
+                activity.window.decorView.systemUiVisibility or
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+    }
+
     fun bgColor(ctx: Context) = ctx.getColor(R.color.bg)
     fun cardColor(ctx: Context) = ctx.getColor(R.color.card)
     fun cardBorder(ctx: Context) = ctx.getColor(R.color.card_border)

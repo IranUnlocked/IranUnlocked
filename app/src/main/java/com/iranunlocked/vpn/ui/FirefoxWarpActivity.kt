@@ -35,6 +35,7 @@ class FirefoxWarpActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirefoxTheme.applySystemBars(this)
 
         val root = t.rootLayout(ctx)
         root.addView(t.topBar(this, "WARP"))

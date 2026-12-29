@@ -35,8 +35,9 @@ class FirefoxLoginActivity : Activity() {
             return if (email.isNotEmpty()) "$base&email=${java.net.URLEncoder.encode(email, "UTF-8")}" else base
         }
 
+        // Desktop UA so FxA serves the standard sign-in form (not "pair your device")
         private const val FIREFOX_UA =
-            "Mozilla/5.0 (Android 14; Mobile; rv:145.0) Gecko/145.0 Firefox/145.0"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
 
         // Like Arman: forward ALL WebChannel messages to Kotlin, reply from Kotlin
         // via evaluateJavascript (async). The page may not be ready for a sync reply.
@@ -78,6 +79,7 @@ class FirefoxLoginActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirefoxTheme.applySystemBars(this)
 
         val root = t.rootLayout(ctx)
         rootContainer = root

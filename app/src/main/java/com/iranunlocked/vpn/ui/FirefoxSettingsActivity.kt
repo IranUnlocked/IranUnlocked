@@ -20,6 +20,7 @@ class FirefoxSettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirefoxTheme.applySystemBars(this)
         store = Store.get(ctx)
 
         val root = t.rootLayout(ctx)

@@ -34,6 +34,7 @@ class FirefoxLogsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirefoxTheme.applySystemBars(this)
         val t = FirefoxTheme
 
         val root = t.rootLayout(ctx)
