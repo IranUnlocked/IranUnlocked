@@ -73,6 +73,8 @@ jobs:
         run: |
           set -e
           mkdir -p app/libs
+          # Admin app doesn't use Firefox — remove core.aar to avoid duplicate Go classes
+          rm -f app/libs/core.aar
           # The admin app never runs Xray, so the large geoip/geosite routing files are skipped.
           curl -fL --retry 3 -o app/libs/libv2ray.aar \
             https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
