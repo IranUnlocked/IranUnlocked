@@ -5,7 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
 
@@ -15,7 +15,7 @@ import com.iranunlocked.vpn.data.Store
  *         WARP fallback, relay, TLS fragmentation,
  *         upstream proxy, routing, accounts.
  */
-class FirefoxSettingsActivity : AppCompatActivity() {
+class FirefoxSettingsActivity : Activity() {
 
     private lateinit var store: Store
     private val ctx get() = this as android.content.Context
