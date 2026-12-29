@@ -955,6 +955,6 @@ class OvpnToolsActivity : BaseActivity() {
         if (!n.endsWith(".ovpn", true) && !n.endsWith(".conf", true)) {
             n = n.substringBeforeLast('.') + ".ovpn"
         }
-        return n.replace(Regex("[^a-zA-Z0-9._\\-]"), "_")
+        return n.replace(Regex("[^a-zA-Z0-9._@\\-]"), "_")
     }
 }
