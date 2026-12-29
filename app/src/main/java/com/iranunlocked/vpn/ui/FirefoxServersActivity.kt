@@ -141,10 +141,20 @@ class FirefoxServersActivity : Activity() {
 
         // ============ Locations section ============
         val locs = locations ?: return
-        val totalCount = locs.length()
+
+        // Sort locations by ping (lowest first, 0=no ping → at the end)
+        val sorted = (0 until locs.length()).map { locs.getJSONObject(it) }
+            .sortedWith(compareBy {
+                val p = it.optInt("ping_ms", 0)
+                if (p <= 0) Int.MAX_VALUE else p
+            })
+        val sortedArray = JSONArray(sorted)
+        locations = sortedArray
+
+        val totalCount = sortedArray.length()
         var answeredCount = 0
         for (i in 0 until totalCount) {
-            if (locs.getJSONObject(i).optInt("ping_ms", 0) > 0) answeredCount++
+            if (sortedArray.getJSONObject(i).optInt("ping_ms", 0) > 0) answeredCount++
         }
 
         // Section header with "Test real delay" button
@@ -154,7 +164,7 @@ class FirefoxServersActivity : Activity() {
         val locsCard = t.card(ctx)
         for (i in 0 until totalCount) {
             if (i > 0) locsCard.addView(t.thinDivider(ctx))
-            val loc = locs.getJSONObject(i)
+            val loc = sortedArray.getJSONObject(i)
             val code = loc.optString("code", "")
             val name = loc.optString("name", code)
             val ping = loc.optInt("ping_ms", 0)
