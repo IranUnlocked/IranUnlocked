@@ -82,6 +82,12 @@ class ActivationAdminActivity : BaseActivity() {
 
     private fun dp(v: Int) = Ui.dp(this, v.toFloat())
 
+    private fun formatDateTime(epochSec: Long): String {
+        val sdf = java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.US)
+        sdf.timeZone = java.util.TimeZone.getDefault()
+        return sdf.format(java.util.Date(epochSec * 1000))
+    }
+
     private fun load() {
         val workerUrl = AdminStore.workerUrl(this)
         val whSecret = AdminStore.webhookSecret(this)
@@ -184,7 +190,7 @@ class ActivationAdminActivity : BaseActivity() {
 
         // Status + expiry
         val now = System.currentTimeMillis() / 1000
-        val expStr = if (item.expiresAt > 0) com.iranunlocked.vpn.core.License.formatDate(this, item.expiresAt) else "—"
+        val expStr = if (item.expiresAt > 0) formatDateTime(item.expiresAt) else "—"
         val daysLeft = if (item.expiresAt > now) ((item.expiresAt - now) / 86400).toInt() else 0
         val statusStr = if (item.active) "✅ فعال — تا $expStr ($daysLeft روز)" else "❌ منقضی — $expStr"
         val statusTv = TextView(this).apply {
@@ -215,7 +221,7 @@ class ActivationAdminActivity : BaseActivity() {
         }
         // activation date (createdAt)
         if (item.createdAt > 0) {
-            val createdStr = com.iranunlocked.vpn.core.License.formatDate(this, item.createdAt)
+            val createdStr = formatDateTime(item.createdAt)
             val createdTv = TextView(this).apply {
                 text = "📅 فعال‌سازی: $createdStr"
                 textSize = 11f

@@ -351,7 +351,7 @@ class FirefoxLoginActivity : Activity() {
         val js = "window.__iuReply('$id', $msgId, '$command', ${data.toString()});"
         Log.d(TAG, "replyWebChannel: $js")
         runOnUiThread {
-            webView.evaluateJavascript(js, null)
+            webView?.evaluateJavascript(js, null)
         }
     }
 
