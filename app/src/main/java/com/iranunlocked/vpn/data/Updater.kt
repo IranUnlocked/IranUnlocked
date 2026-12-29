@@ -6,9 +6,10 @@ import org.json.JSONObject
 
 /**
  * Checks GitHub Releases for a newer build and finds the APK link for this phone's CPU.
- * Tags can be "v<versionName>" (e.g. "v2026.12.29-b05") or "build-<versionCode>".
- * We compare versionCode from the APK metadata when available, falling back to
- * extracting the build number from the tag/name.
+ *
+ * Version comparison uses versionName strings (e.g. "2026.12.29-b01") which sort
+ * lexicographically in chronological order. The tag may have a "v" prefix or be
+ * the legacy "build-<run_number>" format.
  */
 object Updater {
 
@@ -20,17 +21,32 @@ object Updater {
     fun check(): Release? {
         val json = JSONObject(SubscriptionUpdater.fetch(API))
         val tag = json.optString("tag_name")
-        val name = json.optString("name")
+        val releaseName = json.optString("name")
 
-        // Try multiple ways to extract a comparable version code:
-        // 1) "build-<number>" tag
-        // 2) build number from versionName pattern like "2026.12.29-b05" in tag or name
-        val code = tag.substringAfter("build-", "").toIntOrNull()
-            ?: extractBuildNumber(tag)
-            ?: extractBuildNumber(name)
-            ?: return null
+        // Current installed versionName, e.g. "2026.12.29-b01"
+        val currentVersion = BuildConfig.VERSION_NAME
 
-        if (code <= BuildConfig.VERSION_CODE) return null
+        // Extract comparable version from tag/name:
+        // - "v2026.12.26-b01" → "2026.12.26-b01"
+        // - "build-120" → use run_number comparison (legacy)
+        // - "IranUnlocked v2026.12.26-b01" → "2026.12.26-b01"
+        val remoteVersion = extractVersion(tag) ?: extractVersion(releaseName)
+
+        // Legacy "build-<number>" tag: compare against VERSION_CODE
+        val legacyCode = tag.substringAfter("build-", "").toIntOrNull()
+
+        val isNewer = when {
+            remoteVersion != null && currentVersion.isNotEmpty() ->
+                remoteVersion > currentVersion
+            legacyCode != null ->
+                legacyCode > BuildConfig.VERSION_CODE
+            else -> false
+        }
+
+        if (!isNewer) return null
+
+        // Use legacy code if available, otherwise derive a code from versionName
+        val code = legacyCode ?: (remoteVersion?.hashCode()?.and(0x7FFFFFFF) ?: 0)
 
         val assets = json.optJSONArray("assets") ?: return null
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
@@ -49,11 +65,13 @@ object Updater {
     }
 
     /**
-     * Extracts build number from strings like "v2026.12.29-b05" or "2026.12.16-b03".
-     * The "b<number>" part corresponds to github.run_number which is used as versionCode.
+     * Extracts a comparable version string like "2026.12.26-b01" from various formats:
+     * - "v2026.12.26-b01" → "2026.12.26-b01"
+     * - "2026.12.26-b01" → "2026.12.26-b01"
+     * - "IranUnlocked v2026.12.26-b01" → "2026.12.26-b01"
      */
-    private fun extractBuildNumber(s: String): Int? {
-        val m = Regex("""-b(\d+)""").find(s) ?: return null
-        return m.groupValues[1].toIntOrNull()
+    private fun extractVersion(s: String): String? {
+        val m = Regex("""(\d{4}\.\d{2}\.\d{2}-b\d+)""").find(s) ?: return null
+        return m.groupValues[1]
     }
 }
