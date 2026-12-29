@@ -78,7 +78,7 @@ class SettingsActivity : BaseActivity() {
         conn.addView(choiceRow(R.string.per_app, "") { startActivity(Intent(this, AppsActivity::class.java)) })
         box.addView(conn)
 
-        // ---- subscriptions (only for V2Ray / OpenVPN — other engines use their own servers)
+        // ---- subscriptions (V2Ray and OpenVPN — other engines use their own servers)
         if (engine == "v2ray" || engine == "openvpn") {
             box.addView(section(R.string.subscriptions))
             val subs = card()
@@ -202,8 +202,8 @@ class SettingsActivity : BaseActivity() {
             net.addView(portsBox)
             box.addView(net)
 
-        } else if (engine == "v2ray" || engine == "openvpn") {
-            // ---- V2Ray / OpenVPN: Anti-censorship
+        } else if (engine == "v2ray") {
+            // ---- V2Ray (Xray): Anti-censorship
             box.addView(section(R.string.anti_censorship))
             val ac = card()
             ac.addView(switchRow(R.string.fragment_enabled, R.string.fragment_enabled_desc, store.fragmentEnabled) { store.fragmentEnabled = it; changed = true })
@@ -225,7 +225,7 @@ class SettingsActivity : BaseActivity() {
             ac.addView(switchRow(R.string.fake_dns, R.string.fake_dns_desc, store.fakeDns) { store.fakeDns = it; changed = true })
             box.addView(ac)
 
-            // ---- V2Ray / OpenVPN: Advanced
+            // ---- V2Ray (Xray): Advanced
             box.addView(section(R.string.advanced))
             val adv = card()
             dns = field(adv, R.string.dns_servers, store.dns, InputType.TYPE_CLASS_TEXT)
