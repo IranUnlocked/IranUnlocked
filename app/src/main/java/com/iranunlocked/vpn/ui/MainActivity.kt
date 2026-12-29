@@ -573,6 +573,14 @@ class MainActivity : BaseActivity() {
             startActivity(android.content.Intent(this, FirefoxUsageActivity::class.java))
         })
 
+        panel.addView(row("اتصالات", "📡") {
+            startActivity(android.content.Intent(this, FirefoxConnectionsActivity::class.java))
+        })
+
+        panel.addView(row("لاگ‌ها", "📋") {
+            startActivity(android.content.Intent(this, FirefoxLogsActivity::class.java))
+        })
+
         panel.addView(row("تنظیمات بیشتر", "⚙️") {
             startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java))
         })

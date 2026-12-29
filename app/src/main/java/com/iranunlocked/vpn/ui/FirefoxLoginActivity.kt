@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.*
 import android.widget.*
 import com.iranunlocked.vpn.R
@@ -15,30 +14,21 @@ import com.iranunlocked.vpn.service.FirefoxApi
 
 /**
  * Firefox Accounts (FxA) browser sign-in page.
- *
- * Opens accounts.firefox.com in a WebView with a Firefox user agent,
- * intercepts the WebChannel fxaccounts:login message to capture the
- * session token, then submits it to the Go core's /api/signin/browser.
+ * Uses FirefoxTheme for consistent light/dark support.
  */
 class FirefoxLoginActivity : Activity() {
 
     companion object {
         private const val TAG = "FirefoxLogin"
 
-        /** accounts.firefox.com sign-in URL (desktop sync flow). */
         private fun loginUrl(email: String): String {
             val base = "https://accounts.firefox.com/?context=fx_desktop_v3&service=sync&action=email"
             return if (email.isNotEmpty()) "$base&email=${java.net.URLEncoder.encode(email, "UTF-8")}" else base
         }
 
-        /** Firefox user agent — required for WebChannel protocol. */
         private const val FIREFOX_UA =
             "Mozilla/5.0 (Android 14; Mobile; rv:145.0) Gecko/145.0 Firefox/145.0"
 
-        /**
-         * JavaScript injected into every page to hook the WebChannel protocol.
-         * Captures fxaccounts:login and sends email+sessionToken to Android.
-         */
         private const val HOOK_JS = """
 (function() {
   if (window.__iuHooked) return;
@@ -79,48 +69,21 @@ class FirefoxLoginActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
     private var sessionCaptured = false
+    private val ctx get() = this as android.content.Context
+    private val t get() = FirefoxTheme
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF121212.toInt())
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        // ---- Top bar (Arman style)
-        val topBar = RelativeLayout(this).apply {
-            setPadding(dp(4), dp(8), dp(4), dp(8))
-        }
-        topBar.addView(ImageButton(this).apply {
-            setImageResource(R.drawable.ic_back)
-            setColorFilter(Color.WHITE)
-            setBackgroundColor(0)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { finish() }
-        }, RelativeLayout.LayoutParams(
-            RelativeLayout.LayoutParams.WRAP_CONTENT,
-            RelativeLayout.LayoutParams.WRAP_CONTENT
-        ).apply { addRule(RelativeLayout.ALIGN_PARENT_START); addRule(RelativeLayout.CENTER_VERTICAL) })
-        topBar.addView(TextView(this).apply {
-            text = "ورود به فایرفاکس"
-            textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-        }, RelativeLayout.LayoutParams(
-            RelativeLayout.LayoutParams.WRAP_CONTENT,
-            RelativeLayout.LayoutParams.WRAP_CONTENT
-        ).apply { addRule(RelativeLayout.CENTER_IN_PARENT) })
-        root.addView(topBar)
+        val root = t.rootLayout(ctx)
+        root.addView(t.topBar(this, "ورود به فایرفاکس"))
 
         // ---- Progress bar
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2))
-            indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFF7C4DFF.toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(ctx, 2))
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(t.primaryColor(ctx))
             visibility = View.VISIBLE
         }
         root.addView(progressBar)
@@ -129,9 +92,9 @@ class FirefoxLoginActivity : Activity() {
         statusText = TextView(this).apply {
             text = "در حال بارگذاری..."
             textSize = 12f
-            setTextColor(0xFF7C4DFF.toInt())
+            setTextColor(t.primaryColor(ctx))
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(t.dp(ctx, 8), t.dp(ctx, 6), t.dp(ctx, 8), t.dp(ctx, 6))
         }
         root.addView(statusText)
 
@@ -151,7 +114,6 @@ class FirefoxLoginActivity : Activity() {
                 displayZoomControls = false
             }
 
-            // JavaScript bridge to receive login token
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun onLogin(email: String, sessionToken: String) {
@@ -168,7 +130,6 @@ class FirefoxLoginActivity : Activity() {
                     super.onPageFinished(view, url)
                     progressBar.visibility = View.GONE
                     statusText.text = "ایمیل و رمز عبور فایرفاکس خود را وارد کنید"
-                    // Inject WebChannel hook
                     view?.evaluateJavascript(HOOK_JS, null)
                 }
 
@@ -195,7 +156,6 @@ class FirefoxLoginActivity : Activity() {
         statusText.setTextColor(0xFF4CAF50.toInt())
         progressBar.visibility = View.VISIBLE
 
-        // Submit to Go core in background
         Thread {
             try {
                 val result = FirefoxApi.signInBrowser(email, sessionToken)
@@ -225,17 +185,11 @@ class FirefoxLoginActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
+        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
     override fun onDestroy() {
         webView.destroy()
         super.onDestroy()
     }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }

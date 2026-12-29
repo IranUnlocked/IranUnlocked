@@ -251,4 +251,53 @@ object FirefoxApi {
 
     fun signInAgain(accountId: String): JSONObject? =
         post("/api/accounts/$accountId/refresh")
+
+    // ---- Routing ----
+
+    fun routing(): JSONObject? = get("/api/routing")
+
+    fun updateRouting(routing: JSONObject): JSONObject? =
+        post("/api/routing/update", routing)
+
+    // ---- DNS test ----
+
+    fun dnsTest(): JSONObject? = post("/api/dns/test")
+
+    // ---- Relay test ----
+
+    fun relayTest(): JSONObject? = post("/api/relay/test")
+
+    // ---- Upstream proxy test ----
+
+    fun upstreamProxyTest(): JSONObject? = post("/api/upstream-proxy/test")
+
+    // ---- Backup ----
+
+    fun backup(): JSONObject? = get("/api/backup")
+
+    fun inspectBackup(data: JSONObject): JSONObject? =
+        post("/api/backup/inspect", data)
+
+    fun importBackup(data: JSONObject): JSONObject? =
+        post("/api/backup/import", data)
+
+    // ---- Raw string GET (for logs which return text) ----
+
+    fun logsRaw(): String {
+        val base = refreshBase()
+        if (base.isEmpty()) return ""
+        return try {
+            val conn = java.net.URL("$base/api/logs").openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Local-Token", token)
+            conn.connectTimeout = 5000
+            conn.readTimeout = 10000
+            val text = conn.inputStream.bufferedReader().readText()
+            conn.disconnect()
+            text
+        } catch (e: Exception) {
+            Log.w(TAG, "logsRaw failed: ${e.message}")
+            ""
+        }
+    }
 }
