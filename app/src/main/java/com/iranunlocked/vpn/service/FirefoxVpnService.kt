@@ -226,29 +226,39 @@ class FirefoxVpnService : VpnService() {
         val start = System.currentTimeMillis()
 
         while (!stopping && System.currentTimeMillis() - start < timeout) {
-            if (mobile.Mobile.connectPending()) {
-                VpnState.setDetail("Connecting...")
-                Thread.sleep(500)
-                continue
+            try {
+                if (mobile.Mobile.connectPending()) {
+                    VpnState.setDetail("Connecting...")
+                    Thread.sleep(500)
+                    continue
+                }
+            } catch (e: Exception) {
+                log("connectPending error: ${e.message}")
             }
 
-            if (mobile.Mobile.running() && mobile.Mobile.isOn()) {
-                // Core is connected, set up VPN TUN interface
-                establishVpn(store)
-                return
+            try {
+                if (mobile.Mobile.running() && mobile.Mobile.isOn()) {
+                    // Core is connected, set up VPN TUN interface
+                    establishVpn(store)
+                    return
+                }
+            } catch (e: Exception) {
+                log("Status check error: ${e.message}")
             }
 
-            val lastErr = mobile.Mobile.lastError()
-            if (lastErr.isNotEmpty()) {
-                log("Core error: $lastErr")
-                VpnState.setDetail(lastErr.take(50))
-            }
+            try {
+                val lastErr = mobile.Mobile.lastError()
+                if (lastErr.isNotEmpty()) {
+                    log("Core error: $lastErr")
+                    VpnState.setDetail(lastErr.take(50))
+                }
+            } catch (_: Exception) {}
 
             Thread.sleep(1000)
         }
 
         if (!stopping) {
-            val lastErr = mobile.Mobile.lastError()
+            val lastErr = try { mobile.Mobile.lastError() } catch (_: Exception) { "" }
             throw IllegalStateException("Connection timeout: ${lastErr.ifEmpty { "no response from core" }}")
         }
     }
@@ -258,19 +268,50 @@ class FirefoxVpnService : VpnService() {
             log("Setting up VPN TUN interface...")
 
             val mtu = mobile.Mobile.tunMTU().takeIf { it > 0 } ?: 1500
-            val tunConfigStr = mobile.Mobile.tunConfig(mtu)
-            log("TUN config from core: ${tunConfigStr.take(200)}")
 
-            // Parse tun2socks config from Go core
-            val tunConfig = org.json.JSONObject(tunConfigStr)
+            // Open the Go core's TUN listener (SOCKS5 proxy with auth)
+            // TunConfig writes the hev-socks5-tunnel YAML and returns its file path.
+            // We don't use hev-socks5-tunnel; we route through XrayCore instead.
+            // But we still call TunConfig to open the listener in the core.
+            val tunConfigPath = try {
+                mobile.Mobile.tunConfig(mtu)
+            } catch (e: Exception) {
+                log("TunConfig failed (expected if core uses proxyAddress): ${e.message}")
+                ""
+            }
+            log("TUN config path: $tunConfigPath")
+
+            // Get proxy address from Go core
+            val coreProxy = try { mobile.Mobile.proxyAddress() } catch (_: Exception) { "" }
+            log("Core proxy address: $coreProxy")
+
+            val host: String
+            val port: Int
+            if (coreProxy.isNotEmpty() && coreProxy.contains(":")) {
+                val parts = coreProxy.split(":")
+                host = parts[0]
+                port = parts.last().toIntOrNull() ?: DEFAULT_PROXY_PORT
+            } else if (tunConfigPath.isNotEmpty()) {
+                // Parse proxy address from YAML config file
+                val parsed = parseSocks5FromYaml(tunConfigPath)
+                host = parsed.first
+                port = parsed.second
+            } else {
+                host = "127.0.0.1"
+                port = DEFAULT_PROXY_PORT
+            }
+
+            log("Using SOCKS5 proxy: $host:$port")
 
             // Build TUN interface
             val builder = Builder()
                 .setSession("Firefox VPN")
                 .setMtu(mtu)
-                .addAddress("10.10.15.1", 30)
+                .addAddress("172.19.0.1", 30)
                 .addRoute("0.0.0.0", 0)
-                .addDnsServer("1.1.1.1")
+                .addDnsServer("172.19.0.2")
+                .addAddress("fdfe:dcba:9876::1", 126)
+                .addRoute("::", 0)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
             Tunnel.applyPerApp(builder, this)
@@ -281,14 +322,10 @@ class FirefoxVpnService : VpnService() {
             tun = builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
             log("TUN interface established, fd=${tun!!.fd}")
 
-            // Write TUN config file for hev-socks5-tunnel
-            val tunCfgFile = java.io.File(filesDir, "firefox-tun.yml")
-            tunCfgFile.writeText(tunConfigStr)
-
-            // Start tun2socks (hev-socks5-tunnel) via Go core
-            // The Go core's TunConfig already includes the proxy listener address
-            // We pass the TUN fd to the native tun2socks
-            startTun2Socks(tun!!.fd, tunConfigStr)
+            // Start XrayCore bridge: TUN → SOCKS5 → Go core
+            val xrayConfig = buildXrayBridgeConfig(host, port)
+            com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, tun!!.fd)
+            log("XrayCore bridge started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
 
             // Update state
             val country = try { mobile.Mobile.exitCountry() } catch (_: Exception) { "" }
@@ -307,44 +344,27 @@ class FirefoxVpnService : VpnService() {
     }
 
     /**
-     * Start hev-socks5-tunnel to route TUN traffic through the Go core's SOCKS5 proxy.
-     * Uses XrayCore bridge similar to AetherVpnService.
+     * Parse SOCKS5 host/port from hev-socks5-tunnel YAML config.
+     * Format: socks5:\n  address: 'HOST'\n  port: PORT
      */
-    private fun startTun2Socks(tunFd: Int, tunConfig: String) {
+    private fun parseSocks5FromYaml(configPath: String): Pair<String, Int> {
         try {
-            // Extract proxy address from tun config
-            val config = org.json.JSONObject(tunConfig)
-            val proxyAddr = config.optString("socks5", "")
-            val host: String
-            val port: Int
-
-            if (proxyAddr.isNotEmpty() && proxyAddr.contains(":")) {
-                val parts = proxyAddr.split(":")
-                host = parts[0]
-                port = parts[1].toIntOrNull() ?: DEFAULT_PROXY_PORT
-            } else {
-                // Fallback: use the Go core's reported proxy address
-                val coreProxy = try { mobile.Mobile.proxyAddress() } catch (_: Exception) { "" }
-                if (coreProxy.isNotEmpty() && coreProxy.contains(":")) {
-                    val parts = coreProxy.split(":")
-                    host = parts[0]
-                    port = parts[1].toIntOrNull() ?: DEFAULT_PROXY_PORT
-                } else {
-                    host = "127.0.0.1"
-                    port = DEFAULT_PROXY_PORT
+            val content = java.io.File(configPath).readText()
+            var host = "127.0.0.1"
+            var port = DEFAULT_PROXY_PORT
+            for (line in content.lines()) {
+                val trimmed = line.trim()
+                if (trimmed.startsWith("address:")) {
+                    host = trimmed.substringAfter("address:").trim().removeSurrounding("'")
+                } else if (trimmed.startsWith("port:")) {
+                    port = trimmed.substringAfter("port:").trim().toIntOrNull() ?: DEFAULT_PROXY_PORT
                 }
             }
-
-            log("Tun2Socks proxy: $host:$port")
-
-            // Use XrayCore bridge to route TUN → SOCKS5 (same approach as Aether)
-            val xrayConfig = buildXrayBridgeConfig(host, port)
-            com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, tunFd)
-            log("XrayCore bridge started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
-
+            // Also parse username/password for SOCKS5 auth
+            return Pair(host, port)
         } catch (e: Exception) {
-            logErr("Failed to start tun2socks: ${e.message}")
-            throw e
+            log("Failed to parse YAML config: ${e.message}")
+            return Pair("127.0.0.1", DEFAULT_PROXY_PORT)
         }
     }
 
