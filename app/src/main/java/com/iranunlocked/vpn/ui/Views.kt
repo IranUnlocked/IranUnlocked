@@ -170,20 +170,22 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         val outer = min(width, height) / 2f * pressScale
         val r = outer * 0.42f
 
-        // ---- dark backdrop for light theme so animations stay visible
-        if (isLightTheme()) {
-            fillP.shader = RadialGradient(cx, cy, outer,
-                intArrayOf(0xFF1A1A24.toInt(), 0xFF0D0D14.toInt(), 0x00000000),
-                floatArrayOf(0f, 0.82f, 1f), Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy, outer, fillP)
-            fillP.shader = null
-        }
+        val light = isLightTheme()
 
         // ---- soft bloom behind everything
-        val bloomA = 0.06f + 0.30f * fill * (0.85f + 0.15f * sin(time * 2f))
+        val bloomA = if (light) 0.18f + 0.50f * fill * (0.85f + 0.15f * sin(time * 2f))
+                     else 0.06f + 0.30f * fill * (0.85f + 0.15f * sin(time * 2f))
         fillP.shader = RadialGradient(cx, cy, outer, intArrayOf(argb(bloomA, 240, 56, 78), argb(0f, 240, 56, 78)),
             floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, outer, fillP)
+        // ---- subtle dark vignette behind core for light theme (so glass stands out)
+        if (light) {
+            val va = 0.08f + 0.06f * fill
+            fillP.shader = RadialGradient(cx, cy, outer * 0.70f,
+                intArrayOf(argb(va, 30, 30, 40), argb(0f, 30, 30, 40)),
+                floatArrayOf(0.55f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, outer * 0.70f, fillP)
+        }
 
         // ---- bezel ticks
         val n = 96
@@ -199,7 +201,8 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             val r1 = outer * 0.82f
             val r2 = outer * (if (major) 0.90f else 0.875f)
             tick.strokeWidth = outer * (if (major) 0.016f else 0.009f)
-            tick.color = if (on > 0.2f) argb(on, 255, (70 + on * 110).toInt(), 90) else idle(0.14f)
+            tick.color = if (on > 0.2f) argb(on, 255, (70 + on * 110).toInt(), 90)
+                         else idle(if (light) 0.22f else 0.14f)
             val ca = kotlin.math.cos(a)
             val sa = sin(a)
             canvas.drawLine(cx + ca * r1, cy + sa * r1, cx + ca * r2, cy + sa * r2, tick)
@@ -215,7 +218,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             oval.set(cx - radius, cy - radius, cx + radius, cy + radius)
             if (state == State.OFF) {
                 ring.shader = null
-                ring.color = idle(0.10f)
+                ring.color = idle(if (light) 0.18f else 0.10f)
                 ring.strokeWidth = width
                 canvas.drawCircle(cx, cy, radius, ring)
                 continue

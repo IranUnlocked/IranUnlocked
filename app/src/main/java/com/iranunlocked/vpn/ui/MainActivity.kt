@@ -526,18 +526,18 @@ class MainActivity : BaseActivity() {
         val tiles = listOf(
             TileInfo(
                 R.drawable.ic_tile_server, "انتخاب سرور",
-                if (dark) 0xFF1A1A2E.toInt() else 0xFFE8F0FE.toInt(),
-                if (dark) 0xFF93B4F4.toInt() else 0xFF1A56DB.toInt()
+                if (dark) 0xFF2A2A30.toInt() else 0xFFE8F0FE.toInt(),
+                if (dark) 0xFFB0B0B8.toInt() else 0xFF1A56DB.toInt()
             ) { startActivity(android.content.Intent(this, FirefoxServersActivity::class.java)) },
             TileInfo(
                 R.drawable.ic_tile_accounts, "مدیریت اکانت‌ها",
-                if (dark) 0xFF1A2E1A.toInt() else 0xFFE6F4EA.toInt(),
-                if (dark) 0xFF81C995.toInt() else 0xFF137333.toInt()
+                if (dark) 0xFF2A2A30.toInt() else 0xFFE6F4EA.toInt(),
+                if (dark) 0xFFB0B0B8.toInt() else 0xFF137333.toInt()
             ) { startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java)) },
             TileInfo(
                 R.drawable.ic_tile_settings, "تنظیمات بیشتر",
-                if (dark) 0xFF2E2A1A.toInt() else 0xFFFEF3E0.toInt(),
-                if (dark) 0xFFE0B85C.toInt() else 0xFFB45309.toInt()
+                if (dark) 0xFF2A2A30.toInt() else 0xFFFEF3E0.toInt(),
+                if (dark) 0xFFB0B0B8.toInt() else 0xFFB45309.toInt()
             ) { startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java)) }
         )
 
@@ -1092,7 +1092,7 @@ class MainActivity : BaseActivity() {
         // Per-protocol extra content height
         val hasServerCard = !isAether && !isFirefox
         val hasFooterFabs = !isServerless
-        val serverCardDp = if (hasServerCard) 48f else 0f   // server ticket
+        val serverCardDp = if (hasServerCard) 56f else 0f   // server ticket
         val footerDp = if (hasFooterFabs) 44f else 0f       // auto-connect + refresh row
         val panelDp = when {
             isFirefox -> 140f   // 3 tiles row
