@@ -1,0 +1,92 @@
+name: Build hev-socks5-tunnel native lib
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r26d
+
+      - name: Clone hev-socks5-tunnel
+        run: |
+          git clone --recursive https://github.com/heiher/hev-socks5-tunnel /tmp/hev-src
+
+      - name: Set up ndk-build project
+        run: |
+          mkdir -p /tmp/hev-build/jni
+          ln -s /tmp/hev-src/* /tmp/hev-build/jni/ 2>/dev/null || true
+          cp -r /tmp/hev-src/src /tmp/hev-build/jni/
+          cp -r /tmp/hev-src/third-part /tmp/hev-build/jni/
+
+          cat > /tmp/hev-build/jni/Application.mk << 'EOF'
+          APP_ABI := armeabi-v7a arm64-v8a x86 x86_64
+          APP_PLATFORM := android-21
+          EOF
+
+          # Use the project's own Android.mk but override CLSNAME
+          # so JNI_OnLoad registers on com.iranunlocked.vpn.core.Tun2Socks
+          if [ -f /tmp/hev-src/Android.mk ]; then
+            cp /tmp/hev-src/Android.mk /tmp/hev-build/jni/Android.mk
+          fi
+
+      - name: Build with ndk-build
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          cd /tmp/hev-build
+          # Try the project's own build first
+          $ANDROID_NDK_HOME/ndk-build -j$(nproc) \
+            APP_CFLAGS="-DPKGNAME=com/iranunlocked/vpn/core -DCLSNAME=Tun2Socks" \
+            2>&1 && exit 0
+
+          echo "=== Custom Android.mk attempt ==="
+          # Fallback: build from scratch
+          cd /tmp
+          rm -rf hev-build2
+          mkdir -p hev-build2
+          cd hev-build2
+          git clone --recursive https://github.com/heiher/hev-socks5-tunnel jni
+          cat > jni/Application.mk << 'EOF'
+          APP_ABI := armeabi-v7a arm64-v8a x86 x86_64
+          APP_PLATFORM := android-21
+          EOF
+          $ANDROID_NDK_HOME/ndk-build -j$(nproc) \
+            APP_CFLAGS="-DPKGNAME=com/iranunlocked/vpn/core -DCLSNAME=Tun2Socks"
+
+      - name: Copy .so files to repo
+        run: |
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            mkdir -p app/src/main/jniLibs/$abi
+            so_file=$(find /tmp/hev-build*/libs/$abi -name "libhev-socks5-tunnel.so" 2>/dev/null | head -1)
+            if [ -n "$so_file" ]; then
+              cp "$so_file" app/src/main/jniLibs/$abi/
+              echo "✓ $abi: $(ls -lh app/src/main/jniLibs/$abi/libhev-socks5-tunnel.so | awk '{print $5}')"
+            else
+              echo "✗ $abi: not found"
+            fi
+          done
+
+      - name: Commit .so files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/jniLibs/
+          git commit -m "build: add hev-socks5-tunnel native libs for tun2socks
+
+          Built from heiher/hev-socks5-tunnel with PKGNAME/CLSNAME
+          set to com/iranunlocked/vpn/core/Tun2Socks for JNI binding." || echo "No changes"
+          git push
+
+      - name: Upload .so artifacts (backup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: hev-socks5-tunnel-libs
+          path: app/src/main/jniLibs/

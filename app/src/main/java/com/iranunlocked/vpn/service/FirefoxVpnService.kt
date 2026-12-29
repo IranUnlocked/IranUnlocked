@@ -276,7 +276,7 @@ class FirefoxVpnService : VpnService() {
 
             // Open the Go core's TUN listener (SOCKS5 proxy with auth)
             // TunConfig writes the hev-socks5-tunnel YAML and returns its file path.
-            // We don't use hev-socks5-tunnel; we route through XrayCore instead.
+            // We use hev-socks5-tunnel (native C) for TUN→SOCKS5 bridging.
             // But we still call TunConfig to open the listener in the core.
             val tunConfigPath = try {
                 mobile.Mobile.tunConfig(mtu)
@@ -327,10 +327,14 @@ class FirefoxVpnService : VpnService() {
             tun = builder.establish() ?: throw IllegalStateException(getString(R.string.vpn_permission_missing))
             log("TUN interface established, fd=${tun!!.fd}")
 
-            // Start XrayCore bridge: TUN → SOCKS5 → Go core
-            val xrayConfig = buildXrayBridgeConfig(host, port)
-            com.iranunlocked.vpn.core.XrayCore.start(this, xrayConfig, tun!!.fd)
-            log("XrayCore bridge started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
+            // Start tun2socks bridge: TUN → SOCKS5 → Go core
+            // Uses hev-socks5-tunnel (native C) instead of XrayCore (libv2ray)
+            // to avoid dual Go runtime conflict with Firefox's Go core.
+            val t2sConfig = com.iranunlocked.vpn.core.Tun2Socks.writeConfig(
+                cacheDir, host, port, mtu
+            )
+            com.iranunlocked.vpn.core.Tun2Socks.start(t2sConfig, tun!!.fd)
+            log("Tun2Socks bridge started, isRunning=${com.iranunlocked.vpn.core.Tun2Socks.isRunning}")
 
             // Update state
             val country = try { mobile.Mobile.exitCountry() } catch (_: Exception) { "" }
@@ -371,49 +375,6 @@ class FirefoxVpnService : VpnService() {
             log("Failed to parse YAML config: ${e.message}")
             return Pair("127.0.0.1", DEFAULT_PROXY_PORT)
         }
-    }
-
-    private fun buildXrayBridgeConfig(socksHost: String, socksPort: Int): String {
-        return """
-        {
-          "log": {"loglevel": "warning"},
-          "dns": {
-            "hosts": {"localhost": "127.0.0.1"},
-            "servers": ["localhost"],
-            "queryStrategy": "UseIPv4",
-            "disableFallback": true
-          },
-          "inbounds": [{
-            "tag": "tun-in",
-            "protocol": "tun",
-            "settings": {"name": "xray0", "MTU": 1500, "userLevel": 8},
-            "sniffing": {"enabled": true, "destOverride": ["http","tls"], "routeOnly": true}
-          }],
-          "outbounds": [{
-            "tag": "firefox-out",
-            "protocol": "socks",
-            "settings": {
-              "address": "$socksHost",
-              "port": $socksPort
-            }
-          },{
-            "tag": "direct",
-            "protocol": "freedom",
-            "settings": {"domainStrategy": "UseIPv4"}
-          },{
-            "tag": "dns-out",
-            "protocol": "dns"
-          }],
-          "routing": {
-            "domainStrategy": "AsIs",
-            "rules": [
-              {"type": "field", "ip": ["geoip:private"], "outboundTag": "direct"},
-              {"type": "field", "port": "53", "network": "udp", "outboundTag": "firefox-out"},
-              {"type": "field", "port": "0-65535", "outboundTag": "firefox-out"}
-            ]
-          }
-        }
-        """.trimIndent()
     }
 
     /**
@@ -494,7 +455,7 @@ class FirefoxVpnService : VpnService() {
         val capturedId = if (stopStartId > 0) stopStartId else latestStartId
 
         // Stop core
-        try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+        try { com.iranunlocked.vpn.core.Tun2Socks.stop() } catch (_: Exception) {}
         if (coreStarted.getAndSet(false)) {
             try {
                 mobile.Mobile.stopTun()
@@ -525,7 +486,7 @@ class FirefoxVpnService : VpnService() {
 
     override fun onDestroy() {
         stopping = true
-        try { com.iranunlocked.vpn.core.XrayCore.stop() } catch (_: Exception) {}
+        try { com.iranunlocked.vpn.core.Tun2Socks.stop() } catch (_: Exception) {}
         if (coreStarted.getAndSet(false)) {
             try {
                 mobile.Mobile.stopTun()
