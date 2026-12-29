@@ -1056,35 +1056,39 @@ class MainActivity : BaseActivity() {
         val isAether = store.engine == "aether"
         val isFirefox = store.engine == "firefox"
         val isServerless = isPsiphon || isAether || isFirefox
-        // Compact layout for Psiphon to leave room for quick panel; Aether gets larger button
-        if (isPsiphon) {
-            val btnSize = Ui.dp(this, 140f)
-            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
-            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-            telemetryStrip?.layoutParams?.height = Ui.dp(this, 48f)
-            telemetryStrip?.requestLayout()
-            serverCard.setPadding(Ui.dp(this, 8f), Ui.dp(this, 8f), Ui.dp(this, 8f), Ui.dp(this, 8f))
-            val flagSize = Ui.dp(this, 28f)
-            serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
-        } else if (isAether) {
-            val btnSize = Ui.dp(this, 220f)
-            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
-            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-            telemetryStrip?.layoutParams?.height = Ui.dp(this, 68f)
-            telemetryStrip?.requestLayout()
-            serverCard.setPadding(Ui.dp(this, 10f), Ui.dp(this, 10f), Ui.dp(this, 10f), Ui.dp(this, 10f))
-            val flagSize = Ui.dp(this, 32f)
-            serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
-        } else {
-            // Restore default sizes from XML
-            val btnSize = Ui.dp(this, 300f)
-            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
-            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-            telemetryStrip?.layoutParams?.height = Ui.dp(this, 88f)
-            telemetryStrip?.requestLayout()
-            serverCard.setPadding(Ui.dp(this, 14f), Ui.dp(this, 14f), Ui.dp(this, 14f), Ui.dp(this, 14f))
-            val flagSize = Ui.dp(this, 40f)
-            serverFlag.layoutParams = serverFlag.layoutParams.apply { width = flagSize; height = flagSize }
+        // ---- Dynamic sizing for ALL protocols based on screen height ----
+        val dm = resources.displayMetrics
+        val screenDp = dm.heightPixels / dm.density
+        // Fixed chrome: header(~46) + statusLine(~22) + ipInfo(~18) + activationRow(~32) + bottomBar(60) + margins(~36)
+        val chromeDp = 46f + 22f + 18f + 32f + 60f + 36f
+        // Per-protocol extra content height
+        val hasServerCard = !isAether && !isFirefox
+        val hasFooterFabs = !isServerless
+        val serverCardDp = if (hasServerCard) 68f else 0f   // server ticket
+        val footerDp = if (hasFooterFabs) 48f else 0f       // auto-connect + refresh row
+        val panelDp = when {
+            isFirefox -> 252f   // 9 quick-panel rows
+            isAether -> 180f    // mode tabs + chips
+            isPsiphon -> 100f   // branded region card
+            else -> 0f
+        }
+        val teleDp = 48f  // telemetry strip (compact for all)
+        val availForBtn = screenDp - chromeDp - serverCardDp - footerDp - panelDp - teleDp
+        // Clamp: small phones get at least 80dp, large phones max 240dp
+        val btnDp = availForBtn.coerceIn(80f, 240f)
+        val btnSize = Ui.dp(this, btnDp)
+        connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
+        val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
+        telemetryStrip?.layoutParams?.height = Ui.dp(this, teleDp)
+        telemetryStrip?.requestLayout()
+        // Server card sizing
+        if (hasServerCard) {
+            val pad = if (btnDp < 120f) 8f else 12f
+            serverCard.setPadding(Ui.dp(this, pad), Ui.dp(this, pad), Ui.dp(this, pad), Ui.dp(this, pad))
+            val flagDp = if (btnDp < 120f) 28f else 36f
+            serverFlag.layoutParams = serverFlag.layoutParams.apply {
+                width = Ui.dp(this@MainActivity, flagDp); height = Ui.dp(this@MainActivity, flagDp)
+            }
         }
 
         findViewById<View>(R.id.autoFab)?.visibility = if (isServerless) View.GONE else View.VISIBLE
@@ -1092,26 +1096,9 @@ class MainActivity : BaseActivity() {
         findViewById<View>(R.id.refreshSubFab)?.visibility = if (isServerless) View.GONE else View.VISIBLE
         findViewById<View>(R.id.refreshSubLabel)?.visibility = if (isServerless) View.GONE else View.VISIBLE
 
-        // Hide server card for Aether (uses Cloudflare, no server selection)
         serverCard.visibility = if (isAether || isFirefox) View.GONE else View.VISIBLE
 
         if (isFirefox) {
-            // Firefox engine — dynamically size to fit any screen without scrolling
-            val dm = resources.displayMetrics
-            val screenDp = dm.heightPixels / dm.density
-            // Fixed elements: header(~46) + status(~20) + telemetry + activationRow(~32) + bottomBar(60) + margins(~40)
-            // Panel needs ~9 rows × 28dp = ~252dp
-            val fixedDp = 46f + 20f + 32f + 60f + 40f
-            val panelDp = 252f  // 9 quick-panel rows
-            val teleDp = 44f   // telemetry strip
-            val availForBtn = screenDp - fixedDp - panelDp - teleDp
-            // Clamp button between 80dp and 180dp
-            val btnDp = availForBtn.coerceIn(80f, 180f)
-            val btnSize = Ui.dp(this, btnDp)
-            connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
-            val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
-            telemetryStrip?.layoutParams?.height = Ui.dp(this, teleDp)
-            telemetryStrip?.requestLayout()
             buildFirefoxQuickPanel()
         } else if (isAether) {
             buildAetherQuickPanel()
