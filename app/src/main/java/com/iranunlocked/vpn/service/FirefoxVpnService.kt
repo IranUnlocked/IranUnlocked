@@ -54,6 +54,9 @@ class FirefoxVpnService : VpnService() {
         super.onCreate()
         running = true
         Tunnel.firefoxRunning = true
+        Tunnel.lastCtx = this
+        VpnState.initContext(this)
+        com.iranunlocked.vpn.ui.LogActivity.initContext(this)
     }
 
     @Volatile private var latestStartId = 0

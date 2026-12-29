@@ -137,8 +137,12 @@
                 android:value="vpn" />
         </service>
 
+        <!-- Firefox engine runs in a separate process to avoid Go runtime conflicts
+             with V2Ray's Go runtime (both use gomobile / libgojni.so). Our custom
+             go.Seq.java detects ":firefox" process and loads libgocore.so instead. -->
         <service
             android:name=".service.FirefoxVpnService"
+            android:process=":firefox"
             android:exported="false"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_VPN_SERVICE">
@@ -152,40 +156,49 @@
 
         <activity
             android:name=".ui.FirefoxSettingsActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
 
         <activity
             android:name=".ui.FirefoxLoginActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
 
         <activity
             android:name=".ui.FirefoxServersActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
         <activity
             android:name=".ui.FirefoxAccountsActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
         <activity
             android:name=".ui.FirefoxUsageActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
         <activity
             android:name=".ui.FirefoxConnectionsActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
         <activity
             android:name=".ui.FirefoxLogsActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
         <activity
             android:name=".ui.FirefoxWarpActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
         <activity
             android:name=".ui.FirefoxBackupActivity"
+            android:process=":firefox"
             android:exported="false"
             android:theme="@style/AppTheme" />
 

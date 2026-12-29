@@ -6,8 +6,9 @@ import org.json.JSONObject
 
 /**
  * Checks GitHub Releases for a newer build and finds the APK link for this phone's CPU.
- * The download itself happens in the browser: the app never installs packages.
- * Releases are tagged "build-<versionCode>" by the CI workflow.
+ * Tags can be "v<versionName>" (e.g. "v2026.12.29-b05") or "build-<versionCode>".
+ * We compare versionCode from the APK metadata when available, falling back to
+ * extracting the build number from the tag/name.
  */
 object Updater {
 
@@ -18,10 +19,19 @@ object Updater {
     /** Newer release or null. Network call — run off the main thread. */
     fun check(): Release? {
         val json = JSONObject(SubscriptionUpdater.fetch(API))
-        // tag format: "build-<run_number>" e.g. "build-112"
         val tag = json.optString("tag_name")
-        val code = tag.substringAfter("build-", "").toIntOrNull() ?: return null
+        val name = json.optString("name")
+
+        // Try multiple ways to extract a comparable version code:
+        // 1) "build-<number>" tag
+        // 2) build number from versionName pattern like "2026.12.29-b05" in tag or name
+        val code = tag.substringAfter("build-", "").toIntOrNull()
+            ?: extractBuildNumber(tag)
+            ?: extractBuildNumber(name)
+            ?: return null
+
         if (code <= BuildConfig.VERSION_CODE) return null
+
         val assets = json.optJSONArray("assets") ?: return null
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
         var url = ""
@@ -38,4 +48,12 @@ object Updater {
         return Release(code, json.optString("name"), json.optString("body"), url, size)
     }
 
+    /**
+     * Extracts build number from strings like "v2026.12.29-b05" or "2026.12.16-b03".
+     * The "b<number>" part corresponds to github.run_number which is used as versionCode.
+     */
+    private fun extractBuildNumber(s: String): Int? {
+        val m = Regex("""-b(\d+)""").find(s) ?: return null
+        return m.groupValues[1].toIntOrNull()
+    }
 }

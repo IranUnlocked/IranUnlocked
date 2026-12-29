@@ -1,12 +1,27 @@
 package com.iranunlocked.vpn.service
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Process-wide connection state with main-thread listeners. */
+/**
+ * Process-wide connection state with main-thread listeners.
+ *
+ * When the Firefox engine runs in its own process (`:firefox`), state changes
+ * are broadcast via an explicit intent so the main process (MainActivity) can
+ * update the UI. The main process registers [registerCrossProcess] to receive
+ * those broadcasts.
+ */
 object VpnState {
     enum class Status { STOPPED, CONNECTING, CONNECTED }
+
+    /** Action for cross-process VPN state broadcasts. */
+    const val ACTION_STATE = "com.iranunlocked.vpn.VPN_STATE"
 
     @Volatile var status: Status = Status.STOPPED
         private set
@@ -49,6 +64,8 @@ object VpnState {
         main.post { listeners.forEach { it() } }
     }
 
+    private var appContext: Context? = null
+
     fun set(s: Status, name: String = profileName, error: String? = null) {
         status = s
         profileName = name
@@ -62,5 +79,64 @@ object VpnState {
             txBase = android.net.TrafficStats.getUidTxBytes(uid)
         }
         main.post { listeners.forEach { it() } }
+        // Broadcast state change to other processes
+        broadcastState(s, name, error)
+    }
+
+    /** Send state change as a broadcast so the main process can update UI. */
+    private fun broadcastState(s: Status, name: String, error: String?) {
+        val ctx = appContext ?: return
+        try {
+            val intent = Intent(ACTION_STATE).apply {
+                setPackage(ctx.packageName)
+                putExtra("status", s.name)
+                putExtra("name", name)
+                putExtra("error", error ?: "")
+                putExtra("detail", statusDetail ?: "")
+                putExtra("connectedAt", connectedAt)
+            }
+            ctx.sendBroadcast(intent)
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * Register a cross-process BroadcastReceiver that updates VpnState from
+     * broadcasts sent by the Firefox `:firefox` process. Call from the main
+     * process (e.g. in MainActivity.onCreate or Application.onCreate).
+     */
+    private var crossProcessReceiver: BroadcastReceiver? = null
+
+    fun registerCrossProcess(ctx: Context) {
+        appContext = ctx.applicationContext
+        if (crossProcessReceiver != null) return
+        crossProcessReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val sName = intent.getStringExtra("status") ?: return
+                val s = try { Status.valueOf(sName) } catch (_: Exception) { return }
+                val name = intent.getStringExtra("name") ?: ""
+                val error = intent.getStringExtra("error")?.ifEmpty { null }
+                val detail = intent.getStringExtra("detail")?.ifEmpty { null }
+                val at = intent.getLongExtra("connectedAt", 0)
+
+                status = s
+                profileName = name
+                lastError = error
+                statusDetail = detail
+                if (s == Status.STOPPED) socksPort = 0
+                if (at > 0) connectedAt = at
+                main.post { listeners.forEach { it() } }
+            }
+        }
+        val filter = IntentFilter(ACTION_STATE)
+        if (Build.VERSION.SDK_INT >= 34) {
+            ctx.applicationContext.registerReceiver(crossProcessReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            ctx.applicationContext.registerReceiver(crossProcessReceiver, filter)
+        }
+    }
+
+    /** Call to supply context for broadcasting (call from service/activity onCreate). */
+    fun initContext(ctx: Context) {
+        appContext = ctx.applicationContext
     }
 }

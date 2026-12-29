@@ -68,7 +68,13 @@ class MainActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // Register cross-process receivers for Firefox (:firefox process)
+        VpnState.registerCrossProcess(this)
+        LogActivity.registerCrossProcessLogs(this)
+        com.iranunlocked.vpn.service.Tunnel.refreshFirefoxState(this)
+
         connectButton = findViewById(R.id.connectButton)
+        connectButton.engine = store.engine
         statusText = findViewById(R.id.statusText)
         statusDetailText = findViewById(R.id.statusDetailText)
         timer = findViewById(R.id.timer)
@@ -351,6 +357,7 @@ class MainActivity : BaseActivity() {
     private fun switchEngine(e: String) {
         if (store.engine == e) return
         store.engine = e
+        connectButton.engine = e
         psiphonPanelBuilt = false
         aetherPanelBuilt = false
         firefoxPanelBuilt = false

@@ -561,13 +561,68 @@ class LogActivity : BaseActivity() {
             appendTo(engine, line)
         }
 
+        /** Action for cross-process log broadcast (Firefox runs in :firefox process). */
+        const val ACTION_LOG = "com.iranunlocked.vpn.LOG_ENTRY"
+
+        private var appContext: android.content.Context? = null
+
+        /** Call from Application.onCreate or any activity to enable cross-process log receiving. */
+        @JvmStatic
+        fun initContext(ctx: android.content.Context) {
+            appContext = ctx.applicationContext
+        }
+
+        private var logReceiver: android.content.BroadcastReceiver? = null
+
+        /** Register receiver to get log lines from :firefox process. Call once from main process. */
+        @JvmStatic
+        fun registerCrossProcessLogs(ctx: android.content.Context) {
+            initContext(ctx)
+            if (logReceiver != null) return
+            logReceiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                    val eng = intent.getStringExtra("engine") ?: return
+                    val msg = intent.getStringExtra("message") ?: return
+                    val ts = intent.getStringExtra("time") ?: timeFormat.format(Date())
+                    val level = intent.getIntExtra("level", LogEntry.LEVEL_INFO)
+                    synchronized(logs) {
+                        logs.add(LogEntry(eng, msg, ts, level))
+                        while (logs.size > MAX_LINES) logs.removeAt(0)
+                    }
+                }
+            }
+            val filter = android.content.IntentFilter(ACTION_LOG)
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                ctx.applicationContext.registerReceiver(logReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                ctx.applicationContext.registerReceiver(logReceiver, filter)
+            }
+        }
+
         @JvmStatic
         fun appendTo(engine: String, line: String) {
             val ts = timeFormat.format(Date())
+            val level = detectLevel(line)
             synchronized(logs) {
-                logs.add(LogEntry(engine, line, ts, detectLevel(line)))
+                logs.add(LogEntry(engine, line, ts, level))
                 while (logs.size > MAX_LINES) logs.removeAt(0)
             }
+            // Broadcast to main process if we're in :firefox process
+            broadcastLog(engine, line, ts, level)
+        }
+
+        private fun broadcastLog(engine: String, msg: String, ts: String, level: Int) {
+            val ctx = appContext ?: return
+            try {
+                val intent = android.content.Intent(ACTION_LOG).apply {
+                    setPackage(ctx.packageName)
+                    putExtra("engine", engine)
+                    putExtra("message", msg)
+                    putExtra("time", ts)
+                    putExtra("level", level)
+                }
+                ctx.sendBroadcast(intent)
+            } catch (_: Exception) {}
         }
 
         @JvmStatic

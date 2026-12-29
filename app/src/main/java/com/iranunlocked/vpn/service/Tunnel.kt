@@ -13,10 +13,30 @@ object Tunnel {
     /**
      * Whether the Firefox VPN service is running.
      * Kept here (not in FirefoxVpnService) so we can check it without loading
-     * FirefoxVpnService's companion object, which triggers System.loadLibrary("gocore")
-     * and can crash if the Go runtime conflicts with V2Ray's Go runtime.
+     * FirefoxVpnService's companion object, which triggers System.loadLibrary("gocore").
+     *
+     * Also persisted to SharedPreferences for cross-process visibility since
+     * Firefox runs in its own :firefox process.
      */
     @Volatile var firefoxRunning = false
+        set(value) {
+            field = value
+            try {
+                lastCtx?.getSharedPreferences("tunnel_state", Context.MODE_PRIVATE)
+                    ?.edit()?.putBoolean("firefox_running", value)?.apply()
+            } catch (_: Exception) {}
+        }
+
+    internal var lastCtx: Context? = null
+
+    /** Refresh firefoxRunning from SharedPreferences (call from main process). */
+    fun refreshFirefoxState(ctx: Context) {
+        lastCtx = ctx
+        try {
+            firefoxRunning = ctx.getSharedPreferences("tunnel_state", Context.MODE_PRIVATE)
+                .getBoolean("firefox_running", false)
+        } catch (_: Exception) {}
+    }
 
     private fun stopAll(ctx: Context) {
         stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)

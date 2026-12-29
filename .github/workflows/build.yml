@@ -142,20 +142,22 @@ jobs:
             https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
           ls -la app/libs app/src/main/assets
 
-      - name: Strip duplicate Go runtime from core.aar
+      - name: Repack core.aar (rename .so, strip duplicate Go classes)
         run: |
           if [ -f app/libs/core.aar ]; then
-            echo "Removing duplicate Go runtime classes from core.aar (already in libv2ray.aar)..."
+            echo "Repacking core.aar for dual Go runtime support..."
             cd app/libs
             mkdir -p /tmp/core-strip
             cp core.aar /tmp/core-strip/core.aar
             cd /tmp/core-strip
             unzip -q core.aar -d core-contents
-            # Remove Go runtime support jar (go.Seq, go.Universe etc.)
+            # Remove Go runtime classes from core.aar — our custom go/Seq.java
+            # in app source shadows both AARs and handles process-based library loading.
             find core-contents -name 'classes.jar' | while read jar; do
               zip -d "$jar" 'go/Seq*.class' 'go/Universe*.class' 'go/error.class' 2>/dev/null || true
             done
-            # Rename libgojni.so → libgocore.so (avoid clash with libv2ray.aar's copy)
+            # Rename libgojni.so → libgocore.so so the Firefox process loads the
+            # correct native library without clashing with libv2ray.aar's libgojni.so.
             find core-contents/jni -name 'libgojni.so' | while read so; do
               mv "$so" "$(dirname "$so")/libgocore.so"
             done
@@ -163,7 +165,7 @@ jobs:
             cd core-contents
             zip -qr /tmp/core-strip/core-stripped.aar .
             cp /tmp/core-strip/core-stripped.aar "$GITHUB_WORKSPACE/app/libs/core.aar"
-            echo "core.aar stripped successfully"
+            echo "core.aar repacked successfully"
           fi
 
       - name: Prepare signing key
