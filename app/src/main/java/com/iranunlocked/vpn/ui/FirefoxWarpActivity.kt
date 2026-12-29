@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -13,19 +14,27 @@ import com.iranunlocked.vpn.service.FirefoxApi
 import org.json.JSONObject
 
 /**
- * WARP status and test activity — matches Arman warp_details.dart.
- * Shows WARP state, path (network → WARP → exit), test, log.
+ * WARP settings and status activity — matches Arman's WARP page.
+ * Shows: WARP description + mode, full WARP settings form (SNI, endpoint,
+ * transport, obfuscation, scan mode, TLS fingerprint, fragment, IP version,
+ * MTU), test WARP button, WARP log.
  */
 class FirefoxWarpActivity : Activity() {
 
     private val ctx get() = this as android.content.Context
+    private val t get() = FirefoxTheme
     private val handler = Handler(Looper.getMainLooper())
     private var autoRefresh = true
     private lateinit var contentContainer: LinearLayout
+    private lateinit var logContainer: LinearLayout
+    private lateinit var logText: TextView
+
+    // Current settings loaded from API
+    private var currentSettings: JSONObject? = null
+    private var warpData: JSONObject? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val t = FirefoxTheme
 
         val root = t.rootLayout(ctx)
         root.addView(t.topBar(this, "WARP"))
@@ -36,8 +45,7 @@ class FirefoxWarpActivity : Activity() {
         contentContainer = container
         setContentView(root)
 
-        refreshWarp()
-        startAutoRefresh()
+        loadData()
     }
 
     override fun onDestroy() {
@@ -46,215 +54,571 @@ class FirefoxWarpActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
     }
 
-    private fun startAutoRefresh() {
+    private fun loadData() {
+        Thread {
+            val settings = FirefoxApi.getSettings()
+            val warp = FirefoxApi.warpStatus()
+            runOnUiThread {
+                currentSettings = settings
+                warpData = warp
+                buildUI()
+                startLogRefresh()
+            }
+        }.start()
+    }
+
+    private fun startLogRefresh() {
         handler.postDelayed(object : Runnable {
             override fun run() {
                 if (!autoRefresh) return
-                refreshWarp()
+                Thread {
+                    val w = FirefoxApi.warpStatus()
+                    runOnUiThread {
+                        if (w != null) {
+                            warpData = w
+                            updateLog()
+                        }
+                    }
+                }.start()
                 handler.postDelayed(this, 5000)
             }
         }, 5000)
     }
 
-    private fun refreshWarp() {
-        Thread {
-            val result = FirefoxApi.warpStatus()
-            runOnUiThread { buildUI(result) }
-        }.start()
-    }
-
-    private fun buildUI(warp: JSONObject?) {
-        val t = FirefoxTheme
+    private fun buildUI() {
         contentContainer.removeAllViews()
+        val network = currentSettings?.optJSONObject("network")
+        val warp = warpData
 
-        if (warp == null) {
-            contentContainer.addView(stateCard("WARP در دسترس نیست", "", 0xFF888888.toInt(), false))
-            return
+        // ---- WARP description card ----
+        val descCard = t.card(ctx).apply {
+            setPadding(t.dp(ctx, 16), t.dp(ctx, 16), t.dp(ctx, 16), t.dp(ctx, 16))
         }
-
-        val available = warp.optBoolean("available", false)
-        val on = warp.optBoolean("on", false)
-        val only = warp.optBoolean("only", false)
-        val active = warp.optBoolean("active", false)
-
-        if (!available) {
-            contentContainer.addView(stateCard("WARP در دسترس نیست", "", 0xFF888888.toInt(), false))
-            return
-        }
-
-        // Status card
-        val statusText = when {
-            active -> "فعال و متصل"
-            on || only -> "فعال — در حال اتصال"
-            else -> "غیرفعال"
-        }
-        val statusColor = when {
-            active -> 0xFFF38020.toInt() // WARP orange
-            on || only -> t.primaryColor(ctx)
-            else -> 0xFF888888.toInt()
-        }
-        contentContainer.addView(stateCard(statusText, "", statusColor, active || on))
-
-        // Path visualization
-        if (on || only || active) {
-            contentContainer.addView(View(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(ctx, 12))
-            })
-
-            val pathCard = t.card(ctx).apply {
-                setPadding(t.dp(ctx, 14), t.dp(ctx, 12), t.dp(ctx, 14), t.dp(ctx, 12))
-            }
-            pathCard.addView(TextView(ctx).apply {
-                text = "مسیر اتصال"; textSize = 14f; setTextColor(t.textColor(ctx))
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(0, 0, 0, t.dp(ctx, 12))
-            })
-
-            // Network step
-            val network = warp.optString("network", "")
-            val networkCountry = warp.optString("network_country", "")
-            pathCard.addView(pathStep("شبکه", if (network.isEmpty()) "—" else network, true, 0xFF4CAF50.toInt()))
-
-            // WARP step
-            val colo = warp.optString("colo", "")
-            val coloName = warp.optString("colo_name", colo)
-            val latency = warp.optString("latency", "")
-            pathCard.addView(pathStep("WARP", if (coloName.isEmpty()) "—" else coloName,
-                active, 0xFFF38020.toInt(), latency))
-
-            contentContainer.addView(pathCard)
-
-            // Test button
-            contentContainer.addView(View(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(ctx, 8))
-            })
-            contentContainer.addView(t.primaryButton(ctx, "تست WARP") { runWarpTest() })
-        }
-
-        // WARP log
-        val lines = warp.optJSONArray("lines")
-        if (lines != null && lines.length() > 0) {
-            contentContainer.addView(View(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(ctx, 12))
-            })
-            contentContainer.addView(t.sectionHeader(ctx, "لاگ WARP"))
-            val logCard = t.card(ctx)
-            val logText = StringBuilder()
-            for (i in 0 until lines.length()) {
-                if (logText.isNotEmpty()) logText.append("\n")
-                logText.append(lines.getString(i))
-            }
-            logCard.addView(TextView(ctx).apply {
-                text = logText.toString(); textSize = 11f
-                typeface = android.graphics.Typeface.MONOSPACE
-                setTextColor(t.textColor(ctx))
-                setPadding(t.dp(ctx, 10), t.dp(ctx, 10), t.dp(ctx, 10), t.dp(ctx, 10))
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
-            })
-            contentContainer.addView(logCard)
-        }
-    }
-
-    private fun stateCard(title: String, detail: String, color: Int, active: Boolean): View {
-        val t = FirefoxTheme
-        val container = LinearLayout(ctx).apply {
+        descCard.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor((color and 0x00FFFFFF) or 0x1A000000)
-                cornerRadius = t.dp(ctx, 16).toFloat()
-            }
-            setPadding(t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = t.dp(ctx, 8) }
-        }
-        // Icon circle
-        container.addView(View(ctx).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor((color and 0x00FFFFFF) or 0x28000000)
-            }
-            layoutParams = LinearLayout.LayoutParams(t.dp(ctx, 42), t.dp(ctx, 42)).apply {
-                marginEnd = t.dp(ctx, 14)
-            }
-        })
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(TextView(ctx).apply {
-            text = title; textSize = 15f; setTextColor(color)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        })
-        if (detail.isNotEmpty()) {
-            col.addView(TextView(ctx).apply {
-                text = detail; textSize = 12f; setTextColor(t.textSecondary(ctx))
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
+            addView(TextView(ctx).apply {
+                text = "☁️"; textSize = 20f
+                setPadding(0, 0, t.dp(ctx, 10), 0)
             })
+            addView(TextView(ctx).apply {
+                text = "WARP"; textSize = 16f
+                setTextColor(t.textColor(ctx))
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+        })
+        descCard.addView(TextView(ctx).apply {
+            text = "وقتی شبکه شما موزیلا را مسدود می‌کند، اتصال از طریق WARP کلادفلر انجام می‌شود."
+            textSize = 13f; setTextColor(t.textSecondary(ctx))
+            setLineSpacing(0f, 1.3f)
+            setPadding(0, t.dp(ctx, 8), 0, t.dp(ctx, 12))
+        })
+
+        // WARP mode selector
+        val warpEnabled = network?.optBoolean("warp_enabled", false) ?: false
+        val modeOptions = listOf("auto" to "خودکار", "on" to "روشن", "off" to "خاموش")
+        val currentMode = when {
+            network?.optBoolean("warp_only", false) == true -> "on"
+            warpEnabled -> "auto"
+            else -> "off"
         }
-        container.addView(col)
+        descCard.addView(modeRow("حالت WARP", modeOptions, currentMode) { selected ->
+            saveNetworkField("warp_enabled", selected != "off")
+            saveNetworkField("warp_only", selected == "on")
+        })
+        contentContainer.addView(descCard)
+
+        // ---- WARP Settings card ----
+        contentContainer.addView(spacer(12))
+        contentContainer.addView(t.sectionHeader(ctx, "⚙️  تنظیمات WARP"))
+
+        val settingsCard = t.card(ctx).apply {
+            setPadding(t.dp(ctx, 16), t.dp(ctx, 16), t.dp(ctx, 16), t.dp(ctx, 16))
+        }
+
+        // SNI field with suggested names
+        val sniNames = warp?.optJSONArray("sni_names")
+        val currentSni = network?.optString("warp_sni", "") ?: ""
+        val sniInput = outlinedInput("SNI", currentSni, "android.chat.openai.com")
+        settingsCard.addView(sniInput)
+
+        // Suggested SNI chips
+        if (sniNames != null && sniNames.length() > 0) {
+            settingsCard.addView(TextView(ctx).apply {
+                text = "نام‌های پیشنهادی"
+                textSize = 12f; setTextColor(t.textSecondary(ctx))
+                setPadding(0, t.dp(ctx, 4), 0, t.dp(ctx, 6))
+            })
+            val chipFlow = FlowLayout(ctx)
+            for (i in 0 until sniNames.length()) {
+                val name = sniNames.getString(i)
+                chipFlow.addView(sniChip(name, name == currentSni) {
+                    (sniInput.tag as? EditText)?.setText(name)
+                })
+            }
+            settingsCard.addView(chipFlow)
+        }
+
+        settingsCard.addView(spacer(12))
+
+        // Endpoint
+        val currentEndpoint = network?.optString("warp_endpoint", "") ?: ""
+        val endpointInput = outlinedInput("Endpoint", currentEndpoint, "162.159.198.2:443")
+        settingsCard.addView(endpointInput)
+        settingsCard.addView(spacer(12))
+
+        // Transport dropdown
+        val transportOptions = listOf("" to "HTTP/2", "h3" to "HTTP/3 (QUIC)")
+        val currentTransport = network?.optString("warp_transport", "") ?: ""
+        settingsCard.addView(outlinedDropdown("Transport", transportOptions, currentTransport))
+        settingsCard.addView(spacer(12))
+
+        // Obfuscation profile (Way) — only for HTTP/3
+        val ways = warp?.optJSONArray("ways")
+        val waysList = mutableListOf("" to "خودکار")
+        if (ways != null) {
+            for (i in 0 until ways.length()) {
+                val w = ways.getString(i)
+                waysList.add(w to w.replaceFirstChar { it.uppercase() })
+            }
+        } else {
+            waysList.addAll(listOf("sni" to "SNI", "plain" to "Plain",
+                "fragment" to "Fragment", "fragment-fine" to "Fragment Fine"))
+        }
+        val currentWay = network?.optString("warp_way", "") ?: ""
+        val obfDropdown = outlinedDropdown("Obfuscation profile", waysList, currentWay)
+        settingsCard.addView(obfDropdown)
+        settingsCard.addView(TextView(ctx).apply {
+            text = "HTTP/3 only"; textSize = 11f; setTextColor(t.textSecondary(ctx))
+            setPadding(t.dp(ctx, 4), 0, 0, 0)
+        })
+        settingsCard.addView(spacer(12))
+
+        // Scan mode
+        val scanOptions = listOf(
+            "" to "Turbo", "balanced" to "Balanced", "thorough" to "Thorough",
+            "verified" to "Verified", "ironclad" to "Ironclad"
+        )
+        val currentScan = network?.optString("warp_scan", "") ?: ""
+        settingsCard.addView(outlinedDropdown("Scan mode", scanOptions, currentScan))
+        settingsCard.addView(spacer(12))
+
+        // TLS fingerprint
+        val fpOptions = listOf("" to "Default", "chrome" to "Chrome", "firefox" to "Firefox")
+        val currentFp = network?.optString("warp_fingerprint", "") ?: ""
+        settingsCard.addView(outlinedDropdown("TLS fingerprint", fpOptions, currentFp))
+        settingsCard.addView(spacer(12))
+
+        // Fragment
+        val fragOptions = listOf("" to "Auto", "sni" to "SNI", "firstbyte" to "FirstByte",
+            "record" to "Record", "off" to "Off")
+        val currentFrag = network?.optString("warp_noize", "") ?: ""
+        settingsCard.addView(outlinedDropdown("Fragment", fragOptions, currentFrag))
+        settingsCard.addView(spacer(12))
+
+        // IP version
+        val ipOptions = listOf("" to "Automatic", "v4" to "IPv4", "v6" to "IPv6", "both" to "Both")
+        val currentIp = network?.optString("warp_ip", "") ?: ""
+        settingsCard.addView(outlinedDropdown("IP version", ipOptions, currentIp))
+        settingsCard.addView(spacer(12))
+
+        // MTU
+        val currentMtu = network?.optInt("warp_mtu", 1280) ?: 1280
+        val mtuInput = outlinedInput("MTU", if (currentMtu > 0) currentMtu.toString() else "1280", "1280",
+            InputType.TYPE_CLASS_NUMBER)
+        settingsCard.addView(mtuInput)
+
+        // Save button
+        settingsCard.addView(spacer(16))
+        val saveRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        saveRow.addView(Button(ctx).apply {
+            text = "Save"
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(t.textSecondary(ctx))
+            background = GradientDrawable().apply {
+                setColor(t.chipOff(ctx))
+                cornerRadius = t.dp(ctx, 8).toFloat()
+                if (!t.isDark(ctx)) setStroke(1, t.cardBorder(ctx))
+            }
+            setPadding(t.dp(ctx, 24), t.dp(ctx, 10), t.dp(ctx, 24), t.dp(ctx, 10))
+            setOnClickListener { saveAllSettings(sniInput, endpointInput, mtuInput) }
+        })
+        settingsCard.addView(saveRow)
+
+        contentContainer.addView(settingsCard)
+
+        // ---- Test WARP button ----
+        contentContainer.addView(spacer(12))
+        contentContainer.addView(t.primaryButton(ctx, "🔍  Test WARP") { runWarpTest() })
+
+        // ---- WARP log ----
+        contentContainer.addView(spacer(12))
+
+        val logHeader = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, t.dp(ctx, 6))
+        }
+        logHeader.addView(TextView(ctx).apply {
+            text = "📋  WARP log"; textSize = 14f
+            setTextColor(t.textColor(ctx))
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        // Copy button
+        logHeader.addView(ImageButton(ctx).apply {
+            setImageResource(android.R.drawable.ic_menu_share)
+            setBackgroundColor(Color.TRANSPARENT)
+            setColorFilter(t.textSecondary(ctx))
+            setPadding(t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8))
+            setOnClickListener { copyLog() }
+            contentDescription = "کپی"
+        })
+        // Clear button
+        logHeader.addView(ImageButton(ctx).apply {
+            setImageResource(android.R.drawable.ic_menu_delete)
+            setBackgroundColor(Color.TRANSPARENT)
+            setColorFilter(t.textSecondary(ctx))
+            setPadding(t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8))
+            setOnClickListener { clearLog() }
+            contentDescription = "پاک کردن"
+        })
+        contentContainer.addView(logHeader)
+
+        val logCard = t.card(ctx)
+        logText = TextView(ctx).apply {
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(t.textColor(ctx))
+            setPadding(t.dp(ctx, 10), t.dp(ctx, 10), t.dp(ctx, 10), t.dp(ctx, 10))
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        logCard.addView(logText)
+        contentContainer.addView(logCard)
+
+        updateLog()
+    }
+
+    // ---- UI helpers ----
+
+    private fun spacer(dp: Int): View = View(ctx).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(ctx, dp))
+    }
+
+    private fun outlinedInput(label: String, value: String, hint: String,
+                              type: Int = InputType.TYPE_CLASS_TEXT): View {
+        val container = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        val input = EditText(ctx).apply {
+            setText(value)
+            setHint(hint)
+            textSize = 15f
+            inputType = type
+            setTextColor(t.textColor(ctx))
+            setHintTextColor(t.textSecondary(ctx))
+            setPadding(t.dp(ctx, 14), t.dp(ctx, 20), t.dp(ctx, 14), t.dp(ctx, 10))
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = t.dp(ctx, 6).toFloat()
+                setStroke(1, t.cardBorder(ctx))
+            }
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            tag = label  // used to find value later
+        }
+        container.addView(input)
+        // Floating label
+        container.addView(TextView(ctx).apply {
+            text = "  $label  "
+            textSize = 11f
+            setTextColor(t.textSecondary(ctx))
+            setBackgroundColor(t.bgColor(ctx))
+            val lp = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+            lp.marginStart = t.dp(ctx, 10)
+            lp.topMargin = -t.dp(ctx, 2)
+            layoutParams = lp
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        })
+        container.tag = input  // store EditText reference in container
         return container
     }
 
-    private fun pathStep(label: String, value: String, lit: Boolean, color: Int, detail: String = ""): View {
-        val t = FirefoxTheme
+    private fun outlinedDropdown(label: String, options: List<Pair<String, String>>,
+                                  current: String): View {
+        val container = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        val currentLabel = options.find { it.first == current }?.second ?: options[0].second
+        val spinner = Spinner(ctx).apply {
+            val adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_item,
+                options.map { it.second })
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            this.adapter = adapter
+            setSelection(options.indexOfFirst { it.first == current }.coerceAtLeast(0))
+            setPadding(t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14))
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = t.dp(ctx, 6).toFloat()
+                setStroke(1, t.cardBorder(ctx))
+            }
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            tag = label to options  // store for saving
+        }
+        container.addView(spinner)
+        // Floating label
+        container.addView(TextView(ctx).apply {
+            text = "  $label  "
+            textSize = 11f
+            setTextColor(t.textSecondary(ctx))
+            setBackgroundColor(t.bgColor(ctx))
+            val lp = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+            lp.marginStart = t.dp(ctx, 10)
+            lp.topMargin = -t.dp(ctx, 2)
+            layoutParams = lp
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        })
+        return container
+    }
+
+    private fun sniChip(name: String, selected: Boolean, onClick: () -> Unit): View {
+        return TextView(ctx).apply {
+            text = name
+            textSize = 13f
+            setTextColor(if (selected) 0xFF2E7D32.toInt() else t.textColor(ctx))
+            val bg = GradientDrawable().apply {
+                cornerRadius = t.dp(ctx, 16).toFloat()
+                if (selected) {
+                    setColor(0x1A4CAF50)
+                    setStroke(1, 0xFF4CAF50.toInt())
+                } else {
+                    setColor(Color.TRANSPARENT)
+                    setStroke(1, t.cardBorder(ctx))
+                }
+            }
+            background = bg
+            setPadding(t.dp(ctx, 12), t.dp(ctx, 6), t.dp(ctx, 12), t.dp(ctx, 6))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(0, 0, t.dp(ctx, 6), t.dp(ctx, 6))
+            layoutParams = lp
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun modeRow(label: String, options: List<Pair<String, String>>,
+                        current: String, onChange: (String) -> Unit): View {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, t.dp(ctx, 12))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, t.dp(ctx, 8), 0, 0)
         }
-        // Dot
-        row.addView(View(ctx).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (lit) color else t.textSecondary(ctx))
-            }
-            layoutParams = LinearLayout.LayoutParams(t.dp(ctx, 12), t.dp(ctx, 12)).apply {
-                marginEnd = t.dp(ctx, 12)
-                topMargin = t.dp(ctx, 4)
-            }
+        row.addView(TextView(ctx).apply {
+            text = "⚙️"; textSize = 18f
+            setPadding(0, 0, t.dp(ctx, 10), 0)
         })
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(TextView(ctx).apply {
-            text = label; textSize = 11f; setTextColor(t.textSecondary(ctx))
+            text = label; textSize = 14f; setTextColor(t.textColor(ctx))
         })
         col.addView(TextView(ctx).apply {
-            text = value; textSize = 14f
-            setTextColor(if (lit) t.textColor(ctx) else t.textSecondary(ctx))
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            text = options.find { it.first == current }?.second ?: options[0].second
+            textSize = 13f; setTextColor(t.textSecondary(ctx))
         })
-        if (detail.isNotEmpty()) {
-            col.addView(TextView(ctx).apply {
-                text = detail; textSize = 11f; setTextColor(t.textSecondary(ctx))
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
-            })
-        }
         row.addView(col)
+        row.setOnClickListener {
+            val items = options.map { it.second }.toTypedArray()
+            android.app.AlertDialog.Builder(ctx)
+                .setTitle(label)
+                .setItems(items) { _, which ->
+                    onChange(options[which].first)
+                    loadData()
+                }
+                .show()
+        }
         return row
     }
 
-    private fun runWarpTest() {
-        val t = FirefoxTheme
-        // Add testing indicator
-        contentContainer.addView(t.emptyText(ctx, "در حال تست..."))
+    // ---- Settings save ----
 
+    private fun saveNetworkField(key: String, value: Any) {
+        Thread {
+            val settings = currentSettings ?: return@Thread
+            val network = settings.optJSONObject("network") ?: JSONObject()
+            when (value) {
+                is Boolean -> network.put(key, value)
+                is String -> network.put(key, value)
+                is Int -> network.put(key, value)
+            }
+            settings.put("network", network)
+            FirefoxApi.putSettings(settings)
+        }.start()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun saveAllSettings(sniInput: View, endpointInput: View, mtuInput: View) {
+        Thread {
+            val settings = currentSettings ?: return@Thread
+            val network = settings.optJSONObject("network") ?: JSONObject()
+
+            // Read text inputs
+            val sni = (sniInput.tag as? EditText)?.text?.toString()?.trim() ?: ""
+            val endpoint = (endpointInput.tag as? EditText)?.text?.toString()?.trim() ?: ""
+            val mtu = try { (mtuInput.tag as? EditText)?.text?.toString()?.trim()?.toInt() ?: 1280 }
+                      catch (_: Exception) { 1280 }
+
+            network.put("warp_sni", sni)
+            network.put("warp_endpoint", endpoint)
+            network.put("warp_mtu", mtu.coerceIn(576, 1500))
+
+            // Read dropdowns from contentContainer
+            readDropdownValue("Transport")?.let { network.put("warp_transport", it) }
+            readDropdownValue("Obfuscation profile")?.let { network.put("warp_way", it) }
+            readDropdownValue("Scan mode")?.let { network.put("warp_scan", it) }
+            readDropdownValue("TLS fingerprint")?.let { network.put("warp_fingerprint", it) }
+            readDropdownValue("Fragment")?.let { network.put("warp_noize", it) }
+            readDropdownValue("IP version")?.let { network.put("warp_ip", it) }
+
+            settings.put("network", network)
+            val result = FirefoxApi.putSettings(settings)
+            runOnUiThread {
+                if (result != null && result.optInt("_status", 0) in 200..299) {
+                    Toast.makeText(ctx, "✓ تنظیمات ذخیره شد", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, "خطا در ذخیره تنظیمات", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun readDropdownValue(label: String): String? {
+        fun findSpinner(view: View): Spinner? {
+            if (view is Spinner) {
+                val tag = view.tag
+                if (tag is Pair<*, *> && tag.first == label) return view
+            }
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    findSpinner(view.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+        val spinner = findSpinner(contentContainer) ?: return null
+        val tag = spinner.tag as? Pair<String, List<Pair<String, String>>> ?: return null
+        val options = tag.second
+        val idx = spinner.selectedItemPosition
+        return if (idx in options.indices) options[idx].first else null
+    }
+
+    // ---- WARP test ----
+
+    private fun runWarpTest() {
+        Toast.makeText(ctx, "در حال تست...", Toast.LENGTH_SHORT).show()
         Thread {
             val result = FirefoxApi.warpTest()
             runOnUiThread {
-                refreshWarp() // Rebuild everything with test result
                 if (result != null) {
                     val ok = result.optBoolean("ok", false)
                     if (ok) {
                         val country = result.optString("country", "")
                         val ms = result.optInt("ms", 0)
                         val ip = result.optString("ip", "")
-                        val colo = result.optString("colo", "")
                         Toast.makeText(ctx, "✓ WARP: $country  ${ms}ms  $ip", Toast.LENGTH_LONG).show()
                     } else {
                         val error = result.optString("error", "خطای ناشناخته")
                         Toast.makeText(ctx, "✗ $error", Toast.LENGTH_LONG).show()
                     }
                 }
+                // Refresh log
+                Thread {
+                    val w = FirefoxApi.warpStatus()
+                    runOnUiThread {
+                        if (w != null) { warpData = w; updateLog() }
+                    }
+                }.start()
             }
         }.start()
+    }
+
+    // ---- Log ----
+
+    private fun updateLog() {
+        val lines = warpData?.optJSONArray("lines")
+        if (lines != null && lines.length() > 0) {
+            val sb = StringBuilder()
+            for (i in 0 until lines.length()) {
+                if (sb.isNotEmpty()) sb.append("\n")
+                sb.append(lines.getString(i))
+            }
+            logText.text = sb.toString()
+        } else {
+            logText.text = "هیچ لاگی موجود نیست"
+        }
+    }
+
+    private fun copyLog() {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("WARP log", logText.text))
+        Toast.makeText(ctx, "✓ کپی شد", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun clearLog() {
+        Thread {
+            FirefoxApi.warpClear()
+            val w = FirefoxApi.warpStatus()
+            runOnUiThread {
+                if (w != null) { warpData = w; updateLog() }
+                Toast.makeText(ctx, "✓ لاگ پاک شد", Toast.LENGTH_SHORT).show()
+            }
+        }.start()
+    }
+
+    /**
+     * Simple FlowLayout — wraps children to the next line when they exceed width.
+     */
+    private class FlowLayout(context: android.content.Context) : android.view.ViewGroup(context) {
+        init {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val maxWidth = MeasureSpec.getSize(widthMeasureSpec)
+            var x = 0; var y = 0; var rowH = 0
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                measureChild(child, widthMeasureSpec, heightMeasureSpec)
+                val w = child.measuredWidth
+                val h = child.measuredHeight
+                if (x + w > maxWidth) { x = 0; y += rowH; rowH = 0 }
+                x += w
+                rowH = maxOf(rowH, h)
+            }
+            setMeasuredDimension(maxWidth, y + rowH)
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, top: Int, r: Int, b: Int) {
+            val maxWidth = r - l
+            var x = 0; var y = 0; var rowH = 0
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                val w = child.measuredWidth
+                val h = child.measuredHeight
+                if (x + w > maxWidth) { x = 0; y += rowH; rowH = 0 }
+                child.layout(x, y, x + w, y + h)
+                x += w
+                rowH = maxOf(rowH, h)
+            }
+        }
     }
 }

@@ -170,15 +170,20 @@ class FirefoxLoginActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private fun startBrowserSignIn() {
         progressBar.visibility = View.VISIBLE
-        statusText.text = "در حال اتصال به پروکسی..."
+        statusText.text = "در حال راه‌اندازی هسته..."
 
         Thread {
+            // Ensure Go core is running for the sign-in proxy
+            val dataDir = filesDir.absolutePath
+            FirefoxApi.ensureCoreRunning(dataDir)
+
             // Open Go core sign-in proxy
             val proxyResult = FirefoxApi.signInProxyOpen()
             val proxyAddr = proxyResult?.optString("address", "") ?: ""
             runOnUiThread {
                 if (proxyAddr.isNotEmpty()) {
                     proxyOpen = true
+                    statusText.text = "در حال اتصال به پروکسی..."
                     setWebViewProxy(proxyAddr) {
                         proxySet = it
                         loadWebView()
@@ -254,6 +259,12 @@ class FirefoxLoginActivity : Activity() {
             }, "__iuBridge")
 
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    // Inject hook early (like Arman — double injection)
+                    view?.evaluateJavascript(HOOK_JS, null)
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     progressBar.visibility = View.GONE
@@ -474,9 +485,12 @@ class FirefoxLoginActivity : Activity() {
                 return@primaryButton
             }
             progressBar.visibility = View.VISIBLE
-            statusText.text = "در حال ورود..."
+            statusText.text = "در حال راه‌اندازی هسته..."
 
             Thread {
+                // Ensure Go core is running
+                FirefoxApi.ensureCoreRunning(filesDir.absolutePath)
+                runOnUiThread { statusText.text = "در حال ورود..." }
                 val result = FirefoxApi.signInStart(email, pass)
                 runOnUiThread {
                     progressBar.visibility = View.GONE

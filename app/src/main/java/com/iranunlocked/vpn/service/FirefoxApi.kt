@@ -60,6 +60,25 @@ object FirefoxApi {
         }
     }
 
+    /**
+     * Ensure the Go core is running (dashboard available).
+     * Starts it in "no connect" mode if not already running.
+     * Must be called from a background thread.
+     */
+    fun ensureCoreRunning(dataDir: String) {
+        ensureCore()
+        try {
+            if (mobile.Mobile.running()) return
+            Log.i(TAG, "Starting Go core for account management...")
+            mobile.Mobile.start(dataDir, false) // start without connecting
+            // Re-read the token the core writes on start
+            refreshToken(dataDir)
+            Log.i(TAG, "Go core started, running=${mobile.Mobile.running()}")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to start Go core: ${e.message}")
+        }
+    }
+
     /** Refresh base URL from the running Go core. */
     private fun refreshBase(): String {
         if (baseUrl.isNotEmpty()) return baseUrl
@@ -242,6 +261,8 @@ object FirefoxApi {
     fun warpStatus(): JSONObject? = get("/api/warp")
 
     fun warpTest(): JSONObject? = post("/api/warp/test")
+
+    fun warpClear(): JSONObject? = post("/api/warp/clear")
 
     // ---- Logs ----
 

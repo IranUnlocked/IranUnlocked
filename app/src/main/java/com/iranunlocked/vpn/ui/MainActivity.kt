@@ -573,14 +573,6 @@ class MainActivity : BaseActivity() {
             startActivity(android.content.Intent(this, FirefoxUsageActivity::class.java))
         })
 
-        panel.addView(row("اتصالات", "📡") {
-            startActivity(android.content.Intent(this, FirefoxConnectionsActivity::class.java))
-        })
-
-        panel.addView(row("لاگ‌ها", "📋") {
-            startActivity(android.content.Intent(this, FirefoxLogsActivity::class.java))
-        })
-
         panel.addView(row("تنظیمات بیشتر", "⚙️") {
             startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java))
         })
@@ -1059,20 +1051,20 @@ class MainActivity : BaseActivity() {
         // ---- Dynamic sizing for ALL protocols based on screen height ----
         val dm = resources.displayMetrics
         val screenDp = dm.heightPixels / dm.density
-        // Fixed chrome: header(~46) + statusLine(~22) + ipInfo(~18) + activationRow(~32) + bottomBar(60) + margins(~36)
-        val chromeDp = 46f + 22f + 18f + 32f + 60f + 36f
+        // Fixed chrome: toolbar(46) + statusLine(18) + ipInfo(18) + activationRow(32) + bottomBar(56) + margins(16)
+        val chromeDp = 46f + 18f + 18f + 32f + 56f + 16f   // = 186
         // Per-protocol extra content height
         val hasServerCard = !isAether && !isFirefox
         val hasFooterFabs = !isServerless
-        val serverCardDp = if (hasServerCard) 68f else 0f   // server ticket
-        val footerDp = if (hasFooterFabs) 48f else 0f       // auto-connect + refresh row
+        val serverCardDp = if (hasServerCard) 60f else 0f   // server ticket
+        val footerDp = if (hasFooterFabs) 44f else 0f       // auto-connect + refresh row
         val panelDp = when {
-            isFirefox -> 252f   // 9 quick-panel rows
+            isFirefox -> 196f   // 7 quick-panel rows
+            isPsiphon -> 200f   // restriction + proto + beast + CDN + SNI + dividers
             isAether -> 180f    // mode tabs + chips
-            isPsiphon -> 100f   // branded region card
             else -> 0f
         }
-        val teleDp = 48f  // telemetry strip (compact for all)
+        val teleDp = 44f  // telemetry strip
         val availForBtn = screenDp - chromeDp - serverCardDp - footerDp - panelDp - teleDp
         // Clamp: small phones get at least 80dp, large phones max 240dp
         val btnDp = availForBtn.coerceIn(80f, 240f)
