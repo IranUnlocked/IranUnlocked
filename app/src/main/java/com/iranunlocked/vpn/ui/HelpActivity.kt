@@ -38,6 +38,7 @@ class HelpActivity : BaseActivity() {
             R.string.help_t_settings to R.string.help_b_settings,
             R.string.help_t_psiphon to R.string.help_b_psiphon,
             R.string.help_t_aether to R.string.help_b_aether,
+            R.string.help_t_firefox to R.string.help_b_firefox,
             R.string.help_t_anticensorship to R.string.help_b_anticensorship,
             R.string.help_t_update to R.string.help_b_update,
         )
