@@ -53,6 +53,7 @@ class FirefoxVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         running = true
+        Tunnel.firefoxRunning = true
     }
 
     @Volatile private var latestStartId = 0
@@ -73,6 +74,7 @@ class FirefoxVpnService : VpnService() {
 
     private fun startTunnel() {
         running = true
+        Tunnel.firefoxRunning = true
         val store = Store.get(this)
         goForeground("Firefox VPN", connected = false)
         VpnState.set(VpnState.Status.CONNECTING, "Firefox")
@@ -503,6 +505,7 @@ class FirefoxVpnService : VpnService() {
         worker.execute {
             closeTun()
             running = false
+            Tunnel.firefoxRunning = false
             main.post {
                 stopForegroundCompat()
                 stopSelf(capturedId)

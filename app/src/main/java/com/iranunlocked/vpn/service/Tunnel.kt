@@ -10,12 +10,27 @@ import com.iranunlocked.vpn.data.Store
 /** Starts/stops the right VPN service for the selected engine/server. */
 object Tunnel {
 
+    /**
+     * Whether the Firefox VPN service is running.
+     * Kept here (not in FirefoxVpnService) so we can check it without loading
+     * FirefoxVpnService's companion object, which triggers System.loadLibrary("gocore")
+     * and can crash if the Go runtime conflicts with V2Ray's Go runtime.
+     */
+    @Volatile var firefoxRunning = false
+
     private fun stopAll(ctx: Context) {
         stopService(ctx, XrayVpnService::class.java, XrayVpnService.ACTION_STOP)
         stopService(ctx, OpenVpnService::class.java, OpenVpnService.ACTION_STOP)
         stopService(ctx, PsiphonVpnService::class.java, PsiphonVpnService.ACTION_STOP)
         stopService(ctx, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
-        stopService(ctx, FirefoxVpnService::class.java, FirefoxVpnService.ACTION_STOP)
+        // Only touch FirefoxVpnService if it's actually running — loading its class
+        // triggers System.loadLibrary("gocore") which conflicts with V2Ray's Go runtime
+        if (firefoxRunning) {
+            try {
+                ctx.startService(Intent(ctx, FirefoxVpnService::class.java)
+                    .setAction(FirefoxVpnService.ACTION_STOP))
+            } catch (_: Exception) {}
+        }
     }
 
     fun start(ctx: Context) {
@@ -27,7 +42,7 @@ object Tunnel {
             var waited = 0
             while (waited < 6000 && (AetherVpnService.running || PsiphonVpnService.running ||
                     XrayVpnService.running || OpenVpnService.running ||
-                    FirefoxVpnService.running)) {
+                    firefoxRunning)) {
                 Thread.sleep(200)
                 waited += 200
             }
@@ -75,7 +90,6 @@ object Tunnel {
             OpenVpnService::class.java -> OpenVpnService.running
             PsiphonVpnService::class.java -> PsiphonVpnService.running
             AetherVpnService::class.java -> AetherVpnService.running
-            FirefoxVpnService::class.java -> FirefoxVpnService.running
             else -> false
         }
         if (!running) return
