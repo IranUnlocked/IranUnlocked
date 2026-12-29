@@ -79,6 +79,22 @@ jobs:
           curl -fL --retry 3 -o app/libs/libv2ray.aar \
             https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
 
+      - name: Strip Go runtime classes from libv2ray.aar
+        run: |
+          echo "Stripping go/Seq, go/Universe, go/error from libv2ray.aar..."
+          cd app/libs
+          mkdir -p /tmp/v2ray-strip
+          cp libv2ray.aar /tmp/v2ray-strip/
+          cd /tmp/v2ray-strip
+          unzip -q libv2ray.aar -d v2ray-contents
+          find v2ray-contents -name 'classes.jar' | while read jar; do
+            zip -d "$jar" 'go/Seq*.class' 'go/Universe*.class' 'go/error.class' 2>/dev/null || true
+          done
+          cd v2ray-contents
+          zip -qr /tmp/v2ray-strip/libv2ray-stripped.aar .
+          cp /tmp/v2ray-strip/libv2ray-stripped.aar "$GITHUB_WORKSPACE/app/libs/libv2ray.aar"
+          echo "libv2ray.aar stripped successfully"
+
       - name: Stub out Firefox engine (admin doesn't use core.aar)
         run: |
           # FirefoxApi and FirefoxVpnService import 'mobile.Mobile' from core.aar.
