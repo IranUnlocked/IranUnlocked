@@ -2,6 +2,7 @@ package com.iranunlocked.vpn.ui
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -10,12 +11,12 @@ import android.widget.*
 import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
 import com.iranunlocked.vpn.service.FirefoxApi
-import org.json.JSONObject
+import org.json.JSONArray
 
 /**
  * Server/location selection for the Firefox engine.
- * Fetches available locations from the Go core's /api/locations endpoint
- * and lets the user pick one. Shows ping latency when available.
+ * Design matches Arman VPN style: card-based rows with flags,
+ * ping chips, and a clean Material look.
  */
 class FirefoxServersActivity : Activity() {
 
@@ -23,6 +24,8 @@ class FirefoxServersActivity : Activity() {
     private lateinit var listContainer: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
+    private lateinit var testBtn: TextView
+    private var locations: JSONArray? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,205 +33,244 @@ class FirefoxServersActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF1A1A2E.toInt())
+            setBackgroundColor(0xFF121212.toInt())
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
 
-        // ---- Title bar
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        // ---- Top bar
+        val topBar = RelativeLayout(this).apply {
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+        }
+        // Back button
+        val backBtn = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_back)
+            setColorFilter(Color.WHITE)
+            setBackgroundColor(0)
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(0xFF16213E.toInt())
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            id = android.R.id.button1
+            setOnClickListener { finish() }
+        }
+        topBar.addView(backBtn, RelativeLayout.LayoutParams(
+            RelativeLayout.LayoutParams.WRAP_CONTENT,
+            RelativeLayout.LayoutParams.WRAP_CONTENT
+        ).apply { addRule(RelativeLayout.ALIGN_PARENT_START); addRule(RelativeLayout.CENTER_VERTICAL) })
 
-            addView(ImageButton(this@FirefoxServersActivity).apply {
-                setImageResource(R.drawable.ic_back)
-                setColorFilter(Color.WHITE)
-                setBackgroundColor(0)
-                setOnClickListener { finish() }
-            })
-            addView(TextView(this@FirefoxServersActivity).apply {
-                text = "انتخاب سرور"
-                textSize = 16f
-                setTextColor(Color.WHITE)
-                setPadding(dp(8), 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            // Ping button
-            addView(Button(this@FirefoxServersActivity).apply {
-                text = "تست سرعت"
-                textSize = 12f
-                setTextColor(Color.WHITE)
-                setBackgroundColor(0xFF0F3460.toInt())
-                setPadding(dp(12), dp(4), dp(12), dp(4))
-                setOnClickListener { runPing() }
-            })
-        })
+        // Title
+        topBar.addView(TextView(this).apply {
+            text = "سرور"
+            textSize = 18f; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }, RelativeLayout.LayoutParams(
+            RelativeLayout.LayoutParams.WRAP_CONTENT,
+            RelativeLayout.LayoutParams.WRAP_CONTENT
+        ).apply { addRule(RelativeLayout.CENTER_IN_PARENT) })
+
+        root.addView(topBar)
 
         // ---- Progress
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2))
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFF7C4DFF.toInt())
         }
         root.addView(progressBar)
 
-        // ---- Status
-        statusText = TextView(this).apply {
-            text = "در حال دریافت لیست سرورها..."
-            textSize = 12f
-            setTextColor(0xFFFF6633.toInt())
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+        // ---- Status / test bar
+        val statusBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(4))
         }
-        root.addView(statusText)
+        statusText = TextView(this).apply {
+            textSize = 13f; setTextColor(0xFF9E9E9E.toInt())
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        statusBar.addView(statusText)
+        testBtn = TextView(this).apply {
+            text = "تست تأخیر"
+            textSize = 13f; setTextColor(0xFF7C4DFF.toInt())
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                setStroke(1, 0xFF7C4DFF.toInt())
+                cornerRadius = dp(16).toFloat()
+                setColor(0)
+            }
+            setOnClickListener { runPing() }
+        }
+        statusBar.addView(testBtn)
+        root.addView(statusBar)
 
         // ---- Scrollable list
         val scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             )
+            overScrollMode = View.OVER_SCROLL_NEVER
         }
         listContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(48))
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(4), dp(12), dp(80))
         }
         scroll.addView(listContainer)
         root.addView(scroll)
 
         setContentView(root)
-
-        // Load locations
         loadLocations()
     }
 
     private fun loadLocations() {
         progressBar.visibility = View.VISIBLE
-        statusText.text = "در حال دریافت لیست سرورها..."
+        statusText.text = "در حال دریافت..."
 
         Thread {
             val result = FirefoxApi.locations()
             runOnUiThread {
                 progressBar.visibility = View.GONE
                 if (result == null) {
-                    statusText.text = "خطا: هسته Firefox در حال اجرا نیست"
-                    statusText.setTextColor(Color.RED)
-                    addNoAccountHint()
+                    statusText.text = "هسته Firefox فعال نیست"
+                    addHint("برای مشاهده سرورها ابتدا یک اکانت Firefox اضافه کرده و متصل شوید.")
                     return@runOnUiThread
                 }
 
-                val locations = result.optJSONArray("locations")
-                if (locations == null || locations.length() == 0) {
-                    statusText.text = "سرور یافت نشد — ابتدا یک اکانت اضافه کنید"
-                    addNoAccountHint()
+                locations = result.optJSONArray("locations")
+                if (locations == null || locations!!.length() == 0) {
+                    statusText.text = "سرور یافت نشد"
+                    addHint("ابتدا از تنظیمات Firefox یک اکانت اضافه کنید.")
                     return@runOnUiThread
                 }
 
-                statusText.text = "${locations.length()} سرور موجود"
-                statusText.setTextColor(0xFF4CAF50.toInt())
-                renderLocations(locations)
+                statusText.text = "${locations!!.length()} سرور"
+                renderLocations()
             }
         }.start()
     }
 
-    private fun addNoAccountHint() {
+    private fun addHint(text: String) {
         listContainer.removeAllViews()
-        listContainer.addView(TextView(this).apply {
-            text = "برای دریافت لیست سرورها، ابتدا از تنظیمات Firefox یک اکانت اضافه کنید."
-            textSize = 14f
-            setTextColor(0xFFCCCCCC.toInt())
-            setPadding(dp(16), dp(24), dp(16), dp(24))
-            gravity = Gravity.CENTER
+        listContainer.addView(card().apply {
+            addView(TextView(this@FirefoxServersActivity).apply {
+                this.text = text
+                textSize = 14f; setTextColor(0xFFBBBBBB.toInt())
+                setPadding(dp(16), dp(20), dp(16), dp(20))
+                gravity = Gravity.CENTER
+            })
         })
     }
 
-    private fun renderLocations(locations: org.json.JSONArray) {
+    private fun renderLocations() {
         listContainer.removeAllViews()
-        val current = store.firefoxRoutingCountry
+        val current = store.firefoxRoutingCountry.lowercase()
 
-        // "Recommended" option
-        addLocationRow("", "پیشنهادی (خودکار)", "🌐", 0, current.isEmpty())
-        // "Fastest" option
-        addLocationRow("fastest", "سریع‌ترین", "⚡", 0, current == "fastest")
-
-        // Divider
-        listContainer.addView(View(this).apply {
-            setBackgroundColor(0x33FFFFFF)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                topMargin = dp(8); bottomMargin = dp(8)
-            }
+        // ---- Top card: Recommended + Fastest
+        val topCard = card()
+        topCard.addView(choiceRow("🌐", "پیشنهادی", "انتخاب خودکار Mozilla", 0, current.isEmpty()) {
+            selectLocation("")
         })
+        topCard.addView(thinDivider())
+        topCard.addView(choiceRow("⚡", "سریع‌ترین", "کمترین تأخیر", 0, current == "fastest") {
+            selectLocation("fastest")
+        })
+        listContainer.addView(topCard)
 
-        for (i in 0 until locations.length()) {
-            val loc = locations.getJSONObject(i)
+        // ---- Section header
+        listContainer.addView(sectionHeader("مکان‌ها"))
+
+        // ---- Locations card
+        val locs = locations ?: return
+        val locsCard = card()
+        for (i in 0 until locs.length()) {
+            if (i > 0) locsCard.addView(thinDivider())
+            val loc = locs.getJSONObject(i)
             val code = loc.optString("code", "")
             val name = loc.optString("name", code)
             val city = loc.optString("city", "")
             val ping = loc.optInt("ping_ms", 0)
             val flag = countryFlag(code)
-            val label = if (city.isNotEmpty()) "$name ($city)" else name
-            addLocationRow(code, label, flag, ping, code.equals(current, ignoreCase = true))
+            val subtitle = if (city.isNotEmpty() && city != name) city else null
+
+            locsCard.addView(choiceRow(flag, name, subtitle, ping, code.equals(current, true)) {
+                selectLocation(code)
+            })
         }
+        listContainer.addView(locsCard)
     }
 
-    private fun addLocationRow(code: String, name: String, flag: String, pingMs: Int, selected: Boolean) {
+    private fun choiceRow(icon: String, title: String, subtitle: String?, pingMs: Int,
+                          selected: Boolean, onClick: () -> Unit): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setBackgroundColor(if (selected) 0x33FF6633 else 0x11FFFFFF)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(2) }
-
-            setOnClickListener { selectLocation(code) }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            if (selected) setBackgroundColor(0x157C4DFF)
+            setOnClickListener { onClick() }
         }
 
-        // Flag
+        // Flag/icon
         row.addView(TextView(this).apply {
-            text = flag; textSize = 20f
-            setPadding(0, 0, dp(8), 0)
+            text = icon; textSize = 22f
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+                marginEnd = dp(12)
+            }
         })
 
-        // Name
-        row.addView(TextView(this).apply {
-            text = name; textSize = 14f
-            setTextColor(if (selected) 0xFFFF6633.toInt() else Color.WHITE)
+        // Text column
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        col.addView(TextView(this).apply {
+            text = title; textSize = 15f
+            setTextColor(if (selected) 0xFF7C4DFF.toInt() else Color.WHITE)
         })
-
-        // Ping
-        if (pingMs > 0) {
-            row.addView(TextView(this).apply {
-                text = "${pingMs}ms"
-                textSize = 12f
-                setTextColor(when {
-                    pingMs < 100 -> 0xFF4CAF50.toInt()
-                    pingMs < 300 -> 0xFFFF9800.toInt()
-                    else -> 0xFFF44336.toInt()
-                })
+        if (subtitle != null) {
+            col.addView(TextView(this).apply {
+                text = subtitle; textSize = 12f
+                setTextColor(0xFF888888.toInt())
             })
         }
+        row.addView(col)
 
-        // Selected indicator
+        // Ping chip
+        if (pingMs > 0) {
+            row.addView(pingChip(pingMs))
+        }
+
+        // Selected check
         if (selected) {
             row.addView(TextView(this).apply {
-                text = " ✓"; textSize = 16f
-                setTextColor(0xFFFF6633.toInt())
+                text = "✓"; textSize = 18f
+                setTextColor(0xFF7C4DFF.toInt())
+                setPadding(dp(8), 0, 0, 0)
             })
         }
 
-        listContainer.addView(row)
+        return row
+    }
+
+    private fun pingChip(ms: Int): View {
+        val color = when {
+            ms < 100 -> 0xFF4CAF50.toInt()
+            ms < 250 -> 0xFFFF9800.toInt()
+            else -> 0xFFF44336.toInt()
+        }
+        return TextView(this).apply {
+            text = "${ms}ms"
+            textSize = 11f; setTextColor(color)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            background = GradientDrawable().apply {
+                setStroke(1, color)
+                cornerRadius = dp(10).toFloat()
+                setColor(0)
+            }
+        }
     }
 
     private fun selectLocation(code: String) {
-        statusText.text = "در حال تغییر سرور..."
-        statusText.setTextColor(0xFFFF6633.toInt())
+        statusText.text = "در حال تغییر..."
         progressBar.visibility = View.VISIBLE
 
         Thread {
@@ -242,26 +284,63 @@ class FirefoxServersActivity : Activity() {
                     finish()
                 } else {
                     statusText.text = "خطا در تغییر سرور"
-                    statusText.setTextColor(Color.RED)
+                    statusText.setTextColor(0xFFF44336.toInt())
                 }
             }
         }.start()
     }
 
     private fun runPing() {
-        statusText.text = "در حال تست سرعت سرورها..."
-        statusText.setTextColor(0xFFFF6633.toInt())
+        statusText.text = "تست تأخیر..."
+        statusText.setTextColor(0xFF9E9E9E.toInt())
         progressBar.visibility = View.VISIBLE
+        testBtn.isEnabled = false
+        testBtn.alpha = 0.5f
 
         Thread {
             FirefoxApi.pingLocations()
-            // Wait a moment for pings to complete, then reload
-            Thread.sleep(3000)
-            runOnUiThread { loadLocations() }
+            Thread.sleep(4000)
+            runOnUiThread {
+                testBtn.isEnabled = true
+                testBtn.alpha = 1f
+                loadLocations()
+            }
         }.start()
     }
 
-    /** Convert country code to emoji flag. */
+    // ---- UI helpers
+
+    private fun card(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(0xFF1E1E1E.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+    }
+
+    private fun thinDivider(): View {
+        return View(this).apply {
+            setBackgroundColor(0x1AFFFFFF)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 1
+            ).apply { marginStart = dp(62) }
+        }
+    }
+
+    private fun sectionHeader(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text; textSize = 13f
+            setTextColor(0xFF888888.toInt())
+            setPadding(dp(16), dp(12), dp(16), dp(4))
+        }
+    }
+
     private fun countryFlag(code: String): String {
         if (code.length != 2) return "🌐"
         val first = 0x1F1E6 + (code[0].uppercaseChar() - 'A')

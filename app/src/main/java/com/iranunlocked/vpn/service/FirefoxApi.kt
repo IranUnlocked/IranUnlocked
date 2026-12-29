@@ -35,6 +35,18 @@ object FirefoxApi {
     private const val TAG = "FirefoxApi"
     private var token: String = ""
     private var baseUrl: String = ""
+    private var coreLoaded = false
+
+    /** Ensure the Go core native library is loaded. */
+    private fun ensureCore() {
+        if (coreLoaded) return
+        try {
+            System.loadLibrary("gocore")
+            coreLoaded = true
+        } catch (_: UnsatisfiedLinkError) {
+            Log.w(TAG, "gocore native library not available")
+        }
+    }
 
     /** Initialize with the data directory to read the local token. */
     fun init(dataDir: String) {
@@ -51,6 +63,7 @@ object FirefoxApi {
     /** Refresh base URL from the running Go core. */
     private fun refreshBase(): String {
         if (baseUrl.isNotEmpty()) return baseUrl
+        ensureCore()
         try {
             val addr = mobile.Mobile.dashboardAddress()
             if (addr.isNotEmpty()) {

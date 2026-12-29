@@ -86,42 +86,41 @@ class FirefoxLoginActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF1A1A2E.toInt())
+            setBackgroundColor(0xFF121212.toInt())
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
 
-        // ---- Title bar
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        // ---- Top bar (Arman style)
+        val topBar = RelativeLayout(this).apply {
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+        }
+        topBar.addView(ImageButton(this).apply {
+            setImageResource(R.drawable.ic_back)
+            setColorFilter(Color.WHITE)
+            setBackgroundColor(0)
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(0xFF16213E.toInt())
-
-            addView(ImageButton(this@FirefoxLoginActivity).apply {
-                setImageResource(R.drawable.ic_back)
-                setColorFilter(Color.WHITE)
-                setBackgroundColor(0)
-                setOnClickListener { finish() }
-            })
-            addView(TextView(this@FirefoxLoginActivity).apply {
-                text = "ورود به اکانت فایرفاکس"
-                textSize = 16f
-                setTextColor(Color.WHITE)
-                setPadding(dp(8), 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-        })
+            setOnClickListener { finish() }
+        }, RelativeLayout.LayoutParams(
+            RelativeLayout.LayoutParams.WRAP_CONTENT,
+            RelativeLayout.LayoutParams.WRAP_CONTENT
+        ).apply { addRule(RelativeLayout.ALIGN_PARENT_START); addRule(RelativeLayout.CENTER_VERTICAL) })
+        topBar.addView(TextView(this).apply {
+            text = "ورود به فایرفاکس"
+            textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        }, RelativeLayout.LayoutParams(
+            RelativeLayout.LayoutParams.WRAP_CONTENT,
+            RelativeLayout.LayoutParams.WRAP_CONTENT
+        ).apply { addRule(RelativeLayout.CENTER_IN_PARENT) })
+        root.addView(topBar)
 
         // ---- Progress bar
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(3)
-            )
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2))
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFF7C4DFF.toInt())
             visibility = View.VISIBLE
         }
         root.addView(progressBar)
@@ -130,9 +129,9 @@ class FirefoxLoginActivity : Activity() {
         statusText = TextView(this).apply {
             text = "در حال بارگذاری..."
             textSize = 12f
-            setTextColor(0xFFFF6633.toInt())
+            setTextColor(0xFF7C4DFF.toInt())
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         root.addView(statusText)
 
