@@ -139,7 +139,9 @@ class FirefoxVpnService : VpnService() {
                 coreStarted.set(true)
                 log("Core started, running=${mobile.Mobile.running()}")
 
-                // Debug: check Go core state after start
+                // Debug: list all files in dataDir to understand Go core's persistence
+                val files = dataDir.listFiles()
+                log("dataDir files after start: ${files?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
                 val accFileAfter = java.io.File(dataDir, "accounts.json")
                 log("accounts.json after start: exists=${accFileAfter.exists()}, size=${if (accFileAfter.exists()) accFileAfter.length() else 0}")
 
@@ -236,11 +238,21 @@ class FirefoxVpnService : VpnService() {
             log("Failed to write config: ${e.message}")
         }
 
-        // Don't write accounts.json here — Go core manages its own accounts
-        // after browser sign-in. Writing our local tokens (which are sign-in IDs,
-        // not real session tokens) would override Go core's valid accounts.
+        // Restore Go core's own accounts.json from backup if available.
+        // After browser sign-in, Go core writes accounts.json with real tokens.
+        // We backed that up in firefox_accounts_core.json. If the current
+        // accounts.json has stale/invalid data, the backup has the last known-good copy.
         val accFile = java.io.File(dataDir, "accounts.json")
+        val backupFile = java.io.File(filesDir, "firefox_accounts_core.json")
         log("accounts.json exists=${accFile.exists()}, size=${if (accFile.exists()) accFile.length() else 0}")
+        log("backup exists=${backupFile.exists()}, size=${if (backupFile.exists()) backupFile.length() else 0}")
+        if (backupFile.exists() && backupFile.length() > 10) {
+            backupFile.copyTo(accFile, overwrite = true)
+            log("Restored accounts.json from Go core backup (${backupFile.length()} bytes)")
+        }
+        if (accFile.exists()) {
+            log("accounts.json content: ${accFile.readText().take(300)}")
+        }
         val accounts = store.firefoxAccounts()
         log("Store has ${accounts.size} Firefox accounts (local reference only)")
     }

@@ -138,6 +138,17 @@ class FirefoxLoginActivity : Activity() {
                 store.saveFirefoxAccounts(list)
                 dlog("API sync saved ${list.size} accounts")
             }
+
+            // CRITICAL: Copy Go core's own accounts.json to preserve valid tokens
+            // Go core writes its own accounts.json after successful login with real tokens.
+            // We must preserve this file so that on next start, Go core reads valid data.
+            val dataDir = java.io.File(filesDir, "firefox-data")
+            val coreAccountsFile = java.io.File(dataDir, "accounts.json")
+            if (coreAccountsFile.exists()) {
+                val backupFile = java.io.File(filesDir, "firefox_accounts_core.json")
+                coreAccountsFile.copyTo(backupFile, overwrite = true)
+                dlog("Backed up Go core accounts.json (${coreAccountsFile.length()} bytes)")
+            }
         } catch (e: Exception) {
             dlog("WARN: API sync failed: ${e.message}")
         }
