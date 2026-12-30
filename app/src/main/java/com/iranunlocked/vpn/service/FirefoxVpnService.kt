@@ -139,6 +139,9 @@ class FirefoxVpnService : VpnService() {
                 coreStarted.set(true)
                 log("Core started, running=${mobile.Mobile.running()}")
 
+                // Connect (like reference app's turnOn)
+                mobile.Mobile.connect()
+
                 // 6. Wait for connection and set up VPN
                 waitForConnectionAndSetupVpn(store)
 
