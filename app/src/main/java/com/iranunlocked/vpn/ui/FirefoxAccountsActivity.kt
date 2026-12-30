@@ -399,6 +399,10 @@ class FirefoxAccountsActivity : Activity() {
             .setPositiveButton("حذف") { _, _ ->
                 Thread {
                     FirefoxApi.removeAccount(id)
+                    // Also remove from local file
+                    val local = store.firefoxAccounts().toMutableList()
+                    local.removeAll { it.email == name || it.token == id }
+                    store.saveFirefoxAccounts(local)
                     runOnUiThread { loadAccounts() }
                 }.start()
             }
