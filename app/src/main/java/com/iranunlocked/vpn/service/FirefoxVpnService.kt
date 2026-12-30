@@ -139,6 +139,14 @@ class FirefoxVpnService : VpnService() {
                 coreStarted.set(true)
                 log("Core started, running=${mobile.Mobile.running()}")
 
+                // Debug: check if Go core overwrote accounts.json after start
+                val accFileAfter = java.io.File(dataDir, "accounts.json")
+                if (accFileAfter.exists()) {
+                    log("accounts.json after core start: ${accFileAfter.length()} bytes, content=${accFileAfter.readText().take(200)}")
+                } else {
+                    log("⚠ accounts.json MISSING after core start!")
+                }
+
                 // 6. Wait for connection and set up VPN
                 waitForConnectionAndSetupVpn(store)
 
@@ -219,6 +227,8 @@ class FirefoxVpnService : VpnService() {
         // Write Firefox accounts
         try {
             val accounts = store.firefoxAccounts()
+            val storeFile = java.io.File(filesDir, "firefox_accounts.json")
+            log("Store has ${accounts.size} Firefox accounts, store_file=${if (storeFile.exists()) "${storeFile.length()}b" else "MISSING"}")
             if (accounts.isNotEmpty()) {
                 val arr = org.json.JSONArray()
                 accounts.forEach { acc ->

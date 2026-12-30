@@ -24,9 +24,8 @@ class LogActivity : BaseActivity() {
 
     private lateinit var logContainer: LinearLayout
     private lateinit var scrollView: ScrollView
-    private lateinit var sourceTabRow: HorizontalScrollView
-    private lateinit var sourceTabInner: LinearLayout
-    private lateinit var levelTabRow: LinearLayout
+    private lateinit var sourceTabInner: FlowLayout
+    private lateinit var levelTabRow: FlowLayout
     private lateinit var searchInput: EditText
     private lateinit var emptyLabel: TextView
 
@@ -123,20 +122,14 @@ class LogActivity : BaseActivity() {
         })
         root.addView(searchWrap)
 
-        // ── Source filter tabs ──
-        sourceTabRow = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
+        // ── Source filter chips (wrapping) ──
+        sourceTabInner = FlowLayout(this).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
         }
-        sourceTabInner = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        sourceTabRow.addView(sourceTabInner)
-        root.addView(sourceTabRow)
+        root.addView(sourceTabInner)
 
-        // ── Level filter tabs ──
-        levelTabRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // ── Level filter chips (wrapping) ──
+        levelTabRow = FlowLayout(this).apply {
             setPadding(dp(12), dp(2), dp(12), dp(8))
         }
         root.addView(levelTabRow)
@@ -219,7 +212,6 @@ class LogActivity : BaseActivity() {
                 buildLevelTabs()
                 refresh()
             }
-            tab.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             levelTabRow.addView(tab)
         }
     }
@@ -633,6 +625,43 @@ class LogActivity : BaseActivity() {
         @JvmStatic
         fun appendErrorTo(engine: String, line: String) {
             appendTo(engine, "❌ $line")
+        }
+    }
+}
+
+/** Simple flow/wrap layout – children wrap to next line when they exceed width */
+class FlowLayout(context: Context) : ViewGroup(context) {
+    private val hGap = (4 * context.resources.displayMetrics.density).toInt()
+    private val vGap = (4 * context.resources.displayMetrics.density).toInt()
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val maxWidth = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        var x = 0; var y = 0; var lineH = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            measureChild(child, widthMeasureSpec, heightMeasureSpec)
+            val cw = child.measuredWidth; val ch = child.measuredHeight
+            if (x + cw > maxWidth && x > 0) { x = 0; y += lineH + vGap; lineH = 0 }
+            x += cw + hGap; lineH = maxOf(lineH, ch)
+        }
+        y += lineH
+        setMeasuredDimension(
+            MeasureSpec.getSize(widthMeasureSpec),
+            resolveSize(y + paddingTop + paddingBottom, heightMeasureSpec)
+        )
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val maxWidth = r - l - paddingLeft - paddingRight
+        var x = 0; var y = 0; var lineH = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            val cw = child.measuredWidth; val ch = child.measuredHeight
+            if (x + cw > maxWidth && x > 0) { x = 0; y += lineH + vGap; lineH = 0 }
+            child.layout(paddingLeft + x, paddingTop + y, paddingLeft + x + cw, paddingTop + y + ch)
+            x += cw + hGap; lineH = maxOf(lineH, ch)
         }
     }
 }

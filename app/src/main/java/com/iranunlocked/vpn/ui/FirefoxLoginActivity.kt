@@ -80,38 +80,58 @@ class FirefoxLoginActivity : Activity() {
 
     /** Sync Go core accounts to Store so they persist across core restarts.
      *  Must be called from a background thread. */
-    private fun syncAccountsToStore() {
+    /**
+     * Save a single account directly to Store — no API dependency.
+     * Called right after sign-in succeeds, using data we already have.
+     */
+    private fun saveAccountDirect(email: String, token: String) {
         try {
-            // Wait a moment for Go core to register the new account internally
-            Thread.sleep(1500)
-            // Try up to 3 times — core might not have the account listed yet
-            var synced = false
-            for (attempt in 0..2) {
-                val result = FirefoxApi.accounts()
-                Log.i(TAG, "syncAccountsToStore attempt $attempt: $result")
-                val accounts = result?.optJSONArray("accounts")
-                if (accounts != null && accounts.length() > 0) {
-                    val store = com.iranunlocked.vpn.data.Store.get(this)
-                    val list = mutableListOf<com.iranunlocked.vpn.data.Store.FirefoxAccount>()
-                    for (i in 0 until accounts.length()) {
-                        val acc = accounts.getJSONObject(i)
-                        list.add(com.iranunlocked.vpn.data.Store.FirefoxAccount(
-                            email = acc.optString("email", acc.optString("id", "")),
-                            token = acc.optString("id", ""),
-                            enabled = acc.optBoolean("enabled", true),
-                            priority = acc.optInt("position", i)
-                        ))
-                    }
-                    store.saveFirefoxAccounts(list)
-                    Log.i(TAG, "Synced ${list.size} accounts to Store")
-                    synced = true
-                    break
-                }
-                if (attempt < 2) Thread.sleep(2000)
-            }
-            if (!synced) Log.w(TAG, "No accounts found in Go core after 3 attempts")
+            val store = com.iranunlocked.vpn.data.Store.get(this)
+            val existing = store.firefoxAccounts().toMutableList()
+            // Don't duplicate — update if same email
+            val idx = existing.indexOfFirst { it.email == email }
+            val acc = com.iranunlocked.vpn.data.Store.FirefoxAccount(
+                email = email,
+                token = token.ifEmpty { email },
+                enabled = true,
+                priority = if (idx >= 0) existing[idx].priority else existing.size
+            )
+            if (idx >= 0) existing[idx] = acc else existing.add(acc)
+            store.saveFirefoxAccounts(existing)
+            Log.i(TAG, "Saved account directly: $email (total=${existing.size})")
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to sync accounts: ${e.message}")
+            Log.w(TAG, "Failed to save account directly: ${e.message}")
+        }
+    }
+
+    /**
+     * Also try to sync from Go core API as a secondary source.
+     */
+    private fun trySyncFromApi() {
+        try {
+            Thread.sleep(1500)
+            val result = FirefoxApi.accounts()
+            Log.i(TAG, "trySyncFromApi: $result")
+            val accounts = result?.optJSONArray("accounts")
+            if (accounts != null && accounts.length() > 0) {
+                val store = com.iranunlocked.vpn.data.Store.get(this)
+                val list = mutableListOf<com.iranunlocked.vpn.data.Store.FirefoxAccount>()
+                for (i in 0 until accounts.length()) {
+                    val acc = accounts.getJSONObject(i)
+                    list.add(com.iranunlocked.vpn.data.Store.FirefoxAccount(
+                        email = acc.optString("email", acc.optString("id", "")),
+                        token = acc.optString("id", ""),
+                        enabled = acc.optBoolean("enabled", true),
+                        priority = acc.optInt("position", i)
+                    ))
+                }
+                if (list.size > store.firefoxAccounts().size) {
+                    store.saveFirefoxAccounts(list)
+                    Log.i(TAG, "API sync found more accounts: ${list.size}")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "API sync failed (account already saved directly): ${e.message}")
         }
     }
 
@@ -120,7 +140,8 @@ class FirefoxLoginActivity : Activity() {
      * Must be called from a background thread — syncs synchronously before finishing.
      */
     private fun syncAndFinish() {
-        syncAccountsToStore()
+        // Also try API sync as bonus (account already saved via saveAccountDirect)
+        trySyncFromApi()
         runOnUiThread {
             signInCompleted = true
             setResult(RESULT_OK)
@@ -425,6 +446,8 @@ class FirefoxLoginActivity : Activity() {
                 if (ok) {
                     val id = result?.optString("id", "") ?: ""
                     val step = result?.optString("step", "") ?: ""
+                    // Save account immediately — don't depend on API sync
+                    saveAccountDirect(email, id.ifEmpty { sessionToken })
                     if (id.isNotEmpty()) {
                         signInId = id
                         when (step) {
@@ -433,8 +456,6 @@ class FirefoxLoginActivity : Activity() {
                                 syncAndFinish()
                             }
                             else -> {
-                                // Could be working, need_email_code, etc.
-                                // Poll with longer timeout — user may need to enter email code
                                 runOnUiThread {
                                     statusText.text = "منتظر تأیید... (ممکن است کد تأیید به ایمیل ارسال شود)"
                                 }
@@ -741,6 +762,8 @@ class FirefoxLoginActivity : Activity() {
 
                     if (status in 200..299 && id.isNotEmpty()) {
                         signInId = id
+                        // Save account immediately — don't depend on API sync
+                        Thread { saveAccountDirect(email, id) }.start()
                         // Check the step immediately from the response
                         when (step) {
                             "done" -> {
