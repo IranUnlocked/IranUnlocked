@@ -749,6 +749,8 @@ class FirefoxLoginActivity : Activity() {
                     }
                 }
                 Log.i(TAG, "signInStart result: $result")
+                // Log full response for debugging
+                Log.i(TAG, "signInStart full response keys: ${result?.keys()?.asSequence()?.toList()}")
                 runOnUiThread {
                     progressBar.visibility = View.GONE
                     if (result == null) {
@@ -782,7 +784,8 @@ class FirefoxLoginActivity : Activity() {
                                 statusText.setTextColor(Color.RED)
                             }
                             else -> {
-                                // working, need_email_code, etc.
+                                // working, need_email_code, captcha, etc.
+                                Log.i(TAG, "signInStart initial step: '$step', result: $result")
                                 checkSignInState(id, challengeCard, verifyBtn, challengeStatus)
                             }
                         }
@@ -876,7 +879,24 @@ class FirefoxLoginActivity : Activity() {
                                 statusText.text = "در حال پردازش..."
                             }
                         }
-                        // For other states, keep polling
+                        else -> {
+                            // Unknown step — might be captcha or other challenge
+                            Log.i(TAG, "Unknown sign-in step: '$step', full state: $state")
+                            // If it looks like a challenge, show the input
+                            if (step.contains("captcha", true) || step.contains("challenge", true)
+                                || step.contains("verify", true) || step.contains("code", true)) {
+                                pollTimer?.cancel()
+                                val msg = state.optString("message", state.optString("prompt", "کد چالش را وارد کنید"))
+                                statusText.text = msg
+                                statusText.setTextColor(t.primaryColor(ctx))
+                                progressBar.visibility = View.GONE
+                                challengeCard.visibility = View.VISIBLE
+                                verifyBtn.visibility = View.VISIBLE
+                                challengeStatus.visibility = View.GONE
+                            } else if (pollCount % 5 == 0) {
+                                statusText.text = "وضعیت: $step"
+                            }
+                        }
                     }
                 }
             }
