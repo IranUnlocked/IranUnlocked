@@ -503,6 +503,17 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("firefox_block_ads", false)
         set(v) = prefs.edit().putBoolean("firefox_block_ads", v).apply()
 
+    // ---- Firefox locations cache
+    private val firefoxLocationsFile = File(ctx.filesDir, "firefox_locations_cache.json")
+
+    fun cachedFirefoxLocations(): String? {
+        return try { if (firefoxLocationsFile.exists()) firefoxLocationsFile.readText() else null } catch (_: Exception) { null }
+    }
+
+    fun cacheFirefoxLocations(json: String) {
+        try { firefoxLocationsFile.writeText(json) } catch (_: Exception) {}
+    }
+
     // ---- Firefox accounts
     private val firefoxAccountsFile = File(ctx.filesDir, "firefox_accounts.json")
 

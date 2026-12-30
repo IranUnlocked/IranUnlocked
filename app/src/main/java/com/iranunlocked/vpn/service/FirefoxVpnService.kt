@@ -412,15 +412,22 @@ class FirefoxVpnService : VpnService() {
             val content = java.io.File(configPath).readText()
             var host = "127.0.0.1"
             var port = DEFAULT_PROXY_PORT
+            // Only parse address/port inside the "socks5:" section, not dns/tunnel sections
+            var inSocks5 = false
             for (line in content.lines()) {
                 val trimmed = line.trim()
-                if (trimmed.startsWith("address:")) {
-                    host = trimmed.substringAfter("address:").trim().removeSurrounding("'")
-                } else if (trimmed.startsWith("port:")) {
-                    port = trimmed.substringAfter("port:").trim().toIntOrNull() ?: DEFAULT_PROXY_PORT
+                // Top-level section headers (no indentation or at root level)
+                if (!line.startsWith(" ") && !line.startsWith("\t") && trimmed.endsWith(":")) {
+                    inSocks5 = trimmed == "socks5:"
+                }
+                if (inSocks5) {
+                    if (trimmed.startsWith("address:")) {
+                        host = trimmed.substringAfter("address:").trim().removeSurrounding("'").removeSurrounding("\"")
+                    } else if (trimmed.startsWith("port:")) {
+                        port = trimmed.substringAfter("port:").trim().toIntOrNull() ?: DEFAULT_PROXY_PORT
+                    }
                 }
             }
-            // Also parse username/password for SOCKS5 auth
             return Pair(host, port)
         } catch (e: Exception) {
             log("Failed to parse YAML config: ${e.message}")

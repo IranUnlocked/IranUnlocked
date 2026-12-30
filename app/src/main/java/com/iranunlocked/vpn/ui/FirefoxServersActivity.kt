@@ -81,7 +81,16 @@ class FirefoxServersActivity : Activity() {
         })
 
         Thread {
-            val result = FirefoxApi.locations()
+            var result = FirefoxApi.locations()
+            // Cache successful result; fallback to cache when core not running
+            if (result != null) {
+                store.cacheFirefoxLocations(result.toString())
+            } else {
+                val cached = store.cachedFirefoxLocations()
+                if (cached != null) {
+                    try { result = org.json.JSONObject(cached) } catch (_: Exception) {}
+                }
+            }
             runOnUiThread {
                 progressBar.visibility = View.GONE
                 if (result == null) {
