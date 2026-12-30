@@ -141,9 +141,21 @@ class FirefoxVpnService : VpnService() {
 
                 // Debug: list all files in dataDir to understand Go core's persistence
                 val files = dataDir.listFiles()
-                log("dataDir files after start: ${files?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
-                val accFileAfter = java.io.File(dataDir, "accounts.json")
-                log("accounts.json after start: exists=${accFileAfter.exists()}, size=${if (accFileAfter.exists()) accFileAfter.length() else 0}")
+                log("dataDir files after start: ${files?.map { "${it.name}(${if (it.isDirectory) "dir" else it.length().toString()})" }?.joinToString(", ")}")
+
+                // CRITICAL: inspect Go core's 'accounts' directory — this is where Go core stores real account data
+                val accDir = java.io.File(dataDir, "accounts")
+                if (accDir.exists() && accDir.isDirectory) {
+                    val accDirFiles = accDir.listFiles()
+                    log("accounts/ dir contents: ${accDirFiles?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
+                    accDirFiles?.forEach { f ->
+                        if (f.isFile && f.length() < 2000) {
+                            log("accounts/${f.name}: ${f.readText().take(500)}")
+                        }
+                    }
+                } else {
+                    log("accounts/ directory does NOT exist")
+                }
 
                 // Check what accounts Go core has via API
                 try {
