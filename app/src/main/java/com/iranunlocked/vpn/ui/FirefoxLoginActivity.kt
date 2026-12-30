@@ -223,17 +223,21 @@ class FirefoxLoginActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private fun startBrowserSignIn() {
         progressBar.visibility = View.VISIBLE
-        statusText.text = "در حال راه‌اندازی هسته..."
+        statusText.text = "در حال بارگذاری..."
 
+        // Load WebView immediately — no need to wait for Go core
+        // Go core will be started later when we need signInBrowser API
+        dlog("Loading WebView directly for browser sign-in")
+        loadWebView()
+
+        // Start Go core in background (needed later for signInBrowser call)
         Thread {
-            // Ensure Go core is running (dashboard only — no tunnel needed for sign-in)
-            val dataDir = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
-            FirefoxApi.ensureCoreRunning(dataDir)
-            dlog("Core ready for browser sign-in, loading WebView directly (no proxy — Firefox servers not filtered)")
-            runOnUiThread {
-                // Load WebView directly — Firefox/Mozilla servers are NOT filtered,
-                // no proxy needed. The proxy was causing SSL errors and unreliability.
-                loadWebView()
+            try {
+                val dataDir = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
+                FirefoxApi.ensureCoreRunning(dataDir)
+                dlog("Go core ready in background")
+            } catch (e: Exception) {
+                dlog("WARN: Go core start failed: ${e.message}")
             }
         }.start()
     }
