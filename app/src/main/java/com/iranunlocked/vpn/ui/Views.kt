@@ -232,8 +232,8 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             val r2 = outer * (if (major) 0.93f else 0.88f)
             p2.strokeWidth = outer * (if (major) 0.028f else 0.016f)
             val offAlpha = 0.90f + 0.10f * sin(time * 0.8f + i * 0.6f).toFloat()
-            p2.color = if (on > 0.2f) argb(on, 100, (180 + on * 40).toInt(), 255)
-                       else if (isDark) argb(offAlpha, 180, 225, 255) else argb(offAlpha, 0, 40, 160)
+            p2.color = if (on > 0.2f) (if (isDark) argb(on, 100, (180 + on * 40).toInt(), 255) else argb(0.9f + on * 0.1f, 0, (20 + on * 30).toInt(), (100 + on * 40).toInt()))
+                       else if (isDark) argb(offAlpha, 180, 225, 255) else argb(1f, 0, 30, 130)
             canvas.drawLine(cx + cos(a) * r1, cy + sin(a) * r1, cx + cos(a) * r2, cy + sin(a) * r2, p2)
         }
 
@@ -250,7 +250,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 State.CONNECTING -> 0.5f + 0.5f * sin(time * 4f + i * 0.63f).toFloat()
                 State.ON -> 0.4f + 0.4f * sin(time * 1.5f + i * 0.63f).toFloat()
             }
-            p2.color = if (isDark) argb(0.70f + on * 0.30f, 130, 210, 255) else argb(0.80f + on * 0.20f, 5, 50, 150)
+            p2.color = if (isDark) argb(0.70f + on * 0.30f, 130, 210, 255) else argb(1f, 0, 25, 120)
             canvas.drawArc(oval, baseA, sweep, false, p2)
         }
 
@@ -313,8 +313,8 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
         // core glow when off
         if (fill <= 0.02f) {
-            val coreAlpha = if (isDark) 0.70f + 0.15f * sin(time * 1.2f).toFloat() else 0.85f + 0.15f * sin(time * 1.2f).toFloat()
-            p1.shader = RadialGradient(cx, cy, r, argb(coreAlpha, if (isDark) 120 else 20, if (isDark) 210 else 100, if (isDark) 255 else 200), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
+            val coreAlpha = if (isDark) 0.70f + 0.15f * sin(time * 1.2f).toFloat() else 1f
+            p1.shader = RadialGradient(cx, cy, r, argb(coreAlpha, if (isDark) 120 else 0, if (isDark) 210 else 60, if (isDark) 255 else 160), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
             canvas.drawCircle(cx, cy, r, p1)
         }
 
@@ -340,7 +340,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             canvas.drawCircle(cx, cy, r * 0.64f, p1); p1.shader = null
         }
         drawPowerIcon(canvas, cx, cy, r,
-            if (lit) argb(0.9f + 0.1f * sin(time * 3f).toFloat(), 200, 230, 255) else if (isDark) argb(1f, 190, 230, 255) else argb(1f, 0, 30, 140))
+            if (lit) (if (isDark) argb(0.9f + 0.1f * sin(time * 3f).toFloat(), 200, 230, 255) else argb(1f, 0, 20, 120)) else if (isDark) argb(1f, 190, 230, 255) else argb(1f, 0, 30, 140))
     }
 
     // ==================== OPENVPN: FIRE SHIELD ====================
@@ -355,12 +355,12 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 val h = outer * (0.07f + sin(time * 0.6f + i * 0.5f).toFloat() * 0.04f)
                 val bR = R
                 p2.strokeWidth = outer * 0.012f
-                p2.color = if (isDark) argb(0.75f + 0.15f * sin(time * 0.8f + i * 0.3f).toFloat(), 255, 160, 80) else argb(0.85f + 0.15f * sin(time * 0.8f + i * 0.3f).toFloat(), 180, 50, 0)
+                p2.color = if (isDark) argb(0.75f + 0.15f * sin(time * 0.8f + i * 0.3f).toFloat(), 255, 160, 80) else argb(1f, 150, 35, 0)
                 canvas.drawLine(cx + cos(a) * bR, cy + sin(a) * bR, cx + cos(a) * (bR + h), cy + sin(a) * (bR + h), p2)
             }
             // ember ring
             p2.strokeWidth = outer * 0.018f
-            p2.color = if (isDark) argb(0.70f + 0.15f * sin(time * 0.7f).toFloat(), 255, 130, 50) else argb(0.80f + 0.15f * sin(time * 0.7f).toFloat(), 170, 45, 0)
+            p2.color = if (isDark) argb(0.70f + 0.15f * sin(time * 0.7f).toFloat(), 255, 130, 50) else argb(1f, 140, 30, 0)
             canvas.drawCircle(cx, cy, R, p2)
         }
 
@@ -382,7 +382,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 clipPath.quadTo(cx + cos(baseA + w * 0.4f) * (bR + h * 0.75f), cy + sin(baseA + w * 0.4f) * (bR + h * 0.75f), x4, y4)
                 clipPath.close()
                 val br = 0.5f + 0.5f * sin(time * 3f + i).toFloat()
-                p1.color = argb(0.35f * fill, 255, (180 - br * 100).toInt(), (50 - br * 30).toInt())
+                p1.color = if (isDark) argb(0.35f * fill, 255, (180 - br * 100).toInt(), (50 - br * 30).toInt()) else argb(0.85f * fill, 180, (100 - br * 60).toInt(), (20 - br * 10).toInt())
                 canvas.drawPath(clipPath, p1)
             }
         }
@@ -394,7 +394,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 val life = ((time * 0.5f + i * 0.033f) % 1f)
                 val a = i * 0.209f + time * 0.3f
                 val sr = R + life * outer * 0.3f
-                p1.color = argb((1f - life) * fill * 0.7f, 255, (150 + rnd.nextInt(50)), 50)
+                p1.color = if (isDark) argb((1f - life) * fill * 0.7f, 255, (150 + rnd.nextInt(50)), 50) else argb((1f - life) * fill, 180, (80 + rnd.nextInt(30)), 0)
                 canvas.drawCircle(cx + cos(a) * sr, cy + sin(a) * sr, outer * (0.005f + rnd.nextFloat() * 0.006f), p1)
             }
         }
@@ -402,11 +402,11 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         // ---- fire ring
         if (fill > 0.05f) {
             p2.strokeWidth = outer * (0.025f + fill * 0.02f)
-            p2.color = argb(0.25f * fill + 0.1f * sin(time * 3f).toFloat() * fill, 255, 100, 30)
+            p2.color = if (isDark) argb(0.25f * fill + 0.1f * sin(time * 3f).toFloat() * fill, 255, 100, 30) else argb(0.80f * fill, 160, 50, 0)
             canvas.drawCircle(cx, cy, R, p2)
             // outer glow
             p2.strokeWidth = outer * 0.1f
-            p2.color = argb(0.08f * fill, 255, 50, 10)
+            p2.color = if (isDark) argb(0.08f * fill, 255, 50, 10) else argb(0.30f * fill, 160, 30, 0)
             canvas.drawCircle(cx, cy, R, p2)
         }
 
@@ -422,7 +422,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                     if (i == 0) clipPath.moveTo(x, y) else clipPath.lineTo(x, y)
                 }
                 p2.strokeWidth = outer * 0.006f
-                p2.color = argb(0.15f * fill, 255, (80 + rIdx * 30), 20)
+                p2.color = if (isDark) argb(0.15f * fill, 255, (80 + rIdx * 30), 20) else argb(0.60f * fill, 160, (40 + rIdx * 20), 0)
                 canvas.drawPath(clipPath, p2)
             }
         }
@@ -443,7 +443,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         }
         // core border ring
         p2.strokeWidth = outer * 0.008f
-        p2.color = if (isDark) argb(0.60f, 255, 120, 40) else argb(0.75f, 180, 50, 0)
+        p2.color = if (isDark) argb(0.60f, 255, 120, 40) else argb(1f, 140, 35, 0)
         canvas.drawCircle(cx, cy, coreR, p2)
 
         // core glow
@@ -516,13 +516,13 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             drawHex(canvas, h.x, h.y, hexR * 0.82f)
             val fillAlpha = if (vis > 0.02f) vis * 0.35f else 0.08f
             p1.color = if (isDark) argb(fillAlpha, 255, (90 + vis * 60).toInt(), (20 + vis * 20).toInt())
-                       else argb(fillAlpha + 0.10f, 200, (60 + vis * 50).toInt(), 0)
+                       else argb((fillAlpha * 2.5f + 0.25f).coerceAtMost(1f), 170, (40 + vis * 30).toInt(), 0)
             canvas.drawPath(clipPath, p1)
             // hex border lines — much more visible
             drawHex(canvas, h.x, h.y, hexR * 0.82f)
             p2.strokeWidth = outer * (0.005f + vis * 0.005f)
             p2.color = if (isDark) argb(0.45f + vis * 0.45f, 255, (100 + vis * 50).toInt(), (30 + vis * 20).toInt())
-                       else argb(0.55f + vis * 0.40f, 180, (50 + vis * 40).toInt(), 0)
+                       else argb(0.85f + vis * 0.15f, 130, (30 + vis * 25).toInt(), 0)
             canvas.drawPath(clipPath, p2)
             // center dot
             if (vis > 0.2f) {
@@ -534,7 +534,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         // animated glow wave across hexes
         val waveR = outer * ((time * 0.4f) % 1.5f) * 0.7f
         p2.strokeWidth = outer * 0.025f
-        p2.color = if (isDark) argb(0.15f, 255, 150, 60) else argb(0.20f, 200, 80, 10)
+        p2.color = if (isDark) argb(0.15f, 255, 150, 60) else argb(0.55f, 140, 40, 0)
         canvas.drawCircle(cx, cy, waveR, p2)
 
         // pulse wave (connecting)
@@ -551,7 +551,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             for (i in 0 until 25) {
                 val a = i * 0.251f + time * (0.3f + i * 0.02f)
                 val pr = outer * (0.25f + (i % 7) * 0.08f)
-                p1.color = argb(0.25f * fill, 255, 120, 50)
+                p1.color = if (isDark) argb(0.25f * fill, 255, 120, 50) else argb(0.70f * fill, 150, 50, 0)
                 canvas.drawCircle(cx + cos(a) * pr, cy + sin(a) * pr, outer * (0.006f + (i % 3) * 0.003f) * fill, p1)
             }
         }
@@ -559,7 +559,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         // outer glow
         if (fill > 0.1f) {
             p2.strokeWidth = outer * 0.08f
-            p2.color = argb(0.06f * fill, 255, 80, 30)
+            p2.color = if (isDark) argb(0.06f * fill, 255, 80, 30) else argb(0.25f * fill, 140, 40, 0)
             canvas.drawCircle(cx, cy, outer * 0.85f, p2)
         }
 
@@ -568,11 +568,11 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         canvas.drawCircle(cx, cy, coreR, p1)
         // core border
         p2.strokeWidth = outer * 0.007f
-        p2.color = if (isDark) argb(0.55f, 255, 120, 40) else argb(0.70f, 180, 50, 0)
+        p2.color = if (isDark) argb(0.55f, 255, 120, 40) else argb(1f, 140, 35, 0)
         canvas.drawCircle(cx, cy, coreR, p2)
 
-        val coreA = if (fill > 0.1f) 0.45f * fill * (0.7f + 0.3f * sin(time * 2.5f).toFloat()) else if (isDark) 0.65f + 0.15f * sin(time).toFloat() else 0.80f + 0.15f * sin(time).toFloat()
-        p1.shader = RadialGradient(cx, cy, coreR * 0.9f, argb(coreA, if (isDark) 255 else 200, if (isDark) 130 else 55, if (isDark) 50 else 0), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
+        val coreA = if (fill > 0.1f) (if (isDark) 0.45f else 0.80f) * fill * (0.7f + 0.3f * sin(time * 2.5f).toFloat()) else if (isDark) 0.65f + 0.15f * sin(time).toFloat() else 0.90f + 0.10f * sin(time).toFloat()
+        p1.shader = RadialGradient(cx, cy, coreR * 0.9f, argb(coreA, if (isDark) 255 else 180, if (isDark) 130 else 45, if (isDark) 50 else 0), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, coreR * 0.9f, p1); p1.shader = null
 
         // shockwave
@@ -617,19 +617,19 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             // strand lines
             for (i in 1 until pts.size) {
                 val p = pts[i - 1]; val q = pts[i]; val d = (p.depth + q.depth) / 2f
-                val alpha = if (state == State.OFF) (if (isDark) 0.60f + d * 0.35f else 0.80f + d * 0.20f) else (0.2f + d * 0.6f) * fill
+                val alpha = if (state == State.OFF) (if (isDark) 0.60f + d * 0.35f else 1f) else (if (isDark) (0.2f + d * 0.6f) * fill else (0.6f + d * 0.4f) * fill)
                 val gg = if (strand == 0) (60 + d * 60).toInt() else (120 + d * 50).toInt()
                 p2.strokeWidth = outer * (0.007f + d * 0.018f)
-                p2.color = argb(alpha, 255, gg, (20 + d * 20).toInt())
+                p2.color = if (isDark) argb(alpha, 255, gg, (20 + d * 20).toInt()) else argb(alpha, 180, (gg * 0.5f).toInt(), 0)
                 canvas.drawLine(p.x, p.y, q.x, q.y, p2)
             }
             // nodes
             p1.shader = null
             for (i in pts.indices step 3) {
                 val pt = pts[i]
-                val a2 = if (state == State.OFF) (if (isDark) 0.45f else 0.65f) else (0.3f + pt.depth * 0.7f) * fill
+                val a2 = if (state == State.OFF) (if (isDark) 0.45f else 0.90f) else (if (isDark) (0.3f + pt.depth * 0.7f) * fill else (0.7f + pt.depth * 0.3f) * fill)
                 val sz = outer * (0.015f + pt.depth * 0.025f)
-                p1.color = if (strand == 0) argb(a2, 255, 80, 30) else argb(a2, 255, 150, 50)
+                p1.color = if (isDark) (if (strand == 0) argb(a2, 255, 80, 30) else argb(a2, 255, 150, 50)) else (if (strand == 0) argb(a2, 170, 40, 0) else argb(a2, 180, 70, 0))
                 canvas.drawCircle(pt.x, pt.y, if (state == State.OFF) sz * 0.7f else sz * fill + sz * 0.3f, p1)
                 if ((state == State.OFF && pt.depth > 0.5f) || (fill > 0.3f && pt.depth > 0.5f)) {
                     p1.color = argb(if (state == State.OFF) 0.20f else 0.3f * fill * pt.depth, 255, 220, 180)
@@ -660,7 +660,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         for (ep in dnaParticles) {
             val ex = cx + cos(ep.a0 + time * ep.sp) * ep.r * outer
             val ey = cy + sin(ep.a0 + time * ep.sp) * ep.r * outer
-            p1.color = argb(if (state == State.OFF) (if (isDark) 0.65f else 0.85f) else 0.4f * fill, if (isDark) 255 else 200, if (isDark) 200 else 80, if (isDark) 90 else 0)
+            p1.color = argb(if (state == State.OFF) (if (isDark) 0.65f else 1f) else (if (isDark) 0.4f * fill else 0.85f * fill), if (isDark) 255 else 170, if (isDark) 200 else 50, if (isDark) 90 else 0)
             canvas.drawCircle(ex, ey, outer * (if (state == State.OFF) 0.009f else 0.01f), p1)
             if (fill > 0.15f) {
                 for (j in 1..4) {
@@ -682,10 +682,10 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         canvas.drawCircle(cx, cy, coreR, p1)
         // core border
         p2.strokeWidth = outer * 0.007f
-        p2.color = if (isDark) argb(0.55f, 255, 130, 50) else argb(0.70f, 170, 55, 0)
+        p2.color = if (isDark) argb(0.55f, 255, 130, 50) else argb(1f, 140, 35, 0)
         canvas.drawCircle(cx, cy, coreR, p2)
         p1.shader = RadialGradient(cx, cy, coreR * 0.9f,
-            argb(if (fill > 0.1f) 0.4f * fill * (0.7f + 0.3f * sin(time * 2.5f).toFloat()) else if (isDark) 0.60f + 0.15f * sin(time).toFloat() else 0.75f + 0.15f * sin(time).toFloat(), if (isDark) 255 else 200, if (isDark) 150 else 65, if (isDark) 60 else 0),
+            argb(if (fill > 0.1f) (if (isDark) 0.4f else 0.80f) * fill * (0.7f + 0.3f * sin(time * 2.5f).toFloat()) else if (isDark) 0.60f + 0.15f * sin(time).toFloat() else 0.90f + 0.10f * sin(time).toFloat(), if (isDark) 255 else 170, if (isDark) 150 else 45, if (isDark) 60 else 0),
             argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, coreR * 0.9f, p1); p1.shader = null
 
@@ -726,21 +726,21 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
             // draw trail
             for (j in 1 until tp.trail.size) {
-                val alpha = if (state == State.OFF) (if (isDark) 0.25f else 0.40f) else (1f - j.toFloat() / tp.maxTrail) * 0.5f * fill
+                val alpha = if (state == State.OFF) (if (isDark) 0.25f else 0.80f) else (1f - j.toFloat() / tp.maxTrail) * (if (isDark) 0.5f else 0.90f) * fill
                 p2.strokeWidth = outer * tp.sz * (1f - j.toFloat() / tp.maxTrail) * (if (state == State.OFF) 0.7f else fill) + outer * 0.003f
-                p2.color = argb(alpha, 255, (80 + j * 5).coerceAtMost(255), (20 + j * 3).coerceAtMost(255))
+                p2.color = if (isDark) argb(alpha, 255, (80 + j * 5).coerceAtMost(255), (20 + j * 3).coerceAtMost(255)) else argb(alpha, 170, (40 + j * 3).coerceAtMost(255), 0)
                 canvas.drawLine(tp.trail[j - 1][0], tp.trail[j - 1][1], tp.trail[j][0], tp.trail[j][1], p2)
             }
 
             // head
             if (tp.trail.isNotEmpty()) {
                 val h = tp.trail[0]
-                val ha = if (state == State.OFF) (if (isDark) 0.50f else 0.70f) else 0.7f * fill
-                p1.color = argb(ha, 255, 100, 30)
+                val ha = if (state == State.OFF) (if (isDark) 0.50f else 1f) else (if (isDark) 0.7f else 1f) * fill
+                p1.color = if (isDark) argb(ha, 255, 100, 30) else argb(ha, 170, 45, 0)
                 val sz = outer * tp.sz * (if (state == State.OFF) 0.7f else fill) + outer * 0.005f
                 canvas.drawCircle(h[0], h[1], sz, p1)
                 if ((state == State.OFF && tp.sz > 0.015f) || fill > 0.4f) {
-                    p1.color = argb(if (state == State.OFF) (if (isDark) 0.55f else 0.70f) else 0.3f * fill, if (isDark) 255 else 160, if (isDark) 220 else 90, if (isDark) 150 else 5)
+                    p1.color = argb(if (state == State.OFF) (if (isDark) 0.55f else 1f) else (if (isDark) 0.3f else 0.80f) * fill, if (isDark) 255 else 140, if (isDark) 220 else 55, if (isDark) 150 else 0)
                     canvas.drawCircle(h[0], h[1], sz * 0.4f, p1)
                 }
             }
@@ -757,7 +757,7 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                     val threshold = outer * 0.4f
                     if (dist < threshold) {
                         p2.strokeWidth = outer * 0.003f
-                        p2.color = argb(0.1f * (1f - dist / threshold) * fill, 255, 100, 40)
+                        p2.color = if (isDark) argb(0.1f * (1f - dist / threshold) * fill, 255, 100, 40) else argb(0.45f * (1f - dist / threshold) * fill, 150, 45, 0)
                         canvas.drawLine(t1[0], t1[1], t2[0], t2[1], p2)
                     }
                 }
@@ -766,8 +766,8 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
         // outer ring
         p2.strokeWidth = outer * (if (state == State.OFF) 0.015f else 0.02f)
-        p2.color = if (state == State.OFF) (if (isDark) argb(0.70f + 0.15f * sin(time * 0.8f).toFloat(), 255, 130, 55) else argb(0.80f + 0.15f * sin(time * 0.8f).toFloat(), 170, 45, 0))
-                   else argb(0.15f * fill + 0.08f * sin(time * 2f).toFloat() * fill, 255, 70, 20)
+        p2.color = if (state == State.OFF) (if (isDark) argb(0.70f + 0.15f * sin(time * 0.8f).toFloat(), 255, 130, 55) else argb(1f, 130, 30, 0))
+                   else (if (isDark) argb(0.15f * fill + 0.08f * sin(time * 2f).toFloat() * fill, 255, 70, 20) else argb(0.70f * fill, 150, 40, 0))
         canvas.drawCircle(cx, cy, outer * 0.82f, p2)
 
         // core with warm tint
@@ -776,11 +776,11 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         canvas.drawCircle(cx, cy, coreR, p1)
         // core border
         p2.strokeWidth = outer * 0.007f
-        p2.color = if (isDark) argb(0.55f, 255, 120, 40) else argb(0.70f, 170, 50, 0)
+        p2.color = if (isDark) argb(0.55f, 255, 120, 40) else argb(1f, 140, 35, 0)
         canvas.drawCircle(cx, cy, coreR, p2)
 
-        val coreA = if (fill > 0.1f) 0.45f * fill * (0.7f + 0.3f * sin(time * 2.5f).toFloat()) else if (isDark) 0.65f + 0.15f * sin(time).toFloat() else 0.80f + 0.15f * sin(time).toFloat()
-        p1.shader = RadialGradient(cx, cy, coreR * 0.9f, argb(coreA, if (isDark) 255 else 200, if (isDark) 130 else 55, if (isDark) 50 else 0), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
+        val coreA = if (fill > 0.1f) (if (isDark) 0.45f else 0.80f) * fill * (0.7f + 0.3f * sin(time * 2.5f).toFloat()) else if (isDark) 0.65f + 0.15f * sin(time).toFloat() else 0.90f + 0.10f * sin(time).toFloat()
+        p1.shader = RadialGradient(cx, cy, coreR * 0.9f, argb(coreA, if (isDark) 255 else 170, if (isDark) 130 else 45, if (isDark) 50 else 0), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, coreR * 0.9f, p1); p1.shader = null
 
         // shockwave
