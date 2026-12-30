@@ -150,7 +150,14 @@ class FirefoxVpnService : VpnService() {
                     log("accounts/ dir contents: ${accDirFiles?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
                     accDirFiles?.forEach { f ->
                         if (f.isFile) {
-                            log("accounts/${f.name}: ${f.readText().take(1500)}")
+                            try {
+                                val bytes = f.readBytes()
+                                log("accounts/${f.name}: size=${bytes.size}, hex_head=${bytes.take(64).joinToString("") { "%02x".format(it) }}")
+                                val text = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "(not UTF-8)" }
+                                log("accounts/${f.name} text: ${text.take(1500)}")
+                            } catch (e: Exception) {
+                                log("accounts/${f.name}: READ ERROR: ${e.message}")
+                            }
                         }
                     }
                 } else {
