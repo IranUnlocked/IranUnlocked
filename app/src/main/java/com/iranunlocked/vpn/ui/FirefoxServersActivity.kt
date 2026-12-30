@@ -81,12 +81,15 @@ class FirefoxServersActivity : Activity() {
         })
 
         Thread {
+            val tag = "FirefoxServers"
             var result = FirefoxApi.locations()
+            android.util.Log.d(tag, "API locations result: ${if (result != null) "OK (${result.toString().length} chars)" else "null"}")
             // Cache successful result; fallback to cache when core not running
             if (result != null) {
                 store.cacheFirefoxLocations(result.toString())
             } else {
                 val cached = store.cachedFirefoxLocations()
+                android.util.Log.d(tag, "Cache fallback: ${if (cached != null) "OK (${cached.length} chars)" else "null"}")
                 if (cached != null) {
                     try { result = org.json.JSONObject(cached) } catch (_: Exception) {}
                 }
