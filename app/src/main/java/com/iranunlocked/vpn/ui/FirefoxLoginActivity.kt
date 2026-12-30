@@ -78,6 +78,42 @@ class FirefoxLoginActivity : Activity() {
     private var signInId: String? = null
     private var pollTimer: java.util.Timer? = null
 
+    /** Sync Go core accounts to Store so they persist across core restarts */
+    private fun syncAccountsToStore() {
+        try {
+            val result = FirefoxApi.accounts()
+            val accounts = result?.optJSONArray("accounts") ?: return
+            val store = com.iranunlocked.vpn.data.Store.get(this)
+            val list = mutableListOf<com.iranunlocked.vpn.data.Store.FirefoxAccount>()
+            for (i in 0 until accounts.length()) {
+                val acc = accounts.getJSONObject(i)
+                list.add(com.iranunlocked.vpn.data.Store.FirefoxAccount(
+                    email = acc.optString("email", acc.optString("id", "")),
+                    token = acc.optString("id", ""),
+                    enabled = acc.optBoolean("enabled", true),
+                    priority = acc.optInt("position", i)
+                ))
+            }
+            if (list.isNotEmpty()) store.saveFirefoxAccounts(list)
+            Log.i(TAG, "Synced ${list.size} accounts to Store")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to sync accounts: ${e.message}")
+        }
+    }
+
+    /**
+     * Sync accounts to Store then finish the activity.
+     * Must be called from a background thread — syncs synchronously before finishing.
+     */
+    private fun syncAndFinish() {
+        syncAccountsToStore()
+        runOnUiThread {
+            signInCompleted = true
+            setResult(RESULT_OK)
+            finish()
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
@@ -173,7 +209,7 @@ class FirefoxLoginActivity : Activity() {
 
         Thread {
             // Ensure Go core is running for the sign-in proxy
-            val dataDir = filesDir.absolutePath
+            val dataDir = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
             FirefoxApi.ensureCoreRunning(dataDir)
 
             // Open Go core sign-in proxy
@@ -379,12 +415,8 @@ class FirefoxLoginActivity : Activity() {
                         signInId = id
                         when (step) {
                             "done" -> {
-                                runOnUiThread {
-                                    Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show()
-                                    signInCompleted = true
-                                    setResult(RESULT_OK)
-                                    finish()
-                                }
+                                runOnUiThread { Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show() }
+                                syncAndFinish()
                             }
                             else -> {
                                 // Could be working, need_email_code, etc.
@@ -396,12 +428,8 @@ class FirefoxLoginActivity : Activity() {
                             }
                         }
                     } else {
-                        runOnUiThread {
-                            Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show()
-                            signInCompleted = true
-                            setResult(RESULT_OK)
-                            finish()
-                        }
+                        runOnUiThread { Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show() }
+                        syncAndFinish()
                     }
                 } else if (attempt < maxRetries - 1) {
                     // Retry after a delay — give more time for confirmation code
@@ -458,12 +486,8 @@ class FirefoxLoginActivity : Activity() {
                     when (step) {
                         "done" -> {
                             pollTimer?.cancel()
-                            runOnUiThread {
-                                Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
-                                signInCompleted = true
-                                setResult(RESULT_OK)
-                                finish()
-                            }
+                            runOnUiThread { Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show() }
+                            syncAndFinish()
                         }
                         "failed", "cancelled" -> {
                             pollTimer?.cancel()
@@ -675,9 +699,10 @@ class FirefoxLoginActivity : Activity() {
 
             Thread {
                 // Ensure Go core is running
-                FirefoxApi.ensureCoreRunning(filesDir.absolutePath)
+                val dataDir2 = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
+                FirefoxApi.ensureCoreRunning(dataDir2)
                 // Re-read token after core start
-                FirefoxApi.refreshToken(filesDir.absolutePath)
+                FirefoxApi.refreshToken(dataDir2)
                 // Wait for core to be fully ready
                 Thread.sleep(1500)
                 runOnUiThread { statusText.text = "در حال ورود..." }
@@ -710,9 +735,7 @@ class FirefoxLoginActivity : Activity() {
                         when (step) {
                             "done" -> {
                                 Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
-                                signInCompleted = true
-                                setResult(RESULT_OK)
-                                finish()
+                                Thread { syncAndFinish() }.start()
                             }
                             "failed" -> {
                                 val err = result.optString("error", "خطای ورود")
@@ -769,9 +792,7 @@ class FirefoxLoginActivity : Activity() {
                         "done" -> {
                             pollTimer?.cancel()
                             Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
-                            signInCompleted = true
-                            setResult(RESULT_OK)
-                            finish()
+                            Thread { syncAndFinish() }.start()
                         }
                         "failed" -> {
                             pollTimer?.cancel()
@@ -840,9 +861,9 @@ class FirefoxLoginActivity : Activity() {
 
     override fun onDestroy() {
         pollTimer?.cancel()
-        // Only cancel sign-in if it was NOT successfully completed
         val id = signInId
-        if (id != null && !signInCompleted) {
+        if (!signInCompleted && id != null) {
+            // Only cancel sign-in if it was NOT successfully completed
             Thread { FirefoxApi.signInCancel(id) }.start()
         }
         webView?.destroy()
