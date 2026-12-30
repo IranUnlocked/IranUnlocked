@@ -139,12 +139,24 @@ class FirefoxVpnService : VpnService() {
                 coreStarted.set(true)
                 log("Core started, running=${mobile.Mobile.running()}")
 
-                // Debug: check if Go core overwrote accounts.json after start
+                // Debug: check Go core state after start
                 val accFileAfter = java.io.File(dataDir, "accounts.json")
-                if (accFileAfter.exists()) {
-                    log("accounts.json after core start: ${accFileAfter.length()} bytes, content=${accFileAfter.readText().take(200)}")
-                } else {
-                    log("⚠ accounts.json MISSING after core start!")
+                log("accounts.json after start: exists=${accFileAfter.exists()}, size=${if (accFileAfter.exists()) accFileAfter.length() else 0}")
+
+                // Check what accounts Go core has via API
+                try {
+                    Thread.sleep(500) // Give core a moment to initialize API
+                    val apiAccs = FirefoxApi.accounts()
+                    val apiArr = apiAccs?.optJSONArray("accounts")
+                    log("Go core API accounts after start: ${apiArr?.length() ?: 0}")
+                    if (apiArr != null) {
+                        for (i in 0 until apiArr.length()) {
+                            val a = apiArr.getJSONObject(i)
+                            log("  account[$i]: email=${a.optString("email","?")}, id=${a.optString("id","?").take(12)}...")
+                        }
+                    }
+                } catch (e: Exception) {
+                    log("Could not read API accounts: ${e.message}")
                 }
 
                 // 6. Wait for connection and set up VPN
@@ -224,27 +236,13 @@ class FirefoxVpnService : VpnService() {
             log("Failed to write config: ${e.message}")
         }
 
-        // Write Firefox accounts
-        try {
-            val accounts = store.firefoxAccounts()
-            val storeFile = java.io.File(filesDir, "firefox_accounts.json")
-            log("Store has ${accounts.size} Firefox accounts, store_file=${if (storeFile.exists()) "${storeFile.length()}b" else "MISSING"}")
-            if (accounts.isNotEmpty()) {
-                val arr = org.json.JSONArray()
-                accounts.forEach { acc ->
-                    arr.put(org.json.JSONObject().apply {
-                        put("email", acc.email)
-                        put("token", acc.token)
-                        put("enabled", acc.enabled)
-                        put("priority", acc.priority)
-                    })
-                }
-                java.io.File(dataDir, "accounts.json").writeText(arr.toString(2))
-                log("Wrote ${accounts.size} Firefox accounts")
-            }
-        } catch (e: Exception) {
-            log("Failed to write accounts: ${e.message}")
-        }
+        // Don't write accounts.json here — Go core manages its own accounts
+        // after browser sign-in. Writing our local tokens (which are sign-in IDs,
+        // not real session tokens) would override Go core's valid accounts.
+        val accFile = java.io.File(dataDir, "accounts.json")
+        log("accounts.json exists=${accFile.exists()}, size=${if (accFile.exists()) accFile.length() else 0}")
+        val accounts = store.firefoxAccounts()
+        log("Store has ${accounts.size} Firefox accounts (local reference only)")
     }
 
     /**

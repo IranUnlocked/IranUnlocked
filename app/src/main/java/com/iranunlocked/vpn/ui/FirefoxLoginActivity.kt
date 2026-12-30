@@ -117,7 +117,8 @@ class FirefoxLoginActivity : Activity() {
      */
     private fun trySyncFromApi() {
         try {
-            Thread.sleep(1500)
+            // Wait for Go core to fully register the account
+            Thread.sleep(2000)
             val result = FirefoxApi.accounts()
             dlog("trySyncFromApi: $result")
             val accounts = result?.optJSONArray("accounts")
@@ -133,13 +134,12 @@ class FirefoxLoginActivity : Activity() {
                         priority = acc.optInt("position", i)
                     ))
                 }
-                if (list.size > store.firefoxAccounts().size) {
-                    store.saveFirefoxAccounts(list)
-                    dlog("API sync found more accounts: ${list.size}")
-                }
+                // Always overwrite — API is the source of truth
+                store.saveFirefoxAccounts(list)
+                dlog("API sync saved ${list.size} accounts")
             }
         } catch (e: Exception) {
-            dlog("WARN: " + "API sync failed (account already saved directly): ${e.message}")
+            dlog("WARN: API sync failed: ${e.message}")
         }
     }
 
