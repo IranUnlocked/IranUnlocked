@@ -36,7 +36,7 @@ class FirefoxLoginActivity : Activity() {
         private fun dlog(msg: String) {
             val ts = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
             debugLog.add("$ts $msg")
-            dlog(msg)
+            Log.i(TAG, msg)
             // Keep last 200 lines
             while (debugLog.size > 200) debugLog.removeAt(0)
         }
@@ -181,9 +181,14 @@ class FirefoxLoginActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { gravity = Gravity.END }
             setOnClickListener {
-                val clip = android.content.ClipData.newPlainText("FirefoxLoginLog", debugLog.joinToString("\n"))
-                (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
-                Toast.makeText(ctx, "لاگ کپی شد (${debugLog.size} خط)", Toast.LENGTH_SHORT).show()
+                val logText = debugLog.takeLast(100).joinToString("\n")
+                try {
+                    val clip = android.content.ClipData.newPlainText("FirefoxLoginLog", logText)
+                    (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
+                    Toast.makeText(ctx, "لاگ کپی شد (${debugLog.size} خط)", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "لاگ خیلی بزرگ است", Toast.LENGTH_SHORT).show()
+                }
             }
         })
 
