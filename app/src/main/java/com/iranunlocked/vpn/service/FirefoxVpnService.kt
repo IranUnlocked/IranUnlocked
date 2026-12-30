@@ -149,8 +149,8 @@ class FirefoxVpnService : VpnService() {
                     val accDirFiles = accDir.listFiles()
                     log("accounts/ dir contents: ${accDirFiles?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
                     accDirFiles?.forEach { f ->
-                        if (f.isFile && f.length() < 2000) {
-                            log("accounts/${f.name}: ${f.readText().take(500)}")
+                        if (f.isFile) {
+                            log("accounts/${f.name}: ${f.readText().take(1500)}")
                         }
                     }
                 } else {
