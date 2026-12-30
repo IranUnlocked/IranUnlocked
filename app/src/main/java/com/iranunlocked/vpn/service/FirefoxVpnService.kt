@@ -329,14 +329,14 @@ class FirefoxVpnService : VpnService() {
                 ""
             }
             log("TUN config path: $tunConfigPath")
-            // Read Go core's generated YAML to check for auth
+            // Log Go core YAML summary (auth present?)
             if (tunConfigPath.isNotEmpty()) {
                 try {
-                    val yamlContent = java.io.File(tunConfigPath).readText()
-                    log("Go core YAML config:\n$yamlContent")
-                } catch (e: Exception) {
-                    log("Could not read YAML: ${e.message}")
-                }
+                    val yaml = java.io.File(tunConfigPath).readText()
+                    val hasAuth = yaml.contains("username:") && yaml.contains("password:")
+                    val portMatch = Regex("""port:\s*(\d+)""").find(yaml)?.groupValues?.get(1)
+                    log("Go core YAML: port=$portMatch, hasAuth=$hasAuth")
+                } catch (_: Exception) {}
             }
 
             // Get proxy address from Go core
@@ -383,9 +383,14 @@ class FirefoxVpnService : VpnService() {
             // Start tun2socks bridge: TUN → SOCKS5 → Go core
             // Uses hev-socks5-tunnel (native C) instead of XrayCore (libv2ray)
             // to avoid dual Go runtime conflict with Firefox's Go core.
-            val t2sConfig = com.iranunlocked.vpn.core.Tun2Socks.writeConfig(
-                cacheDir, host, port, mtu
-            )
+            // Use Go core's own YAML config (includes SOCKS5 auth) instead of writing our own
+            val t2sConfig = if (tunConfigPath.isNotEmpty() && java.io.File(tunConfigPath).exists()) {
+                log("Using Go core's YAML config (with auth): $tunConfigPath")
+                tunConfigPath
+            } else {
+                log("Go core YAML not available, writing own config (no auth)")
+                com.iranunlocked.vpn.core.Tun2Socks.writeConfig(cacheDir, host, port, mtu)
+            }
             com.iranunlocked.vpn.core.Tun2Socks.start(t2sConfig, tun!!.fd)
             log("Tun2Socks bridge started, isRunning=${com.iranunlocked.vpn.core.Tun2Socks.isRunning}")
 
