@@ -192,6 +192,7 @@ class FirefoxVpnService : VpnService() {
                     FirefoxApi.init(dataDir.absolutePath)
                     log("FirefoxApi initialized, token=${FirefoxApi.hasToken()}")
                     val apiAccs = FirefoxApi.accounts()
+                    log("Raw API response: $apiAccs")
                     val apiArr = apiAccs?.optJSONArray("accounts")
                     log("Go core API accounts after start: ${apiArr?.length() ?: 0}")
                     if (apiArr != null) {
