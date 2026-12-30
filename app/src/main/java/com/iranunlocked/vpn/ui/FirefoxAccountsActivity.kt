@@ -615,10 +615,17 @@ class FirefoxAccountsActivity : Activity() {
     }
 
     private fun showAddAccountWarning() {
+        val prefs = getSharedPreferences("firefox_prefs", Context.MODE_PRIVATE)
+        val warned = prefs.getBoolean("login_warning_shown", false)
+        if (warned) {
+            startActivityForResult(Intent(this, FirefoxLoginActivity::class.java), 1001)
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle("⚠️ هشدار")
             .setMessage("توصیه می‌شود از اکانت اصلی Mozilla/Firefox خود استفاده نکنید.\n\nاستفاده از این سرویس ممکن است منجر به مسدود شدن اکانت شما از سمت Firefox شود.\n\nلطفاً یک اکانت جدید و جداگانه بسازید.")
             .setPositiveButton("متوجه شدم، ادامه") { _, _ ->
+                prefs.edit().putBoolean("login_warning_shown", true).apply()
                 startActivityForResult(Intent(this, FirefoxLoginActivity::class.java), 1001)
             }
             .setNegativeButton("انصراف", null)
