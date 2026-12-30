@@ -139,37 +139,6 @@ class FirefoxVpnService : VpnService() {
                 coreStarted.set(true)
                 log("Core started, running=${mobile.Mobile.running()}")
 
-                // Get diagnostic info from Go core
-                try {
-                    val diag = mobile.Mobile.diagnostic()
-                    log("Core diagnostic: ${diag.toString().take(500)}")
-                } catch (e: Exception) {
-                    log("diagnostic() failed: ${e.message}")
-                }
-
-                // Explicitly call connect() — start(dir,true) may not be enough
-                try {
-                    mobile.Mobile.connect()
-                    log("Explicit connect() called, isOn=${mobile.Mobile.isOn()}")
-                } catch (e: Exception) {
-                    log("connect() failed: ${e.message}")
-                }
-
-                // Init API and check accounts
-                try {
-                    val tokenFile = java.io.File(dataDir, "local-api.token")
-                    for (wait in 1..20) {
-                        if (tokenFile.exists() && tokenFile.length() > 0) break
-                        Thread.sleep(500)
-                    }
-                    FirefoxApi.init(dataDir.absolutePath)
-                    val apiAccs = FirefoxApi.accounts()
-                    val apiArr = apiAccs?.optJSONArray("accounts")
-                    log("API accounts: ${apiArr?.length() ?: 0}, raw: $apiAccs")
-                } catch (e: Exception) {
-                    log("API accounts check failed: ${e.message}")
-                }
-
                 // 6. Wait for connection and set up VPN
                 waitForConnectionAndSetupVpn(store)
 
@@ -287,19 +256,9 @@ class FirefoxVpnService : VpnService() {
 
             try {
                 if (mobile.Mobile.running() && mobile.Mobile.isOn()) {
-                    // Check if core actually has a working tunnel (not just fake-connected)
-                    val diag = try { mobile.Mobile.diagnostic() } catch (_: Exception) { false }
-                    if (diag == true) {
-                        log("Core diagnostic OK — establishing VPN")
-                        establishVpn(store)
-                        return
-                    } else {
-                        val elapsed = (System.currentTimeMillis() - start) / 1000
-                        log("Core running+isOn but diagnostic=false (${elapsed}s elapsed), waiting...")
-                        VpnState.setDetail("Authenticating...")
-                        Thread.sleep(1000)
-                        continue
-                    }
+                    // Core reports ready — set up VPN with Go core's own YAML config
+                    establishVpn(store)
+                    return
                 }
             } catch (e: Exception) {
                 log("Status check error: ${e.message}")
