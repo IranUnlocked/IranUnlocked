@@ -287,9 +287,19 @@ class FirefoxVpnService : VpnService() {
 
             try {
                 if (mobile.Mobile.running() && mobile.Mobile.isOn()) {
-                    // Core is connected, set up VPN TUN interface
-                    establishVpn(store)
-                    return
+                    // Check if core actually has a working tunnel (not just fake-connected)
+                    val diag = try { mobile.Mobile.diagnostic() } catch (_: Exception) { false }
+                    if (diag == true) {
+                        log("Core diagnostic OK — establishing VPN")
+                        establishVpn(store)
+                        return
+                    } else {
+                        val elapsed = (System.currentTimeMillis() - start) / 1000
+                        log("Core running+isOn but diagnostic=false (${elapsed}s elapsed), waiting...")
+                        VpnState.setDetail("Authenticating...")
+                        Thread.sleep(1000)
+                        continue
+                    }
                 }
             } catch (e: Exception) {
                 log("Status check error: ${e.message}")
