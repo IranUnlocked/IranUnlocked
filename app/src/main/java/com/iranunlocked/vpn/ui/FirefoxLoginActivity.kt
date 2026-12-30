@@ -68,6 +68,7 @@ class FirefoxLoginActivity : Activity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var rootContainer: LinearLayout
     private var sessionCaptured = false
+    private var signInCompleted = false
     private var proxyOpen = false
     private var proxySet = false
     private val ctx get() = this as android.content.Context
@@ -380,6 +381,7 @@ class FirefoxLoginActivity : Activity() {
                             "done" -> {
                                 runOnUiThread {
                                     Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show()
+                                    signInCompleted = true
                                     setResult(RESULT_OK)
                                     finish()
                                 }
@@ -396,6 +398,7 @@ class FirefoxLoginActivity : Activity() {
                     } else {
                         runOnUiThread {
                             Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show()
+                            signInCompleted = true
                             setResult(RESULT_OK)
                             finish()
                         }
@@ -457,6 +460,7 @@ class FirefoxLoginActivity : Activity() {
                             pollTimer?.cancel()
                             runOnUiThread {
                                 Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
+                                signInCompleted = true
                                 setResult(RESULT_OK)
                                 finish()
                             }
@@ -706,6 +710,7 @@ class FirefoxLoginActivity : Activity() {
                         when (step) {
                             "done" -> {
                                 Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
+                                signInCompleted = true
                                 setResult(RESULT_OK)
                                 finish()
                             }
@@ -737,83 +742,91 @@ class FirefoxLoginActivity : Activity() {
     }
 
     private fun checkSignInState(id: String, challengeCard: View, verifyBtn: View, challengeStatus: TextView) {
-        Thread {
-            // Give Go core enough time to process the sign-in attempt
-            Thread.sleep(2000)
-            var state = FirefoxApi.signInGet(id)
-            // If still "working", wait a bit more before checking again
-            if (state?.optString("step") == "working") {
-                Thread.sleep(3000)
-                state = FirefoxApi.signInGet(id)
-            }
-            runOnUiThread {
-                if (state == null) {
-                    statusText.text = "خطا در دریافت وضعیت"
-                    statusText.setTextColor(Color.RED)
-                    return@runOnUiThread
-                }
-                val step = state.optString("step", "")
-                when (step) {
-                    "done" -> {
-                        Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
-                        setResult(RESULT_OK)
-                        finish()
-                    }
-                    "failed" -> {
-                        val err = state.optString("error", "خطای ورود")
-                        val errCode = state.optString("error_code", "")
-                        statusText.text = when (errCode) {
-                            "wrong_password" -> "رمز عبور اشتباه است"
-                            "no_account" -> "حسابی با این ایمیل یافت نشد"
-                            "too_many_attempts" -> "تلاش‌های زیاد — کمی صبر کنید"
-                            "network" -> "خطای شبکه — اتصال اینترنت را بررسی کنید"
-                            "dns" -> "خطای DNS — سرور DNS تنظیمات کار نمی‌کند"
-                            else -> "خطا: $err"
-                        }
+        // Start polling immediately — Go core may need time to process
+        statusText.text = "در حال ورود..."
+        progressBar.visibility = View.VISIBLE
+
+        pollCount = 0
+        pollTimer?.cancel()
+        pollTimer = java.util.Timer()
+        pollTimer?.schedule(object : java.util.TimerTask() {
+            override fun run() {
+                pollCount++
+                // Give up after 5 minutes (100 polls × 3s)
+                if (pollCount > 100) {
+                    pollTimer?.cancel()
+                    runOnUiThread {
+                        statusText.text = "زمان انتظار تمام شد — دوباره تلاش کنید"
                         statusText.setTextColor(Color.RED)
                         progressBar.visibility = View.GONE
                     }
-                    "need_email_code" -> {
-                        val email = state.optString("email", "")
-                        statusText.text = if (email.isNotEmpty()) "کد تأیید به $email ارسال شد"
-                            else "کد تأیید به ایمیل شما ارسال شد"
-                        statusText.setTextColor(t.primaryColor(ctx))
-                        challengeCard.visibility = View.VISIBLE
-                        verifyBtn.visibility = View.VISIBLE
-                        challengeStatus.visibility = View.GONE
-                    }
-                    "need_totp" -> {
-                        statusText.text = "کد احراز هویت دو مرحله‌ای را وارد کنید"
-                        statusText.setTextColor(t.primaryColor(ctx))
-                        challengeCard.visibility = View.VISIBLE
-                        verifyBtn.visibility = View.VISIBLE
-                        challengeStatus.visibility = View.GONE
-                    }
-                    "need_unblock_code" -> {
-                        statusText.text = "کد رفع مسدودی به ایمیل شما ارسال شد"
-                        statusText.setTextColor(t.primaryColor(ctx))
-                        challengeCard.visibility = View.VISIBLE
-                        verifyBtn.visibility = View.VISIBLE
-                        challengeStatus.visibility = View.GONE
-                    }
-                    "working" -> {
-                        statusText.text = "در حال ورود..."
-                        progressBar.visibility = View.VISIBLE
-                        // Keep polling
-                        startPolling(id)
-                    }
-                    else -> {
-                        val msg = state.optString("message", "")
-                        if (msg.isNotEmpty()) {
-                            statusText.text = msg
-                        } else {
-                            statusText.text = "در حال ورود..."
-                            startPolling(id)
+                    return
+                }
+                val state = FirefoxApi.signInGet(id) ?: return
+                val step = state.optString("step", "")
+                runOnUiThread {
+                    when (step) {
+                        "done" -> {
+                            pollTimer?.cancel()
+                            Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
+                            signInCompleted = true
+                            setResult(RESULT_OK)
+                            finish()
                         }
+                        "failed" -> {
+                            pollTimer?.cancel()
+                            val err = state.optString("error", "خطای ورود")
+                            val errCode = state.optString("error_code", "")
+                            statusText.text = when (errCode) {
+                                "wrong_password" -> "رمز عبور اشتباه است"
+                                "no_account" -> "حسابی با این ایمیل یافت نشد"
+                                "too_many_attempts" -> "تلاش‌های زیاد — کمی صبر کنید"
+                                "network" -> "خطای شبکه — اتصال اینترنت را بررسی کنید"
+                                "dns" -> "خطای DNS — سرور DNS تنظیمات کار نمی‌کند"
+                                else -> "خطا: $err"
+                            }
+                            statusText.setTextColor(Color.RED)
+                            progressBar.visibility = View.GONE
+                        }
+                        "need_email_code" -> {
+                            pollTimer?.cancel()
+                            val email = state.optString("email", "")
+                            statusText.text = if (email.isNotEmpty()) "کد تأیید به $email ارسال شد"
+                                else "کد تأیید به ایمیل شما ارسال شد"
+                            statusText.setTextColor(t.primaryColor(ctx))
+                            progressBar.visibility = View.GONE
+                            challengeCard.visibility = View.VISIBLE
+                            verifyBtn.visibility = View.VISIBLE
+                            challengeStatus.visibility = View.GONE
+                        }
+                        "need_totp" -> {
+                            pollTimer?.cancel()
+                            statusText.text = "کد احراز هویت دو مرحله‌ای را وارد کنید"
+                            statusText.setTextColor(t.primaryColor(ctx))
+                            progressBar.visibility = View.GONE
+                            challengeCard.visibility = View.VISIBLE
+                            verifyBtn.visibility = View.VISIBLE
+                            challengeStatus.visibility = View.GONE
+                        }
+                        "need_unblock_code" -> {
+                            pollTimer?.cancel()
+                            statusText.text = "کد رفع مسدودی به ایمیل شما ارسال شد"
+                            statusText.setTextColor(t.primaryColor(ctx))
+                            progressBar.visibility = View.GONE
+                            challengeCard.visibility = View.VISIBLE
+                            verifyBtn.visibility = View.VISIBLE
+                            challengeStatus.visibility = View.GONE
+                        }
+                        "working" -> {
+                            if (pollCount % 5 == 0) {
+                                statusText.text = "در حال پردازش..."
+                            }
+                        }
+                        // For other states, keep polling
                     }
                 }
             }
-        }.start()
+        }, 2000, 3000)
     }
 
     override fun onBackPressed() {
@@ -827,8 +840,9 @@ class FirefoxLoginActivity : Activity() {
 
     override fun onDestroy() {
         pollTimer?.cancel()
+        // Only cancel sign-in if it was NOT successfully completed
         val id = signInId
-        if (id != null) {
+        if (id != null && !signInCompleted) {
             Thread { FirefoxApi.signInCancel(id) }.start()
         }
         webView?.destroy()
