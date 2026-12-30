@@ -69,8 +69,6 @@ class FirefoxLoginActivity : Activity() {
     private lateinit var rootContainer: LinearLayout
     private var sessionCaptured = false
     private var signInCompleted = false
-    private var proxyOpen = false
-    private var proxySet = false
     private val ctx get() = this as android.content.Context
     private val t get() = FirefoxTheme
 
@@ -243,62 +241,16 @@ class FirefoxLoginActivity : Activity() {
         statusText.text = "در حال راه‌اندازی هسته..."
 
         Thread {
-            // Ensure Go core is running for the sign-in proxy
+            // Ensure Go core is running (dashboard only — no tunnel needed for sign-in)
             val dataDir = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
             FirefoxApi.ensureCoreRunning(dataDir)
-
-            // Open Go core sign-in proxy
-            val proxyResult = FirefoxApi.signInProxyOpen()
-            val proxyAddr = proxyResult?.optString("address", "") ?: ""
-            val coreRunning = try { mobile.Mobile.running() } catch (_: Exception) { false }
-            Log.i(TAG, "Core running=$coreRunning, proxyAddr=$proxyAddr")
+            Log.i(TAG, "Core ready for browser sign-in, loading WebView directly (no proxy — Firefox servers not filtered)")
             runOnUiThread {
-                if (proxyAddr.isNotEmpty()) {
-                    proxyOpen = true
-                    statusText.text = "در حال اتصال به پروکسی..."
-                    setWebViewProxy(proxyAddr) { success ->
-                        proxySet = success
-                        Log.i(TAG, "Proxy set=$success addr=$proxyAddr")
-                        loadWebView()
-                    }
-                } else {
-                    Log.w(TAG, "No sign-in proxy available, loading directly")
-                    // Load directly — works if VPN is already on
-                    loadWebView()
-                }
+                // Load WebView directly — Firefox/Mozilla servers are NOT filtered,
+                // no proxy needed. The proxy was causing SSL errors and unreliability.
+                loadWebView()
             }
         }.start()
-    }
-
-    private fun setWebViewProxy(address: String, callback: (Boolean) -> Unit) {
-        try {
-            if (androidx.webkit.WebViewFeature.isFeatureSupported(
-                    androidx.webkit.WebViewFeature.PROXY_OVERRIDE)) {
-                val proxies = androidx.webkit.ProxyController.getInstance()
-                val config = androidx.webkit.ProxyConfig.Builder()
-                    .addProxyRule(address)
-                    .build()
-                proxies.setProxyOverride(config, { it.run() }) {
-                    callback(true)
-                }
-            } else {
-                callback(false)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "ProxyController not available: $e")
-            callback(false)
-        }
-    }
-
-    private fun clearWebViewProxy() {
-        try {
-            if (proxySet && androidx.webkit.WebViewFeature.isFeatureSupported(
-                    androidx.webkit.WebViewFeature.PROXY_OVERRIDE)) {
-                androidx.webkit.ProxyController.getInstance()
-                    .clearProxyOverride({ it.run() }) {}
-            }
-        } catch (_: Exception) {}
-        proxySet = false
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
@@ -371,14 +323,9 @@ class FirefoxLoginActivity : Activity() {
                 override fun onReceivedSslError(view: WebView?, handler: android.webkit.SslErrorHandler?,
                                                  error: android.net.http.SslError?) {
                     Log.w(TAG, "SSL error: ${error?.primaryError} url=${error?.url}")
-                    // If using sign-in proxy, the cert may be local — proceed
-                    if (proxySet) {
-                        handler?.proceed()
-                    } else {
-                        super.onReceivedSslError(view, handler, error)
-                        statusText.text = "خطای SSL — اتصال امن برقرار نشد"
-                        statusText.setTextColor(Color.RED)
-                    }
+                    super.onReceivedSslError(view, handler, error)
+                    statusText.text = "خطای SSL — اتصال امن برقرار نشد"
+                    statusText.setTextColor(Color.RED)
                 }
             }
 
@@ -922,10 +869,6 @@ class FirefoxLoginActivity : Activity() {
             Thread { FirefoxApi.signInCancel(id) }.start()
         }
         webView?.destroy()
-        clearWebViewProxy()
-        if (proxyOpen) {
-            Thread { FirefoxApi.signInProxyClose() }.start()
-        }
         super.onDestroy()
     }
 }
