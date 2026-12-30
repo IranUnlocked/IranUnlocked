@@ -104,6 +104,9 @@ class FirefoxServersActivity : Activity() {
                 }
 
                 renderLocations()
+
+                // Auto-ping on first load
+                runPing()
             }
         }.start()
     }
