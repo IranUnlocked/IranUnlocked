@@ -305,7 +305,18 @@ class FirefoxLoginActivity : Activity() {
                     super.onPageFinished(view, url)
                     progressBar.visibility = View.GONE
                     statusText.text = "ایمیل و رمز عبور فایرفاکس خود را وارد کنید (نه Google)"
+                    // Re-inject hook — SPA navigation may have reset the page context
                     view?.evaluateJavascript(HOOK_JS, null)
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url?.toString() ?: ""
+                    Log.d(TAG, "WebView navigating: $url")
+                    // Stay in WebView for Firefox account URLs
+                    if (url.contains("firefox.com") || url.contains("mozilla.com") || url.contains("accounts.firefox")) {
+                        return false
+                    }
+                    return super.shouldOverrideUrlLoading(view, request)
                 }
 
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?,
@@ -335,13 +346,23 @@ class FirefoxLoginActivity : Activity() {
         rootContainer.addView(webView)
     }
 
+    // Store pending login data for unverified accounts — wait for fxaccounts:verified
+    private var pendingLoginEmail: String? = null
+    private var pendingLoginToken: String? = null
+
     private fun handleWebChannel(id: String, messageId: Any?, command: String, data: JSONObject?) {
-        Log.i(TAG, "handleWebChannel: cmd=$command data=$data")
+        Log.i(TAG, "handleWebChannel: cmd=$command data=${data?.toString()?.take(200)}")
         when (command) {
             "fxaccounts:fxa_status" -> {
-                // Reply: no signed-in user, with empty capabilities (like Arman)
+                // Reply with proper capabilities so FxA sends login events
+                val caps = JSONObject().apply {
+                    put("choose_what_to_sync", false)
+                    put("multiService", true)
+                    put("pairing", false)
+                    put("engines", JSONArray())
+                }
                 val reply = JSONObject().apply {
-                    put("capabilities", JSONObject())
+                    put("capabilities", caps)
                     put("signedInUser", JSONObject.NULL)
                 }
                 replyWebChannel(id, messageId, command, reply)
@@ -352,14 +373,44 @@ class FirefoxLoginActivity : Activity() {
             "fxaccounts:login", "fxaccounts:oauth_login" -> {
                 val email = data?.optString("email", "") ?: ""
                 val sessionToken = data?.optString("sessionToken", "") ?: ""
-                Log.i(TAG, "FxA login: email=$email token=${sessionToken.take(8)}...")
-                if (sessionToken.isNotEmpty() && !sessionCaptured) {
+                val verified = data?.optBoolean("verified", false) ?: false
+                Log.i(TAG, "FxA login: email=$email verified=$verified token=${sessionToken.take(8)}...")
+                if (sessionToken.isEmpty()) return
+
+                if (verified) {
+                    // Account already verified — proceed immediately
+                    if (!sessionCaptured) {
+                        sessionCaptured = true
+                        runOnUiThread { onSessionCaptured(email, sessionToken, 0) }
+                    }
+                } else {
+                    // Account NOT verified — save data, wait for verification
+                    pendingLoginEmail = email
+                    pendingLoginToken = sessionToken
+                    runOnUiThread {
+                        statusText.text = "کد تأیید به ایمیل ارسال شد — لطفاً ایمیل خود را بررسی کنید"
+                        statusText.setTextColor(t.primaryColor(ctx))
+                    }
+                    Log.i(TAG, "Account unverified, waiting for fxaccounts:verified...")
+                }
+            }
+            "fxaccounts:verified" -> {
+                // User verified their email — now complete login
+                Log.i(TAG, "FxA account verified!")
+                val email = pendingLoginEmail ?: data?.optString("email", "") ?: ""
+                val token = pendingLoginToken ?: ""
+                if (token.isNotEmpty() && !sessionCaptured) {
                     sessionCaptured = true
-                    runOnUiThread { onSessionCaptured(email, sessionToken, 0) }
+                    runOnUiThread { onSessionCaptured(email, token, 0) }
+                } else if (token.isEmpty()) {
+                    Log.w(TAG, "Verified but no pending token — login may already be captured")
                 }
             }
             "fxaccounts:loaded" -> {
                 Log.i(TAG, "FxA page loaded")
+            }
+            "fxaccounts:change_password", "fxaccounts:delete_account" -> {
+                Log.i(TAG, "FxA event: $command (ignored)")
             }
             else -> Log.d(TAG, "Unhandled WebChannel command: $command")
         }
