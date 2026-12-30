@@ -115,6 +115,14 @@ object FirefoxApi {
         return baseUrl
     }
 
+    /** Check if Go core API is reachable (dashboard running). */
+    fun isAvailable(): Boolean {
+        return try {
+            val addr = mobile.Mobile.dashboardAddress()
+            addr.isNotEmpty()
+        } catch (_: Exception) { false }
+    }
+
     /** Check if API token is available. */
     fun hasToken(): Boolean = token.isNotEmpty()
 

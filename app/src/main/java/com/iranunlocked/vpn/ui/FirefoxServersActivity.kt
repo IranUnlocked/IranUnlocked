@@ -114,8 +114,8 @@ class FirefoxServersActivity : Activity() {
 
                 renderLocations()
 
-                // Auto-ping on first load
-                runPing()
+                // Auto-ping only when core is running (API available)
+                if (FirefoxApi.isAvailable()) runPing()
             }
         }.start()
     }
@@ -417,12 +417,18 @@ class FirefoxServersActivity : Activity() {
         progressBar.visibility = View.VISIBLE
 
         Thread {
-            val result = FirefoxApi.setLocation(code)
+            val result = if (FirefoxApi.isAvailable()) FirefoxApi.setLocation(code) else null
             runOnUiThread {
                 progressBar.visibility = View.GONE
                 if (result != null && result.optInt("_status") in 200..299) {
                     store.firefoxRoutingCountry = code
                     Toast.makeText(this, "✓ سرور تغییر کرد", Toast.LENGTH_SHORT).show()
+                    setResult(RESULT_OK)
+                    finish()
+                } else if (result == null) {
+                    // Core not running — save locally, will apply on next connect
+                    store.firefoxRoutingCountry = code
+                    Toast.makeText(this, "✓ سرور ذخیره شد (اعمال در اتصال بعدی)", Toast.LENGTH_SHORT).show()
                     setResult(RESULT_OK)
                     finish()
                 } else {
