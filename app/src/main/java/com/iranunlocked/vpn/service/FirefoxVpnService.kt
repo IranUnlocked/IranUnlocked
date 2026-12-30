@@ -329,6 +329,15 @@ class FirefoxVpnService : VpnService() {
                 ""
             }
             log("TUN config path: $tunConfigPath")
+            // Read Go core's generated YAML to check for auth
+            if (tunConfigPath.isNotEmpty()) {
+                try {
+                    val yamlContent = java.io.File(tunConfigPath).readText()
+                    log("Go core YAML config:\n$yamlContent")
+                } catch (e: Exception) {
+                    log("Could not read YAML: ${e.message}")
+                }
+            }
 
             // Get proxy address from Go core
             val coreProxy = try { mobile.Mobile.proxyAddress() } catch (_: Exception) { "" }
