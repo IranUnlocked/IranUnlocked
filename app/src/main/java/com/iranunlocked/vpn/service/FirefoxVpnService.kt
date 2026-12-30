@@ -142,7 +142,7 @@ class FirefoxVpnService : VpnService() {
                 // Get diagnostic info from Go core
                 try {
                     val diag = mobile.Mobile.diagnostic()
-                    log("Core diagnostic: ${diag.take(500)}")
+                    log("Core diagnostic: ${diag.toString().take(500)}")
                 } catch (e: Exception) {
                     log("diagnostic() failed: ${e.message}")
                 }
