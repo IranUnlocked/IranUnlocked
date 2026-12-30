@@ -149,12 +149,23 @@ class FirefoxVpnService : VpnService() {
                     val accDirFiles = accDir.listFiles()
                     log("accounts/ dir contents: ${accDirFiles?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
                     accDirFiles?.forEach { f ->
-                        if (f.isFile) {
+                        log("accounts/${f.name}: isFile=${f.isFile}, isDir=${f.isDirectory}, size=${f.length()}")
+                        if (f.isDirectory) {
+                            val subFiles = f.listFiles()
+                            log("accounts/${f.name}/ subdir contents: ${subFiles?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
+                            subFiles?.forEach { sf ->
+                                try {
+                                    val bytes = sf.readBytes()
+                                    log("accounts/${f.name}/${sf.name}: ${String(bytes, Charsets.UTF_8).take(800)}")
+                                } catch (e: Exception) {
+                                    log("accounts/${f.name}/${sf.name}: READ ERROR: ${e.message}")
+                                }
+                            }
+                        } else if (f.isFile) {
                             try {
                                 val bytes = f.readBytes()
-                                log("accounts/${f.name}: size=${bytes.size}, hex_head=${bytes.take(64).joinToString("") { "%02x".format(it) }}")
-                                val text = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "(not UTF-8)" }
-                                log("accounts/${f.name} text: ${text.take(1500)}")
+                                log("accounts/${f.name}: hex=${bytes.take(64).joinToString("") { "%02x".format(it) }}")
+                                log("accounts/${f.name} text: ${String(bytes, Charsets.UTF_8).take(800)}")
                             } catch (e: Exception) {
                                 log("accounts/${f.name}: READ ERROR: ${e.message}")
                             }
