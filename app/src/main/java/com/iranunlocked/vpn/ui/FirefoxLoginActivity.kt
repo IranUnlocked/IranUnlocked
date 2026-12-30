@@ -791,11 +791,11 @@ class FirefoxLoginActivity : Activity() {
 
                     if (status in 200..299 && id.isNotEmpty()) {
                         signInId = id
-                        // Save account immediately — don't depend on API sync
-                        Thread { saveAccountDirect(email, id) }.start()
                         // Check the step immediately from the response
                         when (step) {
                             "done" -> {
+                                // Save account only when login is complete
+                                Thread { saveAccountDirect(email, id) }.start()
                                 Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
                                 Thread { syncAndFinish() }.start()
                             }
@@ -854,8 +854,9 @@ class FirefoxLoginActivity : Activity() {
                     when (step) {
                         "done" -> {
                             pollTimer?.cancel()
+                            val doneEmail = state.optString("email", "")
+                            Thread { saveAccountDirect(doneEmail, id); syncAndFinish() }.start()
                             Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show()
-                            Thread { syncAndFinish() }.start()
                         }
                         "failed" -> {
                             pollTimer?.cancel()
@@ -909,9 +910,30 @@ class FirefoxLoginActivity : Activity() {
                         else -> {
                             // Unknown step — might be captcha or other challenge
                             dlog("Unknown sign-in step: '$step', full state: $state")
-                            // If it looks like a challenge, show the input
-                            if (step.contains("captcha", true) || step.contains("challenge", true)
-                                || step.contains("verify", true) || step.contains("code", true)) {
+                            if (step.contains("captcha", true)) {
+                                // CAPTCHA can't be shown via API — switch to browser method
+                                pollTimer?.cancel()
+                                progressBar.visibility = View.GONE
+                                statusText.text = "کپچا نیاز است — در حال باز کردن مرورگر..."
+                                statusText.setTextColor(t.primaryColor(ctx))
+                                // Cancel this sign-in and switch to browser
+                                Thread { FirefoxApi.signInCancel(id) }.start()
+                                // Auto-switch to browser method after a moment
+                                rootContainer.postDelayed({
+                                    // Remove email form views
+                                    val count = rootContainer.childCount
+                                    val toRemove = mutableListOf<View>()
+                                    for (i in 0 until count) {
+                                        val v = rootContainer.getChildAt(i)
+                                        if (v != progressBar && v != statusText && v !is FrameLayout) {
+                                            // Keep topbar (first child) and status/progress
+                                            if (i > 2) toRemove.add(v)
+                                        }
+                                    }
+                                    toRemove.forEach { rootContainer.removeView(it) }
+                                    startBrowserSignIn()
+                                }, 1500)
+                            } else if (step.contains("verify", true) || step.contains("code", true)) {
                                 pollTimer?.cancel()
                                 val msg = state.optString("message", state.optString("prompt", "کد چالش را وارد کنید"))
                                 statusText.text = msg
