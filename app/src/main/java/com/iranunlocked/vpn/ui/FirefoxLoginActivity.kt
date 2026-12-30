@@ -31,6 +31,16 @@ class FirefoxLoginActivity : Activity() {
     companion object {
         private const val TAG = "FirefoxLogin"
 
+        // In-app debug log buffer (no adb needed)
+        private val debugLog = mutableListOf<String>()
+        private fun dlog(msg: String) {
+            val ts = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+            debugLog.add("$ts $msg")
+            dlog(msg)
+            // Keep last 200 lines
+            while (debugLog.size > 200) debugLog.removeAt(0)
+        }
+
         private fun loginUrl(email: String): String {
             val base = "https://accounts.firefox.com/?context=fx_desktop_v3&service=sync&action=email"
             return if (email.isNotEmpty()) "$base&email=${java.net.URLEncoder.encode(email, "UTF-8")}" else base
@@ -96,9 +106,9 @@ class FirefoxLoginActivity : Activity() {
             )
             if (idx >= 0) existing[idx] = acc else existing.add(acc)
             store.saveFirefoxAccounts(existing)
-            Log.i(TAG, "Saved account directly: $email (total=${existing.size})")
+            dlog("Saved account directly: $email (total=${existing.size})")
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to save account directly: ${e.message}")
+            dlog("WARN: " + "Failed to save account directly: ${e.message}")
         }
     }
 
@@ -109,7 +119,7 @@ class FirefoxLoginActivity : Activity() {
         try {
             Thread.sleep(1500)
             val result = FirefoxApi.accounts()
-            Log.i(TAG, "trySyncFromApi: $result")
+            dlog("trySyncFromApi: $result")
             val accounts = result?.optJSONArray("accounts")
             if (accounts != null && accounts.length() > 0) {
                 val store = com.iranunlocked.vpn.data.Store.get(this)
@@ -125,11 +135,11 @@ class FirefoxLoginActivity : Activity() {
                 }
                 if (list.size > store.firefoxAccounts().size) {
                     store.saveFirefoxAccounts(list)
-                    Log.i(TAG, "API sync found more accounts: ${list.size}")
+                    dlog("API sync found more accounts: ${list.size}")
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "API sync failed (account already saved directly): ${e.message}")
+            dlog("WARN: " + "API sync failed (account already saved directly): ${e.message}")
         }
     }
 
@@ -159,6 +169,23 @@ class FirefoxLoginActivity : Activity() {
         val root = t.rootLayout(ctx)
         rootContainer = root
         root.addView(t.topBar(this, "ورود به فایرفاکس"))
+
+        // Debug log copy button
+        root.addView(Button(ctx).apply {
+            text = "📋 کپی لاگ"
+            textSize = 11f
+            setTextColor(t.textSecondary(ctx))
+            background = null
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.END }
+            setOnClickListener {
+                val clip = android.content.ClipData.newPlainText("FirefoxLoginLog", debugLog.joinToString("\n"))
+                (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
+                Toast.makeText(ctx, "لاگ کپی شد (${debugLog.size} خط)", Toast.LENGTH_SHORT).show()
+            }
+        })
 
         // ---- Progress bar
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -244,7 +271,7 @@ class FirefoxLoginActivity : Activity() {
             // Ensure Go core is running (dashboard only — no tunnel needed for sign-in)
             val dataDir = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
             FirefoxApi.ensureCoreRunning(dataDir)
-            Log.i(TAG, "Core ready for browser sign-in, loading WebView directly (no proxy — Firefox servers not filtered)")
+            dlog("Core ready for browser sign-in, loading WebView directly (no proxy — Firefox servers not filtered)")
             runOnUiThread {
                 // Load WebView directly — Firefox/Mozilla servers are NOT filtered,
                 // no proxy needed. The proxy was causing SSL errors and unreliability.
@@ -286,10 +313,10 @@ class FirefoxLoginActivity : Activity() {
                         val command = message.optString("command", "")
                         val messageId = message.opt("messageId")
                         val data = message.optJSONObject("data")
-                        Log.i(TAG, "WebChannel: cmd=$command id=$id")
+                        dlog("WebChannel: cmd=$command id=$id")
                         handleWebChannel(id, messageId, command, data)
                     } catch (e: Exception) {
-                        Log.w(TAG, "WebChannel parse error: ${e.message}")
+                        dlog("WARN: " + "WebChannel parse error: ${e.message}")
                     }
                 }
             }, "__iuFxa")
@@ -311,7 +338,7 @@ class FirefoxLoginActivity : Activity() {
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val url = request?.url?.toString() ?: ""
-                    Log.d(TAG, "WebView navigating: $url")
+                    dlog("WebView navigating: $url")
                     // Stay in WebView for Firefox account URLs
                     if (url.contains("firefox.com") || url.contains("mozilla.com") || url.contains("accounts.firefox")) {
                         return false
@@ -325,7 +352,7 @@ class FirefoxLoginActivity : Activity() {
                     if (request?.isForMainFrame == true) {
                         val desc = error?.description ?: "unknown"
                         val code = error?.errorCode ?: -1
-                        Log.e(TAG, "WebView error: code=$code desc=$desc url=${request.url}")
+                        dlog("ERR: " + "WebView error: code=$code desc=$desc url=${request.url}")
                         statusText.text = "خطا در بارگذاری: $desc"
                         statusText.setTextColor(Color.RED)
                     }
@@ -333,7 +360,7 @@ class FirefoxLoginActivity : Activity() {
 
                 override fun onReceivedSslError(view: WebView?, handler: android.webkit.SslErrorHandler?,
                                                  error: android.net.http.SslError?) {
-                    Log.w(TAG, "SSL error: ${error?.primaryError} url=${error?.url}")
+                    dlog("WARN: " + "SSL error: ${error?.primaryError} url=${error?.url}")
                     super.onReceivedSslError(view, handler, error)
                     statusText.text = "خطای SSL — اتصال امن برقرار نشد"
                     statusText.setTextColor(Color.RED)
@@ -351,7 +378,7 @@ class FirefoxLoginActivity : Activity() {
     private var pendingLoginToken: String? = null
 
     private fun handleWebChannel(id: String, messageId: Any?, command: String, data: JSONObject?) {
-        Log.i(TAG, "handleWebChannel: cmd=$command data=${data?.toString()?.take(200)}")
+        dlog("handleWebChannel: cmd=$command data=${data?.toString()?.take(200)}")
         when (command) {
             "fxaccounts:fxa_status" -> {
                 // Reply with proper capabilities so FxA sends login events
@@ -374,7 +401,7 @@ class FirefoxLoginActivity : Activity() {
                 val email = data?.optString("email", "") ?: ""
                 val sessionToken = data?.optString("sessionToken", "") ?: ""
                 val verified = data?.optBoolean("verified", false) ?: false
-                Log.i(TAG, "FxA login: email=$email verified=$verified token=${sessionToken.take(8)}...")
+                dlog("FxA login: email=$email verified=$verified token=${sessionToken.take(8)}...")
                 if (sessionToken.isEmpty()) return
 
                 if (verified) {
@@ -391,28 +418,28 @@ class FirefoxLoginActivity : Activity() {
                         statusText.text = "کد تأیید به ایمیل ارسال شد — لطفاً ایمیل خود را بررسی کنید"
                         statusText.setTextColor(t.primaryColor(ctx))
                     }
-                    Log.i(TAG, "Account unverified, waiting for fxaccounts:verified...")
+                    dlog("Account unverified, waiting for fxaccounts:verified...")
                 }
             }
             "fxaccounts:verified" -> {
                 // User verified their email — now complete login
-                Log.i(TAG, "FxA account verified!")
+                dlog("FxA account verified!")
                 val email = pendingLoginEmail ?: data?.optString("email", "") ?: ""
                 val token = pendingLoginToken ?: ""
                 if (token.isNotEmpty() && !sessionCaptured) {
                     sessionCaptured = true
                     runOnUiThread { onSessionCaptured(email, token, 0) }
                 } else if (token.isEmpty()) {
-                    Log.w(TAG, "Verified but no pending token — login may already be captured")
+                    dlog("WARN: " + "Verified but no pending token — login may already be captured")
                 }
             }
             "fxaccounts:loaded" -> {
-                Log.i(TAG, "FxA page loaded")
+                dlog("FxA page loaded")
             }
             "fxaccounts:change_password", "fxaccounts:delete_account" -> {
-                Log.i(TAG, "FxA event: $command (ignored)")
+                dlog("FxA event: $command (ignored)")
             }
-            else -> Log.d(TAG, "Unhandled WebChannel command: $command")
+            else -> dlog("Unhandled WebChannel command: $command")
         }
     }
 
@@ -423,7 +450,7 @@ class FirefoxLoginActivity : Activity() {
             else -> "null"
         }
         val js = "window.__iuReply('$id', $msgId, '$command', ${data.toString()});"
-        Log.d(TAG, "replyWebChannel: $js")
+        dlog("replyWebChannel: $js")
         runOnUiThread {
             webView?.evaluateJavascript(js, null)
         }
@@ -741,16 +768,16 @@ class FirefoxLoginActivity : Activity() {
                 var result: org.json.JSONObject? = null
                 for (attempt in 0..2) {
                     result = FirefoxApi.signInStart(email, pass)
-                    Log.i(TAG, "signInStart attempt $attempt: status=${result?.optInt("_status")}, step=${result?.optString("step")}, keys=${result?.keys()?.asSequence()?.toList()}")
+                    dlog("signInStart attempt $attempt: status=${result?.optInt("_status")}, step=${result?.optString("step")}, keys=${result?.keys()?.asSequence()?.toList()}")
                     if (result != null) break
                     if (attempt < 2) {
                         runOnUiThread { statusText.text = "تلاش مجدد (${attempt + 2}/3)..." }
                         Thread.sleep(3000)
                     }
                 }
-                Log.i(TAG, "signInStart result: $result")
+                dlog("signInStart result: $result")
                 // Log full response for debugging
-                Log.i(TAG, "signInStart full response keys: ${result?.keys()?.asSequence()?.toList()}")
+                dlog("signInStart full response keys: ${result?.keys()?.asSequence()?.toList()}")
                 runOnUiThread {
                     progressBar.visibility = View.GONE
                     if (result == null) {
@@ -785,7 +812,7 @@ class FirefoxLoginActivity : Activity() {
                             }
                             else -> {
                                 // working, need_email_code, captcha, etc.
-                                Log.i(TAG, "signInStart initial step: '$step', result: $result")
+                                dlog("signInStart initial step: '$step', result: $result")
                                 checkSignInState(id, challengeCard, verifyBtn, challengeStatus)
                             }
                         }
@@ -881,7 +908,7 @@ class FirefoxLoginActivity : Activity() {
                         }
                         else -> {
                             // Unknown step — might be captcha or other challenge
-                            Log.i(TAG, "Unknown sign-in step: '$step', full state: $state")
+                            dlog("Unknown sign-in step: '$step', full state: $state")
                             // If it looks like a challenge, show the input
                             if (step.contains("captcha", true) || step.contains("challenge", true)
                                 || step.contains("verify", true) || step.contains("code", true)) {
