@@ -75,8 +75,8 @@ object FirefoxApi {
                 Log.i(TAG, "Go core already running, token=${token.isNotEmpty()}, base=$baseUrl")
                 return
             }
-            Log.i(TAG, "Starting Go core for sign-in (with tunnel)...")
-            mobile.Mobile.start(dataDir, true) // start WITH tunnel so sign-in proxy works
+            Log.i(TAG, "Starting Go core for sign-in (no tunnel)...")
+            mobile.Mobile.start(dataDir, false) // start WITHOUT tunnel — just need dashboard for sign-in API
             // Re-read the token the core writes on start
             refreshToken(dataDir)
             // Wait for dashboard to be ready (up to 10 seconds)

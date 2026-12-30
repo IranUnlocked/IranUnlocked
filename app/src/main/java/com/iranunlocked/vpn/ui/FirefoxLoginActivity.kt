@@ -737,19 +737,6 @@ class FirefoxLoginActivity : Activity() {
                 val dataDir2 = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
                 FirefoxApi.ensureCoreRunning(dataDir2)
 
-                // Open sign-in proxy so Go core can reach Firefox servers
-                // (same proxy used by browser sign-in method)
-                if (!proxyOpen) {
-                    val proxyResult = FirefoxApi.signInProxyOpen()
-                    val proxyAddr = proxyResult?.optString("address", "") ?: ""
-                    if (proxyAddr.isNotEmpty()) {
-                        proxyOpen = true
-                        Log.i(TAG, "Sign-in proxy opened for email login: $proxyAddr")
-                    } else {
-                        Log.w(TAG, "Failed to open sign-in proxy for email login")
-                    }
-                }
-
                 runOnUiThread { statusText.text = "در حال ورود..." }
 
                 // Try up to 3 times
