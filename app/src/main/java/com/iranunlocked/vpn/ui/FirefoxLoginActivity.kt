@@ -182,27 +182,6 @@ class FirefoxLoginActivity : Activity() {
         root.addView(t.topBar(this, "ورود به فایرفاکس"))
 
         // Debug log copy button
-        root.addView(Button(ctx).apply {
-            text = "📋 کپی لاگ"
-            textSize = 11f
-            setTextColor(t.textSecondary(ctx))
-            background = null
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { gravity = Gravity.END }
-            setOnClickListener {
-                val logText = debugLog.takeLast(100).joinToString("\n")
-                try {
-                    val clip = android.content.ClipData.newPlainText("FirefoxLoginLog", logText)
-                    (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
-                    Toast.makeText(ctx, "لاگ کپی شد (${debugLog.size} خط)", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(ctx, "لاگ خیلی بزرگ است", Toast.LENGTH_SHORT).show()
-                }
-            }
-        })
-
         // ---- Progress bar
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
