@@ -233,7 +233,7 @@ class FirefoxVpnService : VpnService() {
             log("accounts.json already exists with data — not overwriting with backup")
         }
         if (accFile.exists()) {
-            log("accounts.json content: ${accFile.readText().take(300)}")
+            log("accounts.json size: ${accFile.length()} bytes")
         }
         val accounts = store.firefoxAccounts()
         log("Store has ${accounts.size} Firefox accounts (local reference only)")
@@ -315,17 +315,17 @@ class FirefoxVpnService : VpnService() {
             val coreProxy = try { mobile.Mobile.proxyAddress() } catch (_: Exception) { "" }
             log("Core proxy address: $coreProxy")
 
+            // Prefer YAML config port (has SOCKS5 auth, real tunnel) over proxyAddress (10810, no tunnel)
             val host: String
             val port: Int
-            if (coreProxy.isNotEmpty() && coreProxy.contains(":")) {
-                val parts = coreProxy.split(":")
-                host = parts[0]
-                port = parts.last().toIntOrNull() ?: DEFAULT_PROXY_PORT
-            } else if (tunConfigPath.isNotEmpty()) {
-                // Parse proxy address from YAML config file
+            if (tunConfigPath.isNotEmpty()) {
                 val parsed = parseSocks5FromYaml(tunConfigPath)
                 host = parsed.first
                 port = parsed.second
+            } else if (coreProxy.isNotEmpty() && coreProxy.contains(":")) {
+                val parts = coreProxy.split(":")
+                host = parts[0]
+                port = parts.last().toIntOrNull() ?: DEFAULT_PROXY_PORT
             } else {
                 host = "127.0.0.1"
                 port = DEFAULT_PROXY_PORT
@@ -512,6 +512,7 @@ class FirefoxVpnService : VpnService() {
     }
 
     private fun stopTunnel(stopStartId: Int = -1) {
+        log("stopTunnel called, stopping=$stopping, coreStarted=${coreStarted.get()}")
         stopping = true
         running = false
         Tunnel.firefoxRunning = false
@@ -520,14 +521,22 @@ class FirefoxVpnService : VpnService() {
         VpnState.set(VpnState.Status.STOPPED)
         val capturedId = if (stopStartId > 0) stopStartId else latestStartId
 
-        // Stop core
-        try { com.iranunlocked.vpn.core.Tun2Socks.stop() } catch (_: Exception) {}
-        if (coreStarted.getAndSet(false)) {
+        // Stop core — run in background to avoid blocking main thread
+        val wasCoreStarted = coreStarted.getAndSet(false)
+        try { com.iranunlocked.vpn.core.Tun2Socks.stop() } catch (e: Exception) {
+            log("Tun2Socks.stop error: ${e.message}")
+        }
+        log("Tun2Socks stopped")
+        if (wasCoreStarted) {
             try {
+                log("Stopping Go core (stopTun, setOn(false), stop)...")
                 mobile.Mobile.stopTun()
                 mobile.Mobile.setOn(false)
                 mobile.Mobile.stop()
-            } catch (_: Exception) {}
+                log("Go core stopped")
+            } catch (e: Exception) {
+                log("Go core stop error: ${e.message}")
+            }
         }
 
         unregisterNetworkCallback()

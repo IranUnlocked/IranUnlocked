@@ -95,6 +95,7 @@ object VpnState {
             if (tunIf != null) {
                 rxBase = android.net.TrafficStats.getRxBytes(tunIf)
                 txBase = android.net.TrafficStats.getTxBytes(tunIf)
+                android.util.Log.d("VpnState", "Traffic base ($tunIf): rx=$rxBase tx=$txBase")
             } else {
                 val uid = android.os.Process.myUid()
                 rxBase = android.net.TrafficStats.getUidRxBytes(uid)

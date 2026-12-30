@@ -128,18 +128,14 @@ class FirefoxAccountsActivity : Activity() {
             val result = FirefoxApi.accounts()
             runOnUiThread {
                 progressBar.visibility = View.GONE
-                if (result == null) {
-                    statusText.text = "هسته Firefox فعال نیست"
-                    showEmptyState()
-                    return@runOnUiThread
+                if (result != null) {
+                    accountsData = result.optJSONArray("accounts")
+                    thresholdPercent = result.optInt("switch_threshold_percent", 95)
                 }
-
-                accountsData = result.optJSONArray("accounts")
-                thresholdPercent = result.optInt("switch_threshold_percent", 95)
 
                 val apiCount = accountsData?.length() ?: 0
                 if (apiCount == 0) {
-                    // API returned empty — fallback to local accounts
+                    // API returned null/empty — fallback to local accounts
                     val localAccounts = store.firefoxAccounts()
                     if (localAccounts.isNotEmpty()) {
                         val arr = org.json.JSONArray()
