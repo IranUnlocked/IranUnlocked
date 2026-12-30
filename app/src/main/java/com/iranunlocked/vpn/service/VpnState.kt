@@ -35,7 +35,7 @@ object VpnState {
     @Volatile var statusDetail: String? = null
         private set
 
-    /** Local SOCKS proxy port used by the active engine (for IP checking through tunnel). */
+    /** Local SOCKS proxy port (proxyAddress, no auth) for IP checking through tunnel. */
     @Volatile var socksPort: Int = 0
 
     val running: Boolean get() = status == Status.CONNECTED

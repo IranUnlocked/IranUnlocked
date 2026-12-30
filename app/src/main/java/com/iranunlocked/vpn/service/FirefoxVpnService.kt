@@ -315,23 +315,17 @@ class FirefoxVpnService : VpnService() {
             val coreProxy = try { mobile.Mobile.proxyAddress() } catch (_: Exception) { "" }
             log("Core proxy address: $coreProxy")
 
-            // Prefer YAML config port (has SOCKS5 auth, real tunnel) over proxyAddress (10810, no tunnel)
-            val host: String
-            val port: Int
-            if (tunConfigPath.isNotEmpty()) {
-                val parsed = parseSocks5FromYaml(tunConfigPath)
-                host = parsed.first
-                port = parsed.second
-            } else if (coreProxy.isNotEmpty() && coreProxy.contains(":")) {
+            // proxyAddress (10810) = no-auth proxy for IP check / API use
+            // YAML port (dynamic) = auth-required proxy for tun2socks tunneling
+            // tun2socks uses YAML config directly; socksPort uses proxyAddress for IP check
+            val ipCheckPort: Int
+            if (coreProxy.isNotEmpty() && coreProxy.contains(":")) {
                 val parts = coreProxy.split(":")
-                host = parts[0]
-                port = parts.last().toIntOrNull() ?: DEFAULT_PROXY_PORT
+                ipCheckPort = parts.last().toIntOrNull() ?: DEFAULT_PROXY_PORT
             } else {
-                host = "127.0.0.1"
-                port = DEFAULT_PROXY_PORT
+                ipCheckPort = DEFAULT_PROXY_PORT
             }
-
-            log("Using SOCKS5 proxy: $host:$port")
+            log("IP check port (proxyAddress): $ipCheckPort")
 
             // Build TUN interface
             val builder = Builder()
@@ -361,7 +355,7 @@ class FirefoxVpnService : VpnService() {
                 tunConfigPath
             } else {
                 log("Go core YAML not available, writing own config (no auth)")
-                com.iranunlocked.vpn.core.Tun2Socks.writeConfig(cacheDir, host, port, mtu)
+                com.iranunlocked.vpn.core.Tun2Socks.writeConfig(cacheDir, "127.0.0.1", ipCheckPort, mtu)
             }
             com.iranunlocked.vpn.core.Tun2Socks.start(t2sConfig, tun!!.fd)
             log("Tun2Socks bridge started, isRunning=${com.iranunlocked.vpn.core.Tun2Socks.isRunning}")
@@ -369,9 +363,9 @@ class FirefoxVpnService : VpnService() {
             // Update state
             val country = try { mobile.Mobile.exitCountry() } catch (_: Exception) { "" }
             val countryLabel = if (country.isNotEmpty()) " · $country" else ""
-            // Set socksPort so IP-check and other UI can use the SOCKS proxy
-            VpnState.socksPort = port
-            log("VpnState.socksPort set to $port")
+            // Set socksPort to proxyAddress port (no auth) for IP-check
+            VpnState.socksPort = ipCheckPort
+            log("VpnState.socksPort set to $ipCheckPort (proxyAddress, no auth)")
 
             // Set TUN interface name for accurate traffic stats (avoid Go core overhead)
             val tunIfName = findTunInterface()
@@ -407,16 +401,18 @@ class FirefoxVpnService : VpnService() {
      * Parse SOCKS5 host/port from hev-socks5-tunnel YAML config.
      * Format: socks5:\n  address: 'HOST'\n  port: PORT
      */
-    private fun parseSocks5FromYaml(configPath: String): Pair<String, Int> {
+    data class Socks5Config(val host: String, val port: Int, val username: String?, val password: String?)
+
+    private fun parseSocks5FromYaml(configPath: String): Socks5Config {
         try {
             val content = java.io.File(configPath).readText()
             var host = "127.0.0.1"
             var port = DEFAULT_PROXY_PORT
-            // Only parse address/port inside the "socks5:" section, not dns/tunnel sections
+            var username: String? = null
+            var password: String? = null
             var inSocks5 = false
             for (line in content.lines()) {
                 val trimmed = line.trim()
-                // Top-level section headers (no indentation or at root level)
                 if (!line.startsWith(" ") && !line.startsWith("\t") && trimmed.endsWith(":")) {
                     inSocks5 = trimmed == "socks5:"
                 }
@@ -425,13 +421,17 @@ class FirefoxVpnService : VpnService() {
                         host = trimmed.substringAfter("address:").trim().removeSurrounding("'").removeSurrounding("\"")
                     } else if (trimmed.startsWith("port:")) {
                         port = trimmed.substringAfter("port:").trim().toIntOrNull() ?: DEFAULT_PROXY_PORT
+                    } else if (trimmed.startsWith("username:")) {
+                        username = trimmed.substringAfter("username:").trim().removeSurrounding("'").removeSurrounding("\"")
+                    } else if (trimmed.startsWith("password:")) {
+                        password = trimmed.substringAfter("password:").trim().removeSurrounding("'").removeSurrounding("\"")
                     }
                 }
             }
-            return Pair(host, port)
+            return Socks5Config(host, port, username, password)
         } catch (e: Exception) {
             log("Failed to parse YAML config: ${e.message}")
-            return Pair("127.0.0.1", DEFAULT_PROXY_PORT)
+            return Socks5Config("127.0.0.1", DEFAULT_PROXY_PORT, null, null)
         }
     }
 
