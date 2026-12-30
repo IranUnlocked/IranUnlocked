@@ -139,70 +139,35 @@ class FirefoxVpnService : VpnService() {
                 coreStarted.set(true)
                 log("Core started, running=${mobile.Mobile.running()}")
 
-                // Debug: list all files in dataDir to understand Go core's persistence
-                val files = dataDir.listFiles()
-                log("dataDir files after start: ${files?.map { "${it.name}(${if (it.isDirectory) "dir" else it.length().toString()})" }?.joinToString(", ")}")
-
-                // CRITICAL: inspect Go core's 'accounts' directory — this is where Go core stores real account data
-                val accDir = java.io.File(dataDir, "accounts")
-                if (accDir.exists() && accDir.isDirectory) {
-                    val accDirFiles = accDir.listFiles()
-                    log("accounts/ dir contents: ${accDirFiles?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
-                    accDirFiles?.forEach { f ->
-                        log("accounts/${f.name}: isFile=${f.isFile}, isDir=${f.isDirectory}, size=${f.length()}")
-                        if (f.isDirectory) {
-                            val subFiles = f.listFiles()
-                            log("accounts/${f.name}/ subdir contents: ${subFiles?.map { "${it.name}(${it.length()})" }?.joinToString(", ")}")
-                            subFiles?.forEach { sf ->
-                                try {
-                                    val bytes = sf.readBytes()
-                                    log("accounts/${f.name}/${sf.name}: ${String(bytes, Charsets.UTF_8).take(800)}")
-                                } catch (e: Exception) {
-                                    log("accounts/${f.name}/${sf.name}: READ ERROR: ${e.message}")
-                                }
-                            }
-                        } else if (f.isFile) {
-                            try {
-                                val bytes = f.readBytes()
-                                log("accounts/${f.name}: hex=${bytes.take(64).joinToString("") { "%02x".format(it) }}")
-                                log("accounts/${f.name} text: ${String(bytes, Charsets.UTF_8).take(800)}")
-                            } catch (e: Exception) {
-                                log("accounts/${f.name}: READ ERROR: ${e.message}")
-                            }
-                        }
-                    }
-                } else {
-                    log("accounts/ directory does NOT exist")
+                // Get diagnostic info from Go core
+                try {
+                    val diag = mobile.Mobile.diagnostic()
+                    log("Core diagnostic: ${diag.take(500)}")
+                } catch (e: Exception) {
+                    log("diagnostic() failed: ${e.message}")
                 }
 
-                // Check what accounts Go core has via API
+                // Explicitly call connect() — start(dir,true) may not be enough
                 try {
-                    // Wait for local-api.token to be ready (Go core writes it after start)
+                    mobile.Mobile.connect()
+                    log("Explicit connect() called, isOn=${mobile.Mobile.isOn()}")
+                } catch (e: Exception) {
+                    log("connect() failed: ${e.message}")
+                }
+
+                // Init API and check accounts
+                try {
                     val tokenFile = java.io.File(dataDir, "local-api.token")
                     for (wait in 1..20) {
                         if (tokenFile.exists() && tokenFile.length() > 0) break
                         Thread.sleep(500)
-                        if (wait % 4 == 0) log("Waiting for local-api.token... (${wait * 500}ms)")
-                    }
-                    if (tokenFile.exists()) {
-                        log("local-api.token ready: ${tokenFile.length()} bytes")
-                    } else {
-                        log("WARNING: local-api.token still missing after 10s")
                     }
                     FirefoxApi.init(dataDir.absolutePath)
-                    log("FirefoxApi initialized, token=${FirefoxApi.hasToken()}")
                     val apiAccs = FirefoxApi.accounts()
-                    log("Raw API response: $apiAccs")
                     val apiArr = apiAccs?.optJSONArray("accounts")
-                    log("Go core API accounts after start: ${apiArr?.length() ?: 0}")
-                    if (apiArr != null) {
-                        for (i in 0 until apiArr.length()) {
-                            val a = apiArr.getJSONObject(i)
-                            log("  account[$i]: email=${a.optString("email","?")}, id=${a.optString("id","?").take(12)}...")
-                        }
-                    }
+                    log("API accounts: ${apiArr?.length() ?: 0}, raw: $apiAccs")
                 } catch (e: Exception) {
-                    log("Could not read API accounts: ${e.message}")
+                    log("API accounts check failed: ${e.message}")
                 }
 
                 // 6. Wait for connection and set up VPN
