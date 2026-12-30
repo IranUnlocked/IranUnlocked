@@ -153,6 +153,18 @@ object VpnState {
                 socksPort = if (s == Status.STOPPED) 0 else port
                 tunInterface = if (s == Status.STOPPED) null else tunIf
                 if (at > 0) connectedAt = at
+                // Reset traffic base in main process when we receive tunInterface from firefox process
+                if (s == Status.CONNECTED) {
+                    val tif = tunInterface
+                    if (tif != null) {
+                        rxBase = android.net.TrafficStats.getRxBytes(tif)
+                        txBase = android.net.TrafficStats.getTxBytes(tif)
+                    } else {
+                        val uid = android.os.Process.myUid()
+                        rxBase = android.net.TrafficStats.getUidRxBytes(uid)
+                        txBase = android.net.TrafficStats.getUidTxBytes(uid)
+                    }
+                }
                 // Sync firefoxRunning flag in main process from cross-process broadcast
                 if (name.contains("Firefox", ignoreCase = true)) {
                     Tunnel.firefoxRunning = s != Status.STOPPED

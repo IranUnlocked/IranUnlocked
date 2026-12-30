@@ -82,6 +82,10 @@ class FirefoxServersActivity : Activity() {
 
         Thread {
             val tag = "FirefoxServers"
+            // Ensure Go core is running in main process so API is reachable
+            val dataDir = java.io.File(filesDir, "firefox-data").absolutePath
+            java.io.File(dataDir).mkdirs()
+            FirefoxApi.ensureCoreRunning(dataDir)
             var result = FirefoxApi.locations()
             android.util.Log.d(tag, "API locations result: ${if (result != null) "OK (${result.toString().length} chars)" else "null"}")
             // Cache successful result; fallback to cache when core not running
