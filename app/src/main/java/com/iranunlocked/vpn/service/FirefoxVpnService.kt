@@ -238,17 +238,18 @@ class FirefoxVpnService : VpnService() {
             log("Failed to write config: ${e.message}")
         }
 
-        // Restore Go core's own accounts.json from backup if available.
-        // After browser sign-in, Go core writes accounts.json with real tokens.
-        // We backed that up in firefox_accounts_core.json. If the current
-        // accounts.json has stale/invalid data, the backup has the last known-good copy.
+        // Restore Go core's own accounts.json from backup ONLY if the original
+        // is missing or empty. Go core persists its own accounts.json with real
+        // OAuth tokens — we must NOT overwrite it with a potentially stale backup.
         val accFile = java.io.File(dataDir, "accounts.json")
         val backupFile = java.io.File(filesDir, "firefox_accounts_core.json")
         log("accounts.json exists=${accFile.exists()}, size=${if (accFile.exists()) accFile.length() else 0}")
         log("backup exists=${backupFile.exists()}, size=${if (backupFile.exists()) backupFile.length() else 0}")
-        if (backupFile.exists() && backupFile.length() > 10) {
+        if ((!accFile.exists() || accFile.length() <= 10) && backupFile.exists() && backupFile.length() > 10) {
             backupFile.copyTo(accFile, overwrite = true)
-            log("Restored accounts.json from Go core backup (${backupFile.length()} bytes)")
+            log("Restored accounts.json from backup (original missing/empty)")
+        } else if (accFile.exists() && accFile.length() > 10) {
+            log("accounts.json already exists with data — not overwriting with backup")
         }
         if (accFile.exists()) {
             log("accounts.json content: ${accFile.readText().take(300)}")
