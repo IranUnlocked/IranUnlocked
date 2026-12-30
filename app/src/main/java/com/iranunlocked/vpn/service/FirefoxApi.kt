@@ -115,6 +115,9 @@ object FirefoxApi {
         return baseUrl
     }
 
+    /** Check if API token is available. */
+    fun hasToken(): Boolean = token.isNotEmpty()
+
     /** Re-read the token (the core writes it after Start). */
     fun refreshToken(dataDir: String) {
         baseUrl = "" // force refresh

@@ -177,7 +177,20 @@ class FirefoxVpnService : VpnService() {
 
                 // Check what accounts Go core has via API
                 try {
-                    Thread.sleep(500) // Give core a moment to initialize API
+                    // Wait for local-api.token to be ready (Go core writes it after start)
+                    val tokenFile = java.io.File(dataDir, "local-api.token")
+                    for (wait in 1..20) {
+                        if (tokenFile.exists() && tokenFile.length() > 0) break
+                        Thread.sleep(500)
+                        if (wait % 4 == 0) log("Waiting for local-api.token... (${wait * 500}ms)")
+                    }
+                    if (tokenFile.exists()) {
+                        log("local-api.token ready: ${tokenFile.length()} bytes")
+                    } else {
+                        log("WARNING: local-api.token still missing after 10s")
+                    }
+                    FirefoxApi.init(dataDir.absolutePath)
+                    log("FirefoxApi initialized, token=${FirefoxApi.hasToken()}")
                     val apiAccs = FirefoxApi.accounts()
                     val apiArr = apiAccs?.optJSONArray("accounts")
                     log("Go core API accounts after start: ${apiArr?.length() ?: 0}")
