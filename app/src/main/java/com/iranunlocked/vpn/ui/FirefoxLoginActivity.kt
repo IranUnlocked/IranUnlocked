@@ -736,12 +736,27 @@ class FirefoxLoginActivity : Activity() {
                 // Ensure Go core is running
                 val dataDir2 = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
                 FirefoxApi.ensureCoreRunning(dataDir2)
+
+                // Open sign-in proxy so Go core can reach Firefox servers
+                // (same proxy used by browser sign-in method)
+                if (!proxyOpen) {
+                    val proxyResult = FirefoxApi.signInProxyOpen()
+                    val proxyAddr = proxyResult?.optString("address", "") ?: ""
+                    if (proxyAddr.isNotEmpty()) {
+                        proxyOpen = true
+                        Log.i(TAG, "Sign-in proxy opened for email login: $proxyAddr")
+                    } else {
+                        Log.w(TAG, "Failed to open sign-in proxy for email login")
+                    }
+                }
+
                 runOnUiThread { statusText.text = "در حال ورود..." }
 
                 // Try up to 3 times
                 var result: org.json.JSONObject? = null
                 for (attempt in 0..2) {
                     result = FirefoxApi.signInStart(email, pass)
+                    Log.i(TAG, "signInStart attempt $attempt: status=${result?.optInt("_status")}, step=${result?.optString("step")}, keys=${result?.keys()?.asSequence()?.toList()}")
                     if (result != null) break
                     if (attempt < 2) {
                         runOnUiThread { statusText.text = "تلاش مجدد (${attempt + 2}/3)..." }
