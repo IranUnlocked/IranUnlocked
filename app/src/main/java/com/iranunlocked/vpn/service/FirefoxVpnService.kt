@@ -118,6 +118,20 @@ class FirefoxVpnService : VpnService() {
                 // 4. Apply Firefox settings before starting
                 applyFirefoxSettings(store, dataDir)
 
+                // 4.5 Verify accounts exist before starting
+                val accs = store.firefoxAccounts()
+                if (accs.isEmpty()) {
+                    // Also check if accounts.json was written directly by login activity
+                    val accFile = java.io.File(dataDir, "accounts.json")
+                    val hasFileAccounts = accFile.exists() && accFile.length() > 10
+                    if (!hasFileAccounts) {
+                        throw IllegalStateException("هیچ اکانتی اضافه نشده — ابتدا وارد شوید")
+                    }
+                    log("No Store accounts but accounts.json exists (${accFile.length()} bytes)")
+                } else {
+                    log("${accs.size} account(s) ready")
+                }
+
                 // 5. Start the Go core daemon
                 val shouldConnect = true // Start connected
                 log("Starting Firefox core (on=$shouldConnect)...")

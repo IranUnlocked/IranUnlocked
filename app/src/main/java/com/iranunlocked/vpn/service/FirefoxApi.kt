@@ -79,7 +79,22 @@ object FirefoxApi {
             mobile.Mobile.start(dataDir, true) // start WITH tunnel so sign-in proxy works
             // Re-read the token the core writes on start
             refreshToken(dataDir)
-            Log.i(TAG, "Go core started, running=${mobile.Mobile.running()}")
+            // Wait for dashboard to be ready (up to 10 seconds)
+            var dashReady = false
+            for (i in 0..19) {
+                val addr = try { mobile.Mobile.dashboardAddress() } catch (_: Exception) { "" }
+                if (addr.isNotEmpty()) {
+                    baseUrl = "http://$addr"
+                    dashReady = true
+                    Log.i(TAG, "Dashboard ready at $baseUrl after ${i * 500}ms")
+                    break
+                }
+                Thread.sleep(500)
+            }
+            if (!dashReady) Log.w(TAG, "Dashboard not ready after 10s")
+            // Re-read token (core may write it after dashboard starts)
+            init(dataDir)
+            Log.i(TAG, "Go core started, running=${mobile.Mobile.running()}, token=${token.isNotEmpty()}, base=$baseUrl")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to start Go core: ${e.message}")
         }

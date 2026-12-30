@@ -78,24 +78,38 @@ class FirefoxLoginActivity : Activity() {
     private var signInId: String? = null
     private var pollTimer: java.util.Timer? = null
 
-    /** Sync Go core accounts to Store so they persist across core restarts */
+    /** Sync Go core accounts to Store so they persist across core restarts.
+     *  Must be called from a background thread. */
     private fun syncAccountsToStore() {
         try {
-            val result = FirefoxApi.accounts()
-            val accounts = result?.optJSONArray("accounts") ?: return
-            val store = com.iranunlocked.vpn.data.Store.get(this)
-            val list = mutableListOf<com.iranunlocked.vpn.data.Store.FirefoxAccount>()
-            for (i in 0 until accounts.length()) {
-                val acc = accounts.getJSONObject(i)
-                list.add(com.iranunlocked.vpn.data.Store.FirefoxAccount(
-                    email = acc.optString("email", acc.optString("id", "")),
-                    token = acc.optString("id", ""),
-                    enabled = acc.optBoolean("enabled", true),
-                    priority = acc.optInt("position", i)
-                ))
+            // Wait a moment for Go core to register the new account internally
+            Thread.sleep(1500)
+            // Try up to 3 times — core might not have the account listed yet
+            var synced = false
+            for (attempt in 0..2) {
+                val result = FirefoxApi.accounts()
+                Log.i(TAG, "syncAccountsToStore attempt $attempt: $result")
+                val accounts = result?.optJSONArray("accounts")
+                if (accounts != null && accounts.length() > 0) {
+                    val store = com.iranunlocked.vpn.data.Store.get(this)
+                    val list = mutableListOf<com.iranunlocked.vpn.data.Store.FirefoxAccount>()
+                    for (i in 0 until accounts.length()) {
+                        val acc = accounts.getJSONObject(i)
+                        list.add(com.iranunlocked.vpn.data.Store.FirefoxAccount(
+                            email = acc.optString("email", acc.optString("id", "")),
+                            token = acc.optString("id", ""),
+                            enabled = acc.optBoolean("enabled", true),
+                            priority = acc.optInt("position", i)
+                        ))
+                    }
+                    store.saveFirefoxAccounts(list)
+                    Log.i(TAG, "Synced ${list.size} accounts to Store")
+                    synced = true
+                    break
+                }
+                if (attempt < 2) Thread.sleep(2000)
             }
-            if (list.isNotEmpty()) store.saveFirefoxAccounts(list)
-            Log.i(TAG, "Synced ${list.size} accounts to Store")
+            if (!synced) Log.w(TAG, "No accounts found in Go core after 3 attempts")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to sync accounts: ${e.message}")
         }
@@ -701,10 +715,6 @@ class FirefoxLoginActivity : Activity() {
                 // Ensure Go core is running
                 val dataDir2 = java.io.File(filesDir, "firefox-data").apply { mkdirs() }.absolutePath
                 FirefoxApi.ensureCoreRunning(dataDir2)
-                // Re-read token after core start
-                FirefoxApi.refreshToken(dataDir2)
-                // Wait for core to be fully ready
-                Thread.sleep(1500)
                 runOnUiThread { statusText.text = "در حال ورود..." }
 
                 // Try up to 3 times
