@@ -153,6 +153,10 @@ object VpnState {
                 socksPort = if (s == Status.STOPPED) 0 else port
                 tunInterface = if (s == Status.STOPPED) null else tunIf
                 if (at > 0) connectedAt = at
+                // Sync firefoxRunning flag in main process from cross-process broadcast
+                if (name.contains("Firefox", ignoreCase = true)) {
+                    Tunnel.firefoxRunning = s != Status.STOPPED
+                }
                 main.post { listeners.forEach { it() } }
             }
         }
