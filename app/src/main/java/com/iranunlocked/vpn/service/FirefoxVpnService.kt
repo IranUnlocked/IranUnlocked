@@ -369,10 +369,31 @@ class FirefoxVpnService : VpnService() {
             // Update state
             val country = try { mobile.Mobile.exitCountry() } catch (_: Exception) { "" }
             val countryLabel = if (country.isNotEmpty()) " · $country" else ""
+            // Set socksPort so IP-check and other UI can use the SOCKS proxy
+            VpnState.socksPort = port
+            log("VpnState.socksPort set to $port")
+
+            // Set TUN interface name for accurate traffic stats (avoid Go core overhead)
+            val tunIfName = findTunInterface()
+            VpnState.tunInterface = tunIfName
+            log("TUN interface for traffic: $tunIfName")
+
             VpnState.set(VpnState.Status.CONNECTED, "Firefox")
             VpnState.setDetail("Connected$countryLabel")
             goForeground("Firefox VPN$countryLabel", connected = true)
             log("✅ VPN established (Firefox VPN$countryLabel)")
+
+            // Backup Go core's accounts.json so it survives app restarts
+            try {
+                val accFile = java.io.File(java.io.File(filesDir, "firefox-data"), "accounts.json")
+                if (accFile.exists() && accFile.length() > 10) {
+                    val backupFile = java.io.File(filesDir, "firefox_accounts_core.json")
+                    accFile.copyTo(backupFile, overwrite = true)
+                    log("Backed up accounts.json after connect (${accFile.length()} bytes)")
+                }
+            } catch (e: Exception) {
+                log("accounts.json backup failed: ${e.message}")
+            }
 
         } catch (e: Throwable) {
             logErr("❌ VPN establish failed: ${e.javaClass.simpleName}: ${e.message}")
@@ -405,6 +426,17 @@ class FirefoxVpnService : VpnService() {
             log("Failed to parse YAML config: ${e.message}")
             return Pair("127.0.0.1", DEFAULT_PROXY_PORT)
         }
+    }
+
+    /** Find the TUN network interface name (e.g. "tun0") for traffic stats. */
+    private fun findTunInterface(): String? {
+        try {
+            val interfaces = java.net.NetworkInterface.getNetworkInterfaces() ?: return null
+            for (ni in interfaces) {
+                if (ni.name.startsWith("tun")) return ni.name
+            }
+        } catch (_: Exception) {}
+        return null
     }
 
     /**
@@ -481,6 +513,10 @@ class FirefoxVpnService : VpnService() {
 
     private fun stopTunnel(stopStartId: Int = -1) {
         stopping = true
+        running = false
+        Tunnel.firefoxRunning = false
+        VpnState.socksPort = 0
+        VpnState.tunInterface = null
         VpnState.set(VpnState.Status.STOPPED)
         val capturedId = if (stopStartId > 0) stopStartId else latestStartId
 
@@ -498,8 +534,6 @@ class FirefoxVpnService : VpnService() {
 
         worker.execute {
             closeTun()
-            running = false
-            Tunnel.firefoxRunning = false
             main.post {
                 stopForegroundCompat()
                 stopSelf(capturedId)
@@ -516,6 +550,8 @@ class FirefoxVpnService : VpnService() {
 
     override fun onDestroy() {
         stopping = true
+        running = false
+        Tunnel.firefoxRunning = false
         try { com.iranunlocked.vpn.core.Tun2Socks.stop() } catch (_: Exception) {}
         if (coreStarted.getAndSet(false)) {
             try {
@@ -527,7 +563,8 @@ class FirefoxVpnService : VpnService() {
         unregisterNetworkCallback()
         closeTun()
         worker.shutdown()
-        running = false
+        VpnState.socksPort = 0
+        VpnState.tunInterface = null
         if (VpnState.status != VpnState.Status.STOPPED) VpnState.set(VpnState.Status.STOPPED)
         super.onDestroy()
     }

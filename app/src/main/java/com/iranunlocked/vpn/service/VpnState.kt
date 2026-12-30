@@ -43,9 +43,23 @@ object VpnState {
     private var rxBase = 0L
     private var txBase = 0L
 
-    /** Bytes received/sent through the tunnel since connecting (the core runs in our uid). */
+    /** Name of the TUN interface (e.g. "tun0") — set by Firefox engine for accurate traffic. */
+    @Volatile var tunInterface: String? = null
+
+    /** Bytes received/sent through the tunnel since connecting.
+     *  For Firefox engine, reads TUN interface stats to avoid counting Go core's encrypted traffic.
+     *  For other engines, uses uid-based TrafficStats as before. */
     fun traffic(): Pair<Long, Long> {
         if (status != Status.CONNECTED) return 0L to 0L
+        val tunIf = tunInterface
+        if (tunIf != null) {
+            // Firefox engine: read TUN interface stats (actual user traffic, not encrypted overhead)
+            val rx = android.net.TrafficStats.getRxBytes(tunIf)
+            val tx = android.net.TrafficStats.getTxBytes(tunIf)
+            if (rx < 0 || tx < 0) return 0L to 0L
+            return (rx - rxBase).coerceAtLeast(0) to (tx - txBase).coerceAtLeast(0)
+        }
+        // Other engines: uid-based stats
         val uid = android.os.Process.myUid()
         val rx = android.net.TrafficStats.getUidRxBytes(uid)
         val tx = android.net.TrafficStats.getUidTxBytes(uid)
@@ -71,12 +85,21 @@ object VpnState {
         profileName = name
         lastError = error
         if (s != Status.CONNECTING) statusDetail = null
-        if (s == Status.STOPPED) socksPort = 0
+        if (s == Status.STOPPED) {
+            socksPort = 0
+            tunInterface = null
+        }
         if (s == Status.CONNECTED) {
             connectedAt = System.currentTimeMillis()
-            val uid = android.os.Process.myUid()
-            rxBase = android.net.TrafficStats.getUidRxBytes(uid)
-            txBase = android.net.TrafficStats.getUidTxBytes(uid)
+            val tunIf = tunInterface
+            if (tunIf != null) {
+                rxBase = android.net.TrafficStats.getRxBytes(tunIf)
+                txBase = android.net.TrafficStats.getTxBytes(tunIf)
+            } else {
+                val uid = android.os.Process.myUid()
+                rxBase = android.net.TrafficStats.getUidRxBytes(uid)
+                txBase = android.net.TrafficStats.getUidTxBytes(uid)
+            }
         }
         main.post { listeners.forEach { it() } }
         // Broadcast state change to other processes
@@ -94,6 +117,8 @@ object VpnState {
                 putExtra("error", error ?: "")
                 putExtra("detail", statusDetail ?: "")
                 putExtra("connectedAt", connectedAt)
+                putExtra("socksPort", socksPort)
+                putExtra("tunInterface", tunInterface ?: "")
             }
             ctx.sendBroadcast(intent)
         } catch (_: Exception) {}
@@ -122,7 +147,10 @@ object VpnState {
                 profileName = name
                 lastError = error
                 statusDetail = detail
-                if (s == Status.STOPPED) socksPort = 0
+                val port = intent.getIntExtra("socksPort", 0)
+                val tunIf = intent.getStringExtra("tunInterface")?.ifEmpty { null }
+                socksPort = if (s == Status.STOPPED) 0 else port
+                tunInterface = if (s == Status.STOPPED) null else tunIf
                 if (at > 0) connectedAt = at
                 main.post { listeners.forEach { it() } }
             }
