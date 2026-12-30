@@ -224,7 +224,8 @@ class FirefoxSettingsActivity : Activity() {
                 }
                 val arr = result.optJSONArray("accounts")
                 if (arr == null || arr.length() == 0) {
-                    container.addView(t.emptyText(ctx, "اکانتی اضافه نشده"))
+                    // API returned empty — fallback to local file
+                    refreshAccountsLocal(container)
                     return@runOnUiThread
                 }
                 for (i in 0 until arr.length()) {

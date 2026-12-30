@@ -137,6 +137,22 @@ class FirefoxAccountsActivity : Activity() {
                 accountsData = result.optJSONArray("accounts")
                 thresholdPercent = result.optInt("switch_threshold_percent", 95)
 
+                val apiCount = accountsData?.length() ?: 0
+                if (apiCount == 0) {
+                    // API returned empty — fallback to local accounts
+                    val localAccounts = store.firefoxAccounts()
+                    if (localAccounts.isNotEmpty()) {
+                        val arr = org.json.JSONArray()
+                        localAccounts.forEach { acc ->
+                            arr.put(org.json.JSONObject().apply {
+                                put("id", acc.token)
+                                put("email", acc.email)
+                                put("enabled", acc.enabled)
+                            })
+                        }
+                        accountsData = arr
+                    }
+                }
                 val count = accountsData?.length() ?: 0
                 statusText.text = if (count == 0) "اکانتی اضافه نشده" else "$count اکانت"
                 renderAccounts()

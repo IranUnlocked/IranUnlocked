@@ -207,52 +207,10 @@ class FirefoxLoginActivity : Activity() {
         root.addView(statusText)
 
         // Method chooser
-        showMethodChooser(root)
-
         setContentView(root)
-    }
 
-    private fun showMethodChooser(root: LinearLayout) {
-        val (scroll, container) = t.scrollContainer(ctx)
-        scroll.tag = "chooser"
-        root.addView(scroll)
-
-        progressBar.visibility = View.GONE
-        statusText.text = "روش ورود را انتخاب کنید"
-
-        container.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(ctx, 20))
-        })
-
-        // Browser method
-        val browserCard = t.card(ctx)
-        browserCard.addView(t.actionRow(ctx, "🌐", "ورود با مرورگر", "باز کردن صفحه ورود فایرفاکس") {
-            removeChooser()
-            startBrowserSignIn()
-        })
-        container.addView(browserCard)
-
-        // Email/password method
-        val formCard = t.card(ctx)
-        formCard.addView(t.actionRow(ctx, "✉️", "ورود با ایمیل و رمز عبور", "بدون نیاز به مرورگر — اگر Google ورود را مسدود کرد") {
-            removeChooser()
-            showEmailForm()
-        })
-        container.addView(formCard)
-
-        // Info
-        container.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(ctx, 16))
-        })
-        val infoCard = t.card(ctx).apply {
-            setPadding(t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14))
-        }
-        infoCard.addView(TextView(ctx).apply {
-            text = "اگر با روش مرورگر پیام «This browser may not be secure» دیدید، از روش ایمیل و رمز عبور استفاده کنید."
-            textSize = 13f; setTextColor(t.textSecondary(ctx))
-            setLineSpacing(0f, 1.3f)
-        })
-        container.addView(infoCard)
+        // Start browser sign-in directly (single method)
+        startBrowserSignIn()
     }
 
     private fun removeChooser() {
@@ -471,12 +429,12 @@ class FirefoxLoginActivity : Activity() {
                 if (ok) {
                     val id = result?.optString("id", "") ?: ""
                     val step = result?.optString("step", "") ?: ""
-                    // Save account immediately — don't depend on API sync
-                    saveAccountDirect(email, id.ifEmpty { sessionToken })
                     if (id.isNotEmpty()) {
                         signInId = id
                         when (step) {
                             "done" -> {
+                                // Save account ONLY when login is fully complete
+                                saveAccountDirect(email, id.ifEmpty { sessionToken })
                                 runOnUiThread { Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show() }
                                 syncAndFinish()
                             }
@@ -488,6 +446,7 @@ class FirefoxLoginActivity : Activity() {
                             }
                         }
                     } else {
+                        saveAccountDirect(email, sessionToken)
                         runOnUiThread { Toast.makeText(ctx, "✓ اکانت $email اضافه شد", Toast.LENGTH_LONG).show() }
                         syncAndFinish()
                     }
