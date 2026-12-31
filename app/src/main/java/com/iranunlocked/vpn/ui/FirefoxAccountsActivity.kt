@@ -156,6 +156,22 @@ class FirefoxAccountsActivity : Activity() {
         }.start()
     }
 
+    private fun refreshFromLocal() {
+        val localAccounts = store.firefoxAccounts()
+        val arr = org.json.JSONArray()
+        localAccounts.forEach { acc ->
+            arr.put(org.json.JSONObject().apply {
+                put("id", acc.token)
+                put("email", acc.email)
+                put("enabled", acc.enabled)
+            })
+        }
+        accountsData = arr
+        val count = arr.length()
+        statusText.text = if (count == 0) LocaleHelper.loc("No accounts added", "اکانتی اضافه نشده") else LocaleHelper.loc("$count accounts", "$count اکانت")
+        renderAccounts()
+    }
+
     private fun showEmptyState() {
         listContainer.removeAllViews()
         val c = card()
@@ -335,7 +351,8 @@ class FirefoxAccountsActivity : Activity() {
             }
             // Also notify Go core if running (best effort)
             Thread { FirefoxApi.enableAccount(id, v) }.start()
-            loadAccounts()
+            // Refresh UI from local store (don't re-fetch API — it may return stale data)
+            refreshFromLocal()
         }
         actionsRow.addView(sw)
 
