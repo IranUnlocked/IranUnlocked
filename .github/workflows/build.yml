@@ -267,24 +267,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Tag as build-<CODE> so OLD updaters (which parse int from "build-N")
-          # still detect the update. Name carries versionName for NEW updaters.
           TAG="build-${VERSION_CODE}"
           TITLE="IranUnlocked v${VERSION_NAME}"
-          BODY="### IranUnlocked v${VERSION_NAME}
-
-🔄 **نسخه جدید / New Version**
-
-نسخه ${VERSION_NAME} منتشر شد.
-Version ${VERSION_NAME} released.
-
-📥 فایل مناسب دستگاه خود را دانلود کنید:
-- **arm64-v8a** — اکثر گوشی‌های جدید / Most modern phones
-- **armeabi-v7a** — گوشی‌های قدیمی‌تر / Older phones
-- **universal** — همه دستگاه‌ها / All devices
-- **x86_64** — شبیه‌ساز / Emulator"
-
-          gh release create "$TAG" out/*.apk \
-            --title "$TITLE" \
-            --notes "$BODY" \
-            --latest
+          BODY=$(cat <<NOTES
+          ### IranUnlocked v${VERSION_NAME}
+          نسخه ${VERSION_NAME} منتشر شد. / Version ${VERSION_NAME} released.
+          NOTES
+          )
+          gh release create "$TAG" out/*.apk --title "$TITLE" --notes "$BODY" --latest
