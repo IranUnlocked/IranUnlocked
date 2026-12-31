@@ -267,9 +267,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v${VERSION_NAME}"
-          TITLE="IranUnlocked ${TAG}"
-          BODY="### IranUnlocked ${TAG}
+          # Tag as build-<CODE> so OLD updaters (which parse int from "build-N")
+          # still detect the update. Name carries versionName for NEW updaters.
+          TAG="build-${VERSION_CODE}"
+          TITLE="IranUnlocked v${VERSION_NAME}"
+          BODY="### IranUnlocked v${VERSION_NAME}
 
 🔄 **نسخه جدید / New Version**
 
