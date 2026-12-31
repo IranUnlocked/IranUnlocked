@@ -556,11 +556,11 @@ class MainActivity : BaseActivity() {
                             val iconBg: Int, val iconFg: Int, val onClick: () -> Unit)
 
         data class TileAccent(val dark: Int, val light: Int)
-        // Order matches tiles: settings, accounts, server
+        // Order matches tiles: server, accounts, settings
         val tileAccents = listOf(
-            TileAccent(0xFFF0997B.toInt(), 0xFFD85A30.toInt()),  // coral — settings
+            TileAccent(0xFF5DCAA5.toInt(), 0xFF1D9E75.toInt()),  // teal — server
             TileAccent(0xFFAFA9EC.toInt(), 0xFF534AB7.toInt()),  // purple — accounts
-            TileAccent(0xFF5DCAA5.toInt(), 0xFF1D9E75.toInt())   // teal — server
+            TileAccent(0xFFF0997B.toInt(), 0xFFD85A30.toInt())   // coral — settings
         )
 
         // ── Resolve selected server name + ping for tile ──
@@ -599,20 +599,20 @@ class MainActivity : BaseActivity() {
 
         val tiles = listOf(
             TileInfo(
-                R.drawable.ic_tile_settings, "تنظیمات بیشتر",
+                R.drawable.ic_tile_server, "انتخاب سرور",
                 if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
                 if (dark) tileAccents[0].dark else tileAccents[0].light
-            ) { startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java)) },
+            ) { startActivity(android.content.Intent(this, FirefoxServersActivity::class.java)) },
             TileInfo(
                 R.drawable.ic_tile_accounts, "مدیریت اکانت‌ها",
                 if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
                 if (dark) tileAccents[1].dark else tileAccents[1].light
             ) { startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java)) },
             TileInfo(
-                R.drawable.ic_tile_server, "انتخاب سرور",
+                R.drawable.ic_tile_settings, "تنظیمات بیشتر",
                 if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
                 if (dark) tileAccents[2].dark else tileAccents[2].light
-            ) { startActivity(android.content.Intent(this, FirefoxServersActivity::class.java)) }
+            ) { startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java)) }
         )
 
         // ══════ Tiles Row ══════
@@ -671,17 +671,23 @@ class MainActivity : BaseActivity() {
                 setTextColor(if (dark) 0xFF888888.toInt() else 0xFF555555.toInt())
                 gravity = android.view.Gravity.CENTER
                 maxLines = 2
-                setPadding(0, dp(8f), 0, if (idx == 2) 0 else dp(4f))
+                setPadding(0, dp(8f), 0, if (idx == 0) 0 else dp(4f))
             })
 
-            // Subtitle for server tile (last tile, idx=2)
-            if (idx == 2) {
+            // Subtitle for server tile (first tile, idx=0)
+            if (idx == 0) {
                 tile.addView(android.widget.TextView(this).apply {
                     text = serverSubtitle; textSize = 10f
                     setTextColor(accentColor)
                     gravity = android.view.Gravity.CENTER
                     maxLines = 1
-                    setPadding(0, dp(2f), 0, dp(4f))
+                    setPadding(0, dp(2f), 0, dp(2f))
+                })
+            } else {
+                // Spacer to match server tile height
+                tile.addView(android.widget.TextView(this).apply {
+                    text = " "; textSize = 10f
+                    setPadding(0, dp(2f), 0, dp(2f))
                 })
             }
 

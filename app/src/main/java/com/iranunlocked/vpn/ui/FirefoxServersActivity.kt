@@ -29,6 +29,7 @@ class FirefoxServersActivity : Activity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var testBtn: LinearLayout
     private var locations: JSONArray? = null
+    private var pingRan = false
     private val ctx get() = this as android.content.Context
     private val t get() = FirefoxTheme
 
@@ -121,8 +122,11 @@ class FirefoxServersActivity : Activity() {
 
                 renderLocations()
 
-                // Auto-ping only when core is running (API available)
-                if (FirefoxApi.isAvailable()) runPing()
+                // Auto-ping only on first load, not after ping refresh
+                if (!pingRan && FirefoxApi.isAvailable()) {
+                    pingRan = true
+                    runPing()
+                }
             }
         }.start()
     }
