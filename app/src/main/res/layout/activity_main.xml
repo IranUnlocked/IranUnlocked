@@ -120,7 +120,6 @@
 
             <!-- telemetry strip: download | upload -->
             <LinearLayout
-                android:id="@+id/telemetryStrip"
                 android:layout_width="match_parent"
                 android:layout_height="88dp"
                 android:layout_marginTop="14dp"
@@ -130,85 +129,51 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <!-- live speed: download bars up, upload bars down (same for every engine) -->
-                <LinearLayout
+                <FrameLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="2"
-                    android:layoutDirection="ltr"
-                    android:orientation="vertical"
-                    android:paddingStart="12dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="6dp">
+                    android:layout_weight="1">
+
+                    <com.iranunlocked.vpn.ui.WaterView
+                        android:id="@+id/downWater"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal">
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/downText"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="left"
-                            android:maxLines="1"
-                            android:text="↓ 0 B/s"
-                            android:textColor="@color/download"
-                            android:textDirection="ltr"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
-                        <TextView
-                            android:id="@+id/upText"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="right"
-                            android:maxLines="1"
-                            android:text="↑ 0 B/s"
-                            android:textColor="@color/upload"
-                            android:textDirection="ltr"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                        <TextView android:id="@+id/downText" style="@style/StatValue" android:text="0 B" />
+                        <TextView style="@style/StatLabel" android:text="@string/download" />
                     </LinearLayout>
+                </FrameLayout>
+
+                <View style="@style/StatDivider" />
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <com.iranunlocked.vpn.ui.WaterView
+                        android:id="@+id/upWater"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal">
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/downTotal"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="left"
-                            android:maxLines="1"
-                            android:text="0 B"
-                            android:textColor="@color/text_secondary"
-                            android:textDirection="ltr"
-                            android:textSize="10sp" />
-                        <TextView
-                            android:id="@+id/upTotal"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="right"
-                            android:maxLines="1"
-                            android:text="0 B"
-                            android:textColor="@color/text_secondary"
-                            android:textDirection="ltr"
-                            android:textSize="10sp" />
+                        <TextView android:id="@+id/upText" style="@style/StatValue" android:text="0 B" />
+                        <TextView style="@style/StatLabel" android:text="@string/upload" />
                     </LinearLayout>
-
-                    <com.iranunlocked.vpn.ui.MirrorBarsView
-                        android:id="@+id/speedBars"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_marginTop="2dp"
-                        android:layout_weight="1" />
-                </LinearLayout>
+                </FrameLayout>
 
                 <View android:id="@+id/pingDivider" style="@style/StatDivider" />
 
