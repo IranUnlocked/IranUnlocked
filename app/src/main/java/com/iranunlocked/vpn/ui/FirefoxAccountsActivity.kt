@@ -326,20 +326,16 @@ class FirefoxAccountsActivity : Activity() {
         // Enable/disable switch
         val sw = Switch(this).apply { isChecked = enabled }
         sw.setOnCheckedChangeListener { _, v ->
-            Thread {
-                val result = FirefoxApi.enableAccount(id, v)
-                runOnUiThread {
-                    if (result == null) {
-                        // API call failed — revert the switch and show error
-                        sw.isChecked = !v
-                        android.widget.Toast.makeText(this@FirefoxAccountsActivity,
-                            LocaleHelper.loc("Firefox core not running", "هسته Firefox در حال اجرا نیست"),
-                            android.widget.Toast.LENGTH_SHORT).show()
-                    } else {
-                        loadAccounts()
-                    }
-                }
-            }.start()
+            // Save locally first — works regardless of core status
+            val accounts = store.firefoxAccounts().toMutableList()
+            val idx = accounts.indexOfFirst { it.token == id }
+            if (idx >= 0) {
+                accounts[idx] = accounts[idx].copy(enabled = v)
+                store.saveFirefoxAccounts(accounts)
+            }
+            // Also notify Go core if running (best effort)
+            Thread { FirefoxApi.enableAccount(id, v) }.start()
+            loadAccounts()
         }
         actionsRow.addView(sw)
 
