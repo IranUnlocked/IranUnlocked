@@ -657,7 +657,7 @@ async function sendApp(env, chatId, lang) {
   const tag = cachedTag || "latest";
   const base = `https://github.com/IranUnlocked/IranUnlocked/releases/download/${tag}/`;
   let header = t(lang, "appTitle");
-  if (ver) header += "\n" + t(lang, "appVersion", ver);
+  if (ver) header += "\n" + t(lang, "appVersion", "\u200E" + ver);
 
   await tg(env, "sendMessage", { chat_id: chatId, text: header });
 
@@ -676,7 +676,7 @@ async function sendApp(env, chatId, lang) {
         const blob = await fr.blob();
         const fd = new FormData();
         fd.append("chat_id", String(chatId));
-        fd.append("caption", ver ? `${label}\n📌 نسخه: ${ver}\n🔗 ${url}` : `${label}\n🔗 ${url}`);
+        fd.append("caption", ver ? `${label}\n📌 نسخه: \u200E${ver}\n🔗 ${url}` : `${label}\n🔗 ${url}`);
         fd.append("document", blob, name);
         const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: fd });
         const j = await r.json();
@@ -685,7 +685,7 @@ async function sendApp(env, chatId, lang) {
     } catch (_) {}
     if (!okSent) {
       const fallbackText = ver
-        ? `${label}\n📌 نسخه: ${ver}\n🔗 ${url}`
+        ? `${label}\n📌 نسخه: \u200E${ver}\n🔗 ${url}`
         : `${label}\n🔗 ${url}`;
       await tg(env, "sendMessage", { chat_id: chatId, text: fallbackText, disable_web_page_preview: true });
     }
