@@ -212,8 +212,6 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         VpnState.addListener(stateListener)
-        // Rebuild Firefox panel so server subtitle refreshes after returning from servers page
-        if (store.engine == "firefox") firefoxPanelBuilt = false
         renderState()
         classify()
         main.post(ticker)
@@ -565,40 +563,6 @@ class MainActivity : BaseActivity() {
             TileAccent(0xFFF0997B.toInt(), 0xFFD85A30.toInt())   // coral — settings
         )
 
-        // ── Resolve selected server name + ping for tile ──
-        val foxCountryCode = store.firefoxRoutingCountry
-        var foxServerName = when (foxCountryCode) {
-            "", "auto" -> "پیشنهادی"
-            "fastest" -> "سریع‌ترین"
-            else -> foxCountryCode.uppercase()
-        }
-        var foxPing = 0
-        // Try to get the name & ping from cached locations
-        if (foxCountryCode.length == 2) {
-            val cached = store.cachedFirefoxLocations()
-            if (cached != null) {
-                try {
-                    val obj = org.json.JSONObject(cached)
-                    val arr = obj.optJSONArray("locations")
-                    if (arr != null) for (i in 0 until arr.length()) {
-                        val loc = arr.getJSONObject(i)
-                        if (loc.optString("code", "").equals(foxCountryCode, true)) {
-                            foxServerName = loc.optString("name", foxServerName)
-                            foxPing = loc.optInt("ping_ms", 0)
-                            break
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
-        }
-        // Build flag emoji
-        val foxFlag = if (foxCountryCode.length == 2) {
-            val f = 0x1F1E6 + (foxCountryCode[0].uppercaseChar() - 'A')
-            val s = 0x1F1E6 + (foxCountryCode[1].uppercaseChar() - 'A')
-            String(intArrayOf(f, s), 0, 2) + " "
-        } else ""
-        val serverSubtitle = foxFlag + foxServerName + if (foxPing > 0) "  ·  ${foxPing}ms" else ""
-
         val tiles = listOf(
             TileInfo(
                 R.drawable.ic_tile_server, "انتخاب سرور",
@@ -673,25 +637,8 @@ class MainActivity : BaseActivity() {
                 setTextColor(if (dark) 0xFF888888.toInt() else 0xFF555555.toInt())
                 gravity = android.view.Gravity.CENTER
                 maxLines = 2
-                setPadding(0, dp(8f), 0, if (idx == 0) 0 else dp(4f))
+                setPadding(0, dp(8f), 0, dp(4f))
             })
-
-            // Subtitle for server tile (first tile, idx=0)
-            if (idx == 0) {
-                tile.addView(android.widget.TextView(this).apply {
-                    text = serverSubtitle; textSize = 10f
-                    setTextColor(accentColor)
-                    gravity = android.view.Gravity.CENTER
-                    maxLines = 1
-                    setPadding(0, dp(2f), 0, dp(2f))
-                })
-            } else {
-                // Spacer to match server tile height
-                tile.addView(android.widget.TextView(this).apply {
-                    text = " "; textSize = 10f
-                    setPadding(0, dp(2f), 0, dp(2f))
-                })
-            }
 
             tileWrap.addView(tile)
 

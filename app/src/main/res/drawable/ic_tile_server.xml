@@ -2,9 +2,6 @@
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
     <!-- Tabler icon: world -->
-    <path android:fillColor="#000000"
-        android:pathData="M3,12a9,9 0,1 0,18 0a9,9 0,0 0,-18 0M3.6,9h16.8M3.6,15h16.8"
-        android:strokeColor="#000000" android:strokeWidth="0"/>
     <path android:pathData="M12,3c1.657,0 3,4.03 3,9s-1.343,9 -3,9s-3,-4.03 -3,-9s1.343,-9 3,-9z"
         android:strokeColor="#000000" android:strokeWidth="1.5" android:fillColor="@android:color/transparent"/>
     <path android:pathData="M12,3a9,9 0,0 1,9 9a9,9 0,0 1,-9 9a9,9 0,0 1,-9 -9a9,9 0,0 1,9 -9z"
