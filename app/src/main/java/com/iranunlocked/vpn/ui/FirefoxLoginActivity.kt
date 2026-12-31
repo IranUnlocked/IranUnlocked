@@ -368,19 +368,37 @@ class FirefoxLoginActivity : Activity() {
                         runOnUiThread { onSessionCaptured(email, sessionToken, 0) }
                     }
                 } else {
-                    // Account NOT verified — save data, wait for verification
+                    // Account NOT verified — register with Go core and start polling
+                    // Don't just wait for fxaccounts:verified (WebChannel event can be lost on page reload)
                     pendingLoginEmail = email
                     pendingLoginToken = sessionToken
                     runOnUiThread {
                         statusText.text = "کد تأیید به ایمیل ارسال شد — لطفاً ایمیل خود را بررسی کنید"
                         statusText.setTextColor(t.primaryColor(ctx))
                     }
-                    dlog("Account unverified, waiting for fxaccounts:verified...")
+                    dlog("Account unverified, registering with Go core + polling...")
+                    // Register session with Go core so it can track verification server-side
+                    Thread {
+                        try {
+                            val result = FirefoxApi.signInBrowser(email, sessionToken)
+                            val id = result?.optString("id", "") ?: ""
+                            if (id.isNotEmpty()) {
+                                signInId = id
+                                runOnUiThread { startPolling(id) }
+                                dlog("Registered unverified session with Go core, polling id=$id")
+                            } else {
+                                dlog("signInBrowser returned no id for unverified account, relying on WebChannel")
+                            }
+                        } catch (e: Exception) {
+                            dlog("WARN: signInBrowser for unverified failed: ${e.message}")
+                        }
+                    }.start()
                 }
             }
             "fxaccounts:verified" -> {
                 // User verified their email — now complete login
                 dlog("FxA account verified!")
+                pollTimer?.cancel() // Stop polling — WebChannel confirmed verification
                 val email = pendingLoginEmail ?: data?.optString("email", "") ?: ""
                 val token = pendingLoginToken ?: ""
                 if (token.isNotEmpty() && !sessionCaptured) {
@@ -504,6 +522,8 @@ class FirefoxLoginActivity : Activity() {
                     when (step) {
                         "done" -> {
                             pollTimer?.cancel()
+                            val doneEmail = state.optString("email", pendingLoginEmail ?: "")
+                            saveAccountDirect(doneEmail, id)
                             runOnUiThread { Toast.makeText(ctx, "✓ اکانت اضافه شد", Toast.LENGTH_LONG).show() }
                             syncAndFinish()
                         }
