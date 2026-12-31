@@ -555,21 +555,28 @@ class MainActivity : BaseActivity() {
         data class TileInfo(val iconRes: Int, val label: String,
                             val iconBg: Int, val iconFg: Int, val onClick: () -> Unit)
 
+        data class TileAccent(val dark: Int, val light: Int)
+        val tileAccents = listOf(
+            TileAccent(0xFF5DCAA5.toInt(), 0xFF1D9E75.toInt()),  // teal — server
+            TileAccent(0xFFAFA9EC.toInt(), 0xFF534AB7.toInt()),  // purple — accounts
+            TileAccent(0xFFF0997B.toInt(), 0xFFD85A30.toInt())   // coral — settings
+        )
+
         val tiles = listOf(
             TileInfo(
                 R.drawable.ic_tile_server, "انتخاب سرور",
-                if (dark) 0xFF2A2A30.toInt() else 0xFFE8F0FE.toInt(),
-                if (dark) 0xFFB0B0B8.toInt() else 0xFF1A56DB.toInt()
+                if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
+                if (dark) tileAccents[0].dark else tileAccents[0].light
             ) { startActivity(android.content.Intent(this, FirefoxServersActivity::class.java)) },
             TileInfo(
                 R.drawable.ic_tile_accounts, "مدیریت اکانت‌ها",
-                if (dark) 0xFF2A2A30.toInt() else 0xFFE6F4EA.toInt(),
-                if (dark) 0xFFB0B0B8.toInt() else 0xFF137333.toInt()
+                if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
+                if (dark) tileAccents[1].dark else tileAccents[1].light
             ) { startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java)) },
             TileInfo(
                 R.drawable.ic_tile_settings, "تنظیمات بیشتر",
-                if (dark) 0xFF2A2A30.toInt() else 0xFFFEF3E0.toInt(),
-                if (dark) 0xFFB0B0B8.toInt() else 0xFFB45309.toInt()
+                if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
+                if (dark) tileAccents[2].dark else tileAccents[2].light
             ) { startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java)) }
         )
 
@@ -580,64 +587,75 @@ class MainActivity : BaseActivity() {
             setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
         }
 
-        for (info in tiles) {
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = android.view.Gravity.CENTER
-                val bg = android.graphics.drawable.GradientDrawable()
-                bg.cornerRadius = dp(16f).toFloat()
-                bg.setColor(getColor(R.color.card))
-                bg.setStroke(1, getColor(R.color.card_border))
-                background = bg
-                setPadding(dp(8f), dp(18f), dp(8f), dp(18f))
+        for ((idx, info) in tiles.withIndex()) {
+            val accentColor = if (dark) tileAccents[idx].dark else tileAccents[idx].light
+
+            // Outer wrapper for clipping the accent line
+            val tileWrap = android.widget.FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
                     it.marginStart = dp(5f); it.marginEnd = dp(5f)
                 }
-                setOnClickListener { info.onClick() }
-                val attrs = intArrayOf(android.R.attr.selectableItemBackground)
-                val ta = this@MainActivity.obtainStyledAttributes(attrs)
-                foreground = ta.getDrawable(0); ta.recycle()
                 clipToOutline = true
                 outlineProvider = object : android.view.ViewOutlineProvider() {
                     override fun getOutline(v: View, o: android.graphics.Outline) {
-                        o.setRoundRect(0, 0, v.width, v.height, dp(16f).toFloat())
+                        o.setRoundRect(0, 0, v.width, v.height, dp(14f).toFloat())
                     }
                 }
             }
 
-            // Icon circle
-            val iconSize = dp(46f)
-            val iconWrap = android.widget.FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
-                val circle = android.graphics.drawable.GradientDrawable()
-                if (dark) {
-                    circle.shape = android.graphics.drawable.GradientDrawable.OVAL
-                    circle.setColor(info.iconBg)
-                } else {
-                    circle.cornerRadius = dp(12f).toFloat()
-                    circle.setColor(info.iconBg)
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                val bg = android.graphics.drawable.GradientDrawable()
+                bg.cornerRadius = dp(14f).toFloat()
+                bg.setColor(if (dark) 0xFF1A1A1A.toInt() else 0xFFF7F7F7.toInt())
+                bg.setStroke(1, if (dark) 0xFF252525.toInt() else 0xFFE0E0E0.toInt())
+                background = bg
+                setPadding(dp(8f), dp(16f), dp(8f), dp(14f))
+                layoutParams = android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT)
+                setOnClickListener { info.onClick() }
+                val attrs = intArrayOf(android.R.attr.selectableItemBackground)
+                val ta = this@MainActivity.obtainStyledAttributes(attrs)
+                foreground = ta.getDrawable(0); ta.recycle()
+            }
+
+            // Icon (no circle bg, just colored icon)
+            tile.addView(android.widget.ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(28f), dp(28f)).also {
+                    it.gravity = android.view.Gravity.CENTER
                 }
-                background = circle
-            }
-            val icon = android.widget.ImageView(this).apply {
-                layoutParams = android.widget.FrameLayout.LayoutParams(dp(22f), dp(22f),
-                    android.view.Gravity.CENTER)
                 setImageResource(info.iconRes)
-                setColorFilter(info.iconFg)
-            }
-            iconWrap.addView(icon)
-            tile.addView(iconWrap)
+                setColorFilter(accentColor)
+            })
 
             // Label
             tile.addView(android.widget.TextView(this).apply {
                 text = info.label; textSize = 12f
-                setTextColor(if (dark) 0xFFD4D4DC.toInt() else 0xFF333338.toInt())
+                setTextColor(if (dark) 0xFF888888.toInt() else 0xFF555555.toInt())
                 gravity = android.view.Gravity.CENTER
                 maxLines = 2
-                setPadding(0, dp(10f), 0, 0)
+                setPadding(0, dp(8f), 0, dp(4f))
             })
 
-            tilesRow.addView(tile)
+            tileWrap.addView(tile)
+
+            // Accent line at bottom center
+            val lineW = dp(40f)
+            val lineH = dp(2f)
+            tileWrap.addView(View(this).apply {
+                layoutParams = android.widget.FrameLayout.LayoutParams(lineW, lineH,
+                    android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).also {
+                    it.bottomMargin = dp(0f)
+                }
+                val lineBg = android.graphics.drawable.GradientDrawable()
+                lineBg.cornerRadius = dp(2f).toFloat()
+                lineBg.setColor(accentColor)
+                background = lineBg
+            })
+
+            tilesRow.addView(tileWrap)
         }
 
         panel.addView(tilesRow)
