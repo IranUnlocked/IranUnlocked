@@ -144,10 +144,10 @@ class SettingsActivity : BaseActivity() {
             cdn.addView(cdnDesc)
             cdn.addView(divider())
             cdnEdgeIps = multiLineField(cdn, R.string.psiphon_cdn_edge_ips, R.string.psiphon_cdn_edge_ips_desc,
-                store.psiphonCdnEdgeIps, "مثال: 104.16.0.0/16, 172.67.1.1")
+                store.psiphonCdnEdgeIps, "Example: 104.16.0.0/16, 172.67.1.1")
             cdn.addView(divider())
             cdnSniHostnames = multiLineField(cdn, R.string.psiphon_cdn_sni_hostnames, R.string.psiphon_cdn_sni_hostnames_desc,
-                store.psiphonCdnSniHostnames, "مثال: google.com, bing.com")
+                store.psiphonCdnSniHostnames, "Example: google.com, bing.com")
             box.addView(cdn)
 
             // ---- Psiphon: SNI Scanner
@@ -210,17 +210,17 @@ class SettingsActivity : BaseActivity() {
             val ac = card()
             ac.addView(switchRow(R.string.fragment_enabled, R.string.fragment_enabled_desc, store.fragmentEnabled) { store.fragmentEnabled = it; changed = true })
             ac.addView(divider())
-            fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT, "مثال: 10-100")
-            fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT, "مثال: 10-20")
-            fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT, "مثال: tlshello")
+            fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT, "Example: 10-100")
+            fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT, "Example: 10-20")
+            fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT, "Example: tlshello")
             ac.addView(divider())
             ac.addView(switchRow(R.string.mux_enabled, R.string.mux_enabled_desc, store.muxEnabled) { store.muxEnabled = it; changed = true })
             ac.addView(divider())
-            muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 8")
-            muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "مثال: 16")
+            muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "Example: 8")
+            muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "Example: 16")
             ac.addView(choiceRow(R.string.mux_xudp_proxy_udp443, muxUdpLabel()) { pickMuxUdp() })
             ac.addView(divider())
-            sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT, "مثال: google.com")
+            sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT, "Example: google.com")
             ac.addView(divider())
             ac.addView(choiceRow(R.string.dns_method, dnsMethodLabel()) { pickDnsMethod() })
             ac.addView(divider())
@@ -337,33 +337,33 @@ class SettingsActivity : BaseActivity() {
     // ------------------------------------------------------------ Psiphon pickers
 
     private val REGIONS = arrayOf(
-        "" to "خودکار (بهترین عملکرد)",
-        "US" to "🇺🇸 آمریکا",
-        "GB" to "🇬🇧 بریتانیا",
-        "DE" to "🇩🇪 آلمان",
-        "NL" to "🇳🇱 هلند",
-        "FR" to "🇫🇷 فرانسه",
-        "JP" to "🇯🇵 ژاپن",
-        "SG" to "🇸🇬 سنگاپور",
-        "IN" to "🇮🇳 هند",
-        "CA" to "🇨🇦 کانادا",
-        "CH" to "🇨🇭 سوئیس",
-        "SE" to "🇸🇪 سوئد",
-        "ES" to "🇪🇸 اسپانیا",
-        "IT" to "🇮🇹 ایتالیا",
-        "RO" to "🇷🇴 رومانی",
-        "BG" to "🇧🇬 بلغارستان",
-        "HK" to "🇭🇰 هنگ‌کنگ",
-        "AT" to "🇦🇹 اتریش",
-        "CZ" to "🇨🇿 چک",
-        "FI" to "🇫🇮 فنلاند",
-        "NO" to "🇳🇴 نروژ",
-        "DK" to "🇩🇰 دانمارک",
+        "" to "Auto (best performance)",
+        "US" to "🇺🇸 USA",
+        "GB" to "🇬🇧 UK",
+        "DE" to "🇩🇪 Germany",
+        "NL" to "🇳🇱 Netherlands",
+        "FR" to "🇫🇷 France",
+        "JP" to "🇯🇵 Japan",
+        "SG" to "🇸🇬 Singapore",
+        "IN" to "🇮🇳 India",
+        "CA" to "🇨🇦 Canada",
+        "CH" to "🇨🇭 Switzerland",
+        "SE" to "🇸🇪 Sweden",
+        "ES" to "🇪🇸 Spain",
+        "IT" to "🇮🇹 Italy",
+        "RO" to "🇷🇴 Romania",
+        "BG" to "🇧🇬 Bulgaria",
+        "HK" to "🇭🇰 Hong Kong",
+        "AT" to "🇦🇹 Austria",
+        "CZ" to "🇨🇿 Czech Republic",
+        "FI" to "🇫🇮 Finland",
+        "NO" to "🇳🇴 Norway",
+        "DK" to "🇩🇰 Denmark",
     )
 
     private fun regionLabel(): String {
         val code = store.psiphonRegion
-        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) "خودکار" else code
+        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) "Auto" else code
     }
 
     private fun pickRegion() {

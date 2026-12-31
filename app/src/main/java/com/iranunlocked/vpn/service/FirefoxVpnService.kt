@@ -125,7 +125,7 @@ class FirefoxVpnService : VpnService() {
                     val accFile = java.io.File(dataDir, "accounts.json")
                     val hasFileAccounts = accFile.exists() && accFile.length() > 10
                     if (!hasFileAccounts) {
-                        throw IllegalStateException("هیچ اکانتی اضافه نشده — ابتدا وارد شوید")
+                        throw IllegalStateException("No accounts added — sign in first")
                     }
                     log("No Store accounts but accounts.json exists (${accFile.length()} bytes)")
                 } else {

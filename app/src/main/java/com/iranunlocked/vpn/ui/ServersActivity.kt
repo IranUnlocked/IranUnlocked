@@ -329,15 +329,15 @@ class ServersActivity : BaseActivity() {
                         val success = results.filter { it.error == null }
                         val msg = buildString {
                             if (total > 0) {
-                                append("✅ $total سرور دریافت شد")
+                                append("✅ $total servers received")
                                 if (errors.isNotEmpty()) {
-                                    append("\n⚠️ ${errors.size} ساب‌اسکریپشن خطا داشت")
+                                    append("\n⚠️ ${errors.size} subscriptions had errors")
                                 }
                             } else if (errors.isNotEmpty()) {
-                                append("❌ خطا در دریافت سرورها")
+                                append("❌ Error getting servers")
                                 for (e in errors) append("\n${e.sub.name}: ${e.error}")
                             } else {
-                                append("سروری یافت نشد")
+                                append("No servers found")
                             }
                         }
                         toast(msg)

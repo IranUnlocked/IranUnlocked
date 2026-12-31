@@ -69,7 +69,7 @@ class LogActivity : BaseActivity() {
                 setTypeface(typeface, Typeface.BOLD)
             })
             addView(TextView(this@LogActivity).apply {
-                text = "لاگ موتورها و برنامه"
+                text = "Engine and app logs"
                 setTextColor(0xFF8B949E.toInt())
                 textSize = 13f
             })
@@ -92,7 +92,7 @@ class LogActivity : BaseActivity() {
             setPadding(dp(16), 0, dp(16), dp(8))
         }
         searchInput = EditText(this).apply {
-            hint = "جستجو..."
+            hint = "Search..."
             setHintTextColor(0xFF484F58.toInt())
             setTextColor(0xFFE6EDF3.toInt())
             textSize = 14f
@@ -180,13 +180,13 @@ class LogActivity : BaseActivity() {
     private fun buildSourceTabs() {
         sourceTabInner.removeAllViews()
         val tabs = listOf(
-            "all" to "همه",
+            "all" to "All",
             XRAY to "V2Ray",
             OPENVPN to "OpenVPN",
             PSIPHON to "Psiphon",
             AETHER to "Aether",
             FIREFOX to "Firefox",
-            APP to "برنامه"
+            APP to "App"
         )
         for ((key, label) in tabs) {
             sourceTabInner.addView(makeFilterTab(label, currentSource == key) {
@@ -201,10 +201,10 @@ class LogActivity : BaseActivity() {
     private fun buildLevelTabs() {
         levelTabRow.removeAllViews()
         val tabs = listOf(
-            "all" to "همه",
-            "error" to "خطا",
-            "warn" to "هشدار",
-            "info" to "اطلاعات"
+            "all" to "All",
+            "error" to "Error",
+            "warn" to "Warning",
+            "info" to "Info"
         )
         for ((key, label) in tabs) {
             val tab = makeFilterTab(label, currentLevel == key) {
@@ -449,26 +449,26 @@ class LogActivity : BaseActivity() {
 
     private fun copyLog() {
         val text = buildLogText()
-        if (text.isBlank()) { android.widget.Toast.makeText(this, "لاگی نیست", android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (text.isBlank()) { android.widget.Toast.makeText(this, "No logs", android.widget.Toast.LENGTH_SHORT).show(); return }
         val clip = android.content.ClipData.newPlainText("log", text)
         (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
-        android.widget.Toast.makeText(this, "کپی شد ✓", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, "Copied ✓", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun shareLog() {
         val text = buildLogText()
-        if (text.isBlank()) { android.widget.Toast.makeText(this, "لاگی نیست", android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (text.isBlank()) { android.widget.Toast.makeText(this, "No logs", android.widget.Toast.LENGTH_SHORT).show(); return }
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(android.content.Intent.EXTRA_TEXT, text)
         }
-        startActivity(android.content.Intent.createChooser(intent, "اشتراک لاگ"))
+        startActivity(android.content.Intent.createChooser(intent, "Share log"))
     }
 
     private fun clearLog() {
         synchronized(logs) { logs.clear() }
         refresh()
-        android.widget.Toast.makeText(this, "پاک شد ✓", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, "Cleared ✓", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     // ── Send feedback ──

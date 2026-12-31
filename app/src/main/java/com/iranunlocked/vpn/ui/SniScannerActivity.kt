@@ -67,7 +67,7 @@ class SniScannerActivity : BaseActivity() {
             setPadding(0, dp(4f), 0, dp(8f))
         }
         val countTitle = TextView(this).apply {
-            text = "تعداد IP برای اسکن:"
+            text = "Number of IPs to scan:"
             textSize = 13f
             typeface = Ui.bold(this@SniScannerActivity)
             setTextColor(getColor(R.color.text))
@@ -102,7 +102,7 @@ class SniScannerActivity : BaseActivity() {
 
         // ---- CDN Ranges info ----
         val rangeInfo = TextView(this).apply {
-            text = "رنج‌های CDN: Cloudflare (104.16-27, 172.67, 141.101, 162.159, 198.41) · Fastly (151.101) · Akamai (23.32-50) · Gcore (92.223)"
+            text = "CDN ranges: Cloudflare (104.16-27, 172.67, 141.101, 162.159, 198.41) · Fastly (151.101) · Akamai (23.32-50) · Gcore (92.223)"
             textSize = 10f
             typeface = Ui.regular(this@SniScannerActivity)
             setTextColor(getColor(R.color.text_secondary))
@@ -112,7 +112,7 @@ class SniScannerActivity : BaseActivity() {
 
         // ---- CDN IP preset buttons ----
         box.addView(TextView(this).apply {
-            text = "تولید IP از رنج CDN خاص:"
+            text = "Generate IPs from specific CDN range:"
             textSize = 11f
             setTextColor(0xFF888888.toInt())
             setPadding(0, 0, 0, dp(2f))
@@ -134,7 +134,7 @@ class SniScannerActivity : BaseActivity() {
             val newIps = ips.filter { it !in existing }
             store.psiphonCdnEdgeIps = if (current.isBlank()) newIps.joinToString(", ")
                 else current + ", " + newIps.joinToString(", ")
-            Toast.makeText(this, "$label: ${newIps.size} IP اضافه شد", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "$label: ${newIps.size} IPs added", Toast.LENGTH_SHORT).show()
         }
 
         fun cdnIpBtn(label: String, ranges: Array<String>): Button = Button(this).apply {
@@ -229,7 +229,7 @@ class SniScannerActivity : BaseActivity() {
 
         // ---- CDN provider preset buttons ----
         box.addView(TextView(this).apply {
-            text = "لیست‌های CDN"
+            text = "CDN Lists"
             textSize = 11f
             setTextColor(0xFF888888.toInt())
             setPadding(0, dp(8f), 0, dp(2f))
@@ -242,12 +242,12 @@ class SniScannerActivity : BaseActivity() {
             if (current.isBlank()) {
                 sniListInput.setText(domains.trim())
                 val count = domains.trim().split("\n").filter { it.isNotBlank() }.size
-                android.widget.Toast.makeText(this@SniScannerActivity, "✅ $count دامنه $label اضافه شد", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this@SniScannerActivity, "✅ $count $label domains added", android.widget.Toast.LENGTH_SHORT).show()
             } else if (newDomains.isNotEmpty()) {
                 sniListInput.setText(current + "\n" + newDomains.joinToString("\n"))
-                android.widget.Toast.makeText(this@SniScannerActivity, "✅ ${newDomains.size} دامنه جدید $label اضافه شد", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this@SniScannerActivity, "✅ ${newDomains.size} new $label domains added", android.widget.Toast.LENGTH_SHORT).show()
             } else {
-                android.widget.Toast.makeText(this@SniScannerActivity, "دامنه‌های $label قبلاً اضافه شده‌اند", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this@SniScannerActivity, "$label domains already added", android.widget.Toast.LENGTH_SHORT).show()
             }
             sniListInput.post { sniListInput.requestFocus(); sniListInput.setSelection(sniListInput.text.length) }
         }
@@ -281,7 +281,7 @@ class SniScannerActivity : BaseActivity() {
 
         // ---- Reset to defaults button ----
         box.addView(Button(this).apply {
-            text = "🔄  بازگشت به پیش‌فرض"
+            text = "🔄  Restore defaults"
             textSize = 11f
             typeface = Ui.bold(this@SniScannerActivity)
             isAllCaps = false
@@ -294,7 +294,7 @@ class SniScannerActivity : BaseActivity() {
                 store.psiphonRegion = ""
                 store.psiphonNetworkShare = false
                 sniListInput.setText("")
-                android.widget.Toast.makeText(this@SniScannerActivity, "تنظیمات سایفون به حالت پیش‌فرض برگشت", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this@SniScannerActivity, "Psiphon settings restored to default", android.widget.Toast.LENGTH_SHORT).show()
             }
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(8f)
@@ -392,19 +392,19 @@ class SniScannerActivity : BaseActivity() {
             visibility = View.GONE
         }
         copyIpButton = Button(this).apply {
-            text = "📋 کپی IP ها"
+            text = "📋 Copy IPs"
             textSize = 12f
             typeface = Ui.bold(this@SniScannerActivity)
-            setOnClickListener { copyToClipboard("IP ها", workingEdges.joinToString("\n")) }
+            setOnClickListener { copyToClipboard("IPs", workingEdges.joinToString("\n")) }
         }
         resultButtonsRow.addView(copyIpButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginEnd = dp(4f)
         })
         copySniButton = Button(this).apply {
-            text = "📋 کپی SNI ها"
+            text = "📋 Copy SNIs"
             textSize = 12f
             typeface = Ui.bold(this@SniScannerActivity)
-            setOnClickListener { copyToClipboard("SNI ها", workingSni.joinToString("\n")) }
+            setOnClickListener { copyToClipboard("SNIs", workingSni.joinToString("\n")) }
         }
         resultButtonsRow.addView(copySniButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(resultButtonsRow)
@@ -457,7 +457,7 @@ class SniScannerActivity : BaseActivity() {
         resultButtonsRow.visibility = View.GONE
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 0
-        resultsText.text = "در حال تولید $ipCount آی‌پی تصادفی از رنج‌های CDN..."
+        resultsText.text = "Generating $ipCount random IPs from CDN ranges..."
 
         val edges = generateEdgeIps(ipCount)
         val total = edges.size * sniList.size
@@ -465,7 +465,7 @@ class SniScannerActivity : BaseActivity() {
 
         Thread {
             val sb = StringBuilder()
-            sb.appendLine("🔍 اسکن ${edges.size} IP × ${sniList.size} SNI = $total ترکیب\n")
+            sb.appendLine("🔍 Scanning ${edges.size} IP × ${sniList.size} SNI = $total combinations\n")
             runOnUiThread { resultsText.text = sb.toString() }
 
             for (ip in edges) {
@@ -502,7 +502,7 @@ class SniScannerActivity : BaseActivity() {
                         workingSni.size, workingEdges.size))
                 } else {
                     resultButtonsRow.visibility = View.GONE
-                    sb.appendLine("هیچ ترکیب فعالی پیدا نشد. تعداد رو بیشتر کنید یا SNI جدید امتحان کنید.")
+                    sb.appendLine("No active combinations found. Increase the count or try new SNIs.")
                 }
                 resultsText.text = sb.toString()
             }
@@ -568,9 +568,9 @@ class SniScannerActivity : BaseActivity() {
                     workingEdges.clear(); workingEdges.addAll(foundIps)
                     saveButton.isEnabled = true
                     resultButtonsRow.visibility = View.VISIBLE
-                    resultsText.text = "✅ ${foundSni.size} SNI فعال · ${foundIps.size} IP کارآمد"
+                    resultsText.text = "✅ ${foundSni.size} active SNIs · ${foundIps.size} working IPs"
                 } else {
-                    resultsText.text = "❌ هیچ SNI فعالی پیدا نشد"
+                    resultsText.text = "❌ No active SNIs found"
                 }
             }
         }.start()
@@ -610,7 +610,7 @@ class SniScannerActivity : BaseActivity() {
     private fun copyToClipboard(label: String, text: String) {
         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
-        Toast.makeText(this, "$label کپی شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "$label copied", Toast.LENGTH_SHORT).show()
     }
 
     private fun parseList(text: String): List<String> =

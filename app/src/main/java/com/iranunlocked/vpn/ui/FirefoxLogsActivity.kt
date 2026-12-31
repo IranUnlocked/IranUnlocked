@@ -43,7 +43,7 @@ class FirefoxLogsActivity : Activity() {
         val t = FirefoxTheme
 
         val root = t.rootLayout(ctx)
-        root.addView(t.topBar(this, "لاگ‌ها"))
+        root.addView(t.topBar(this, "Logs"))
 
         val (scroll, container) = t.scrollContainer(ctx)
 
@@ -55,7 +55,7 @@ class FirefoxLogsActivity : Activity() {
         }
 
         // Level chips
-        val levels = listOf("DEBUG" to "همه", "INFO" to "INFO", "WARN" to "WARN", "ERROR" to "ERROR")
+        val levels = listOf("DEBUG" to "All", "INFO" to "INFO", "WARN" to "WARN", "ERROR" to "ERROR")
         val chipContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -68,7 +68,7 @@ class FirefoxLogsActivity : Activity() {
 
         // Text filter
         val filterInput = EditText(ctx).apply {
-            hint = "فیلتر متن..."; textSize = 13f
+            hint = "Filter text..."; textSize = 13f
             setTextColor(t.textColor(ctx))
             setHintTextColor(t.textSecondary(ctx))
             background = GradientDrawable().apply {
@@ -101,7 +101,7 @@ class FirefoxLogsActivity : Activity() {
             setOnCheckedChangeListener { _, v -> followMode = v }
         }
         actionRow.addView(TextView(ctx).apply {
-            text = "دنبال کردن"; textSize = 12f; setTextColor(t.textSecondary(ctx))
+            text = "Follow"; textSize = 12f; setTextColor(t.textSecondary(ctx))
             setPadding(0, 0, t.dp(ctx, 4), 0)
         })
         actionRow.addView(followSwitch)
@@ -110,13 +110,13 @@ class FirefoxLogsActivity : Activity() {
         })
         // Copy button
         actionRow.addView(TextView(ctx).apply {
-            text = "کپی"; textSize = 12f; setTextColor(t.primaryColor(ctx))
+            text = "Copy"; textSize = 12f; setTextColor(t.primaryColor(ctx))
             setPadding(t.dp(ctx, 12), t.dp(ctx, 6), t.dp(ctx, 12), t.dp(ctx, 6))
             setOnClickListener { copyLogs() }
         })
         // Clear button
         actionRow.addView(TextView(ctx).apply {
-            text = "پاک"; textSize = 12f; setTextColor(0xFFE53935.toInt())
+            text = "Clear"; textSize = 12f; setTextColor(0xFFE53935.toInt())
             setPadding(t.dp(ctx, 12), t.dp(ctx, 6), t.dp(ctx, 12), t.dp(ctx, 6))
             setOnClickListener { allEntries.clear(); renderLogs() }
         })
@@ -245,7 +245,7 @@ class FirefoxLogsActivity : Activity() {
             (filterText.isEmpty() || e.message.contains(filterText, ignoreCase = true))
         }
         if (filtered.isEmpty()) {
-            logContainer.addView(t.emptyText(ctx, "لاگی وجود ندارد"))
+            logContainer.addView(t.emptyText(ctx, "No logs available"))
             return
         }
         // Keep last 500
@@ -280,6 +280,6 @@ class FirefoxLogsActivity : Activity() {
         val text = allEntries.joinToString("\n") { "${it.level} ${it.message}" }
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("logs", text))
-        Toast.makeText(ctx, "کپی شد", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show()
     }
 }

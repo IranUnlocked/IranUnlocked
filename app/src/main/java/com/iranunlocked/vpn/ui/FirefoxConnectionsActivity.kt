@@ -34,7 +34,7 @@ class FirefoxConnectionsActivity : Activity() {
         val t = FirefoxTheme
 
         val root = t.rootLayout(ctx)
-        root.addView(t.topBar(this, "اتصالات"))
+        root.addView(t.topBar(this, "Connections"))
 
         val (scroll, container) = t.scrollContainer(ctx)
         root.addView(scroll)
@@ -46,7 +46,7 @@ class FirefoxConnectionsActivity : Activity() {
             setPadding(t.dp(ctx, 8), t.dp(ctx, 4), t.dp(ctx, 8), t.dp(ctx, 4))
         }
         clearRow.addView(TextView(ctx).apply {
-            text = "پاک کردن"
+            text = "Clear"
             textSize = 13f; setTextColor(t.primaryColor(ctx))
             setPadding(t.dp(ctx, 12), t.dp(ctx, 8), t.dp(ctx, 12), t.dp(ctx, 8))
             setOnClickListener { clearConnections() }
@@ -83,12 +83,12 @@ class FirefoxConnectionsActivity : Activity() {
             runOnUiThread {
                 listContainer.removeAllViews()
                 if (result == null) {
-                    listContainer.addView(FirefoxTheme.emptyText(ctx, "دریافت نشد"))
+                    listContainer.addView(FirefoxTheme.emptyText(ctx, "Failed to fetch"))
                     return@runOnUiThread
                 }
                 val arr = result.optJSONArray("connections")
                 if (arr == null || arr.length() == 0) {
-                    listContainer.addView(FirefoxTheme.emptyText(ctx, "اتصال فعالی وجود ندارد"))
+                    listContainer.addView(FirefoxTheme.emptyText(ctx, "No active connections"))
                     return@runOnUiThread
                 }
 
@@ -146,10 +146,10 @@ class FirefoxConnectionsActivity : Activity() {
         // Route badge
         val (routeLabel, routeColor) = when (route) {
             "vpn" -> "VPN" to 0xFF4CAF50.toInt()
-            "direct" -> "مستقیم" to 0xFF3E8AF0.toInt()
+            "direct" -> "Direct" to 0xFF3E8AF0.toInt()
             "warp" -> "WARP" to 0xFFF38020.toInt()
-            "blocked" -> "مسدود" to 0xFF888888.toInt()
-            "failed" -> "خطا" to 0xFFE53935.toInt()
+            "blocked" -> "Blocked" to 0xFF888888.toInt()
+            "failed" -> "Error" to 0xFFE53935.toInt()
             else -> route to 0xFF888888.toInt()
         }
         targetRow.addView(TextView(ctx).apply {
