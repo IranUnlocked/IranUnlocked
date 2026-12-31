@@ -212,6 +212,8 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         VpnState.addListener(stateListener)
+        // Rebuild Firefox panel so server subtitle refreshes after returning from servers page
+        if (store.engine == "firefox") firefoxPanelBuilt = false
         renderState()
         classify()
         main.post(ticker)
