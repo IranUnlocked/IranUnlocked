@@ -84,7 +84,7 @@ object XrayCore {
     fun measureDelay(ctx: Context, p: Profile, url: String): Long {
         init(ctx)
         return try {
-            val d = Libv2ray.measureOutboundDelay(ConfigBuilder.buildForTest(p), url)
+            val d = Libv2ray.measureOutboundDelay(ConfigBuilder.buildForTest(p), url, 10L)
             if (d < 0) -2 else d
         } catch (e: Exception) {
             -2
