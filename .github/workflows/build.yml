@@ -263,5 +263,26 @@ jobs:
           archive: false
           if-no-files-found: error
 
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION_NAME}"
+          TITLE="IranUnlocked ${TAG}"
+          BODY="### IranUnlocked ${TAG}
 
-      # Release is created manually when ready — APKs are available as workflow artifacts above
+🔄 **نسخه جدید / New Version**
+
+نسخه ${VERSION_NAME} منتشر شد.
+Version ${VERSION_NAME} released.
+
+📥 فایل مناسب دستگاه خود را دانلود کنید:
+- **arm64-v8a** — اکثر گوشی‌های جدید / Most modern phones
+- **armeabi-v7a** — گوشی‌های قدیمی‌تر / Older phones
+- **universal** — همه دستگاه‌ها / All devices
+- **x86_64** — شبیه‌ساز / Emulator"
+
+          gh release create "$TAG" out/*.apk \
+            --title "$TITLE" \
+            --notes "$BODY" \
+            --latest
