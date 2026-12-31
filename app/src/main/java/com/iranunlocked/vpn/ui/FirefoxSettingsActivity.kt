@@ -264,12 +264,21 @@ class FirefoxSettingsActivity : Activity() {
             setTextColor(if (enabled) t.textColor(ctx) else t.textSecondary(ctx))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        row.addView(Switch(ctx).apply {
-            isChecked = enabled
-            setOnCheckedChangeListener { _, v ->
-                Thread { FirefoxApi.enableAccount(id, v) }.start()
-            }
-        })
+        val sw = Switch(ctx).apply { isChecked = enabled }
+        sw.setOnCheckedChangeListener { _, v ->
+            Thread {
+                val result = FirefoxApi.enableAccount(id, v)
+                if (result == null) {
+                    (ctx as? android.app.Activity)?.runOnUiThread {
+                        sw.isChecked = !v
+                        android.widget.Toast.makeText(ctx,
+                            LocaleHelper.loc("Firefox core not running", "هسته Firefox در حال اجرا نیست"),
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.start()
+        }
+        row.addView(sw)
         return row
     }
 

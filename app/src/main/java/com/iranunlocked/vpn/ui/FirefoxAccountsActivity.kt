@@ -324,15 +324,24 @@ class FirefoxAccountsActivity : Activity() {
         }
 
         // Enable/disable switch
-        actionsRow.addView(Switch(this).apply {
-            isChecked = enabled
-            setOnCheckedChangeListener { _, v ->
-                Thread {
-                    FirefoxApi.enableAccount(id, v)
-                    runOnUiThread { loadAccounts() }
-                }.start()
-            }
-        })
+        val sw = Switch(this).apply { isChecked = enabled }
+        sw.setOnCheckedChangeListener { _, v ->
+            Thread {
+                val result = FirefoxApi.enableAccount(id, v)
+                runOnUiThread {
+                    if (result == null) {
+                        // API call failed — revert the switch and show error
+                        sw.isChecked = !v
+                        android.widget.Toast.makeText(this@FirefoxAccountsActivity,
+                            LocaleHelper.loc("Firefox core not running", "هسته Firefox در حال اجرا نیست"),
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        loadAccounts()
+                    }
+                }
+            }.start()
+        }
+        actionsRow.addView(sw)
 
         actionsRow.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
