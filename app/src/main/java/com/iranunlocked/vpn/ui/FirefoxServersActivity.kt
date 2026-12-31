@@ -43,7 +43,7 @@ class FirefoxServersActivity : Activity() {
         store = Store.get(this)
 
         val root = t.rootLayout(ctx)
-        root.addView(t.topBar(this, "Servers"))
+        root.addView(t.topBar(this, LocaleHelper.loc("Servers", "سرورها")))
 
         // ---- Progress
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -76,9 +76,9 @@ class FirefoxServersActivity : Activity() {
         listContainer.removeAllViews()
 
         // Placeholder while loading
-        listContainer.addView(sectionHeader("Auto"))
+        listContainer.addView(sectionHeader(LocaleHelper.loc("Auto", "خودکار")))
         listContainer.addView(t.card(ctx).apply {
-            addView(t.emptyText(ctx, "Fetching..."))
+            addView(t.emptyText(ctx, LocaleHelper.loc("Fetching...", "در حال دریافت...")))
         })
 
         Thread {
@@ -103,9 +103,9 @@ class FirefoxServersActivity : Activity() {
                 progressBar.visibility = View.GONE
                 if (result == null) {
                     listContainer.removeAllViews()
-                    listContainer.addView(sectionHeader("Auto"))
+                    listContainer.addView(sectionHeader(LocaleHelper.loc("Auto", "خودکار")))
                     listContainer.addView(t.card(ctx).apply {
-                        addView(t.emptyText(ctx, "Firefox core is not active\nTo view servers, first add a Firefox account and connect."))
+                        addView(t.emptyText(ctx, LocaleHelper.loc("Firefox core is not active\nTo view servers, first add a Firefox account and connect.", "هسته Firefox فعال نیست\nبرای مشاهده سرورها ابتدا یک اکانت Firefox اضافه کرده و متصل شوید.")))
                     })
                     return@runOnUiThread
                 }
@@ -113,9 +113,9 @@ class FirefoxServersActivity : Activity() {
                 locations = result.optJSONArray("locations")
                 if (locations == null || locations!!.length() == 0) {
                     listContainer.removeAllViews()
-                    listContainer.addView(sectionHeader("Auto"))
+                    listContainer.addView(sectionHeader(LocaleHelper.loc("Auto", "خودکار")))
                     listContainer.addView(t.card(ctx).apply {
-                        addView(t.emptyText(ctx, "No servers found\nFirst add a Firefox account from Firefox Settings and connect."))
+                        addView(t.emptyText(ctx, LocaleHelper.loc("No servers found\nFirst add a Firefox account from Firefox Settings and connect.", "سرور یافت نشد\nابتدا از تنظیمات Firefox یک اکانت اضافه کنید.")))
                     })
                     return@runOnUiThread
                 }
@@ -136,7 +136,7 @@ class FirefoxServersActivity : Activity() {
         val current = store.firefoxRoutingCountry.lowercase()
 
         // ============ Automatic section ============
-        listContainer.addView(sectionHeader("Auto"))
+        listContainer.addView(sectionHeader(LocaleHelper.loc("Auto", "خودکار")))
 
         val topCard = t.card(ctx)
 
@@ -144,8 +144,8 @@ class FirefoxServersActivity : Activity() {
         topCard.addView(autoRow(
             iconText = "✦", iconBg = 0xFFE8E0F0.toInt(), iconFg = 0xFF6B4FA0.toInt(),
             darkIconBg = 0xFF2A2540.toInt(), darkIconFg = 0xFFB09CE0.toInt(),
-            title = "Recommended",
-            subtitle = "Mozilla selects the best location.",
+            title = LocaleHelper.loc("Recommended", "پیشنهادی"),
+            subtitle = LocaleHelper.loc("Mozilla selects the best location.", "Mozilla بهترین مکان را انتخاب می‌کند."),
             selected = current.isEmpty()
         ) { selectLocation("") })
 
@@ -155,8 +155,8 @@ class FirefoxServersActivity : Activity() {
         topCard.addView(autoRow(
             iconText = "⚡", iconBg = 0xFFFDE8F0.toInt(), iconFg = 0xFFD04080.toInt(),
             darkIconBg = 0xFF3A1A2A.toInt(), darkIconFg = 0xFFF080A0.toInt(),
-            title = "Fastest",
-            subtitle = "Location with the lowest latency per connection.",
+            title = LocaleHelper.loc("Fastest", "سریع‌ترین"),
+            subtitle = LocaleHelper.loc("Location with the lowest latency per connection.", "مکانی با کمترین تأخیر در هر اتصال."),
             selected = current == "fastest"
         ) { selectLocation("fastest") })
 
@@ -200,7 +200,7 @@ class FirefoxServersActivity : Activity() {
         listContainer.addView(locsCard)
     }
 
-    // ---- Section header (like "Automatic", "Locations")
+    // ---- Section header (like "Automatic", LocaleHelper.loc("Locations", "مکان‌ها"))
     private fun sectionHeader(text: String): TextView {
         return TextView(this).apply {
             this.text = text
@@ -219,7 +219,7 @@ class FirefoxServersActivity : Activity() {
             setPadding(0, t.dp(ctx, 8), 0, 0)
         }
 
-        // Row: "Locations" + "Test real delay"
+        // Row: LocaleHelper.loc("Locations", "مکان‌ها") + "Test real delay"
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -227,7 +227,7 @@ class FirefoxServersActivity : Activity() {
         }
 
         row.addView(TextView(this).apply {
-            text = "Locations"
+            text = LocaleHelper.loc("Locations", "مکان‌ها")
             textSize = 14f
             setTextColor(t.primaryColor(ctx))
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -248,7 +248,7 @@ class FirefoxServersActivity : Activity() {
             setPadding(0, 0, t.dp(ctx, 4), 0)
         })
         testBtn.addView(TextView(this).apply {
-            text = "Test Real Latency"
+            text = LocaleHelper.loc("Test Real Latency", "تست تأخیر واقعی")
             textSize = 13f
             setTextColor(t.textColor(ctx))
         })
@@ -258,7 +258,7 @@ class FirefoxServersActivity : Activity() {
         // Answered count
         if (answered > 0 || total > 0) {
             answeredText = TextView(this).apply {
-                text = "$answered of $total answered"
+                text = LocaleHelper.loc("$answered of $total answered", "$answered از $total پاسخ داده شده")
                 textSize = 12f
                 setTextColor(t.textSecondary(ctx))
                 setPadding(t.dp(ctx, 4), 0, 0, t.dp(ctx, 8))
@@ -433,17 +433,17 @@ class FirefoxServersActivity : Activity() {
                 progressBar.visibility = View.GONE
                 if (result != null && result.optInt("_status") in 200..299) {
                     store.firefoxRoutingCountry = code
-                    Toast.makeText(this, "✓ Server changed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, LocaleHelper.loc("✓ Server changed", "✓ سرور تغییر کرد"), Toast.LENGTH_SHORT).show()
                     setResult(RESULT_OK)
                     finish()
                 } else if (result == null) {
                     // Core not running — save locally, will apply on next connect
                     store.firefoxRoutingCountry = code
-                    Toast.makeText(this, "✓ Server saved (applied on next connection)", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, LocaleHelper.loc("✓ Server saved (applied on next connection)", "✓ سرور ذخیره شد (اعمال در اتصال بعدی)"), Toast.LENGTH_SHORT).show()
                     setResult(RESULT_OK)
                     finish()
                 } else {
-                    Toast.makeText(this, "Error changing server", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, LocaleHelper.loc("Error changing server", "خطا در تغییر سرور"), Toast.LENGTH_SHORT).show()
                 }
             }
         }.start()

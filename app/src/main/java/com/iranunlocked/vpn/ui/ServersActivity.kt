@@ -329,15 +329,15 @@ class ServersActivity : BaseActivity() {
                         val success = results.filter { it.error == null }
                         val msg = buildString {
                             if (total > 0) {
-                                append("✅ $total servers received")
+                                append(LocaleHelper.loc("✅ $total servers received", "✅ $total سرور دریافت شد"))
                                 if (errors.isNotEmpty()) {
-                                    append("\n⚠️ ${errors.size} subscriptions had errors")
+                                    append(LocaleHelper.loc("\n⚠️ ${errors.size} subscriptions had errors", "\n⚠️ ${errors.size} ساب‌اسکریپشن خطا داشت"))
                                 }
                             } else if (errors.isNotEmpty()) {
-                                append("❌ Error getting servers")
+                                append(LocaleHelper.loc("❌ Error getting servers", "❌ خطا در دریافت سرورها"))
                                 for (e in errors) append("\n${e.sub.name}: ${e.error}")
                             } else {
-                                append("No servers found")
+                                append(LocaleHelper.loc("No servers found", "سروری یافت نشد"))
                             }
                         }
                         toast(msg)

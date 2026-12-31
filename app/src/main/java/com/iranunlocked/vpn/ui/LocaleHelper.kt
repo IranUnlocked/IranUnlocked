@@ -7,6 +7,10 @@ import java.util.Locale
 
 /** Applies the language and theme chosen in settings to a context. */
 object LocaleHelper {
+    /** Returns the right string for the current locale. No context needed. */
+    fun loc(en: String, fa: String): String =
+        if (Locale.getDefault().language == "fa") fa else en
+
     fun wrap(base: Context): Context {
         val store = Store.get(base)
         val config = Configuration(base.resources.configuration)

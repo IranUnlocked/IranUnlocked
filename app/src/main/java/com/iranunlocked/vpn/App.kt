@@ -6,6 +6,7 @@ import com.iranunlocked.vpn.data.Subscription
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
+import com.iranunlocked.vpn.ui.LocaleHelper
 
 class App : Application() {
 
@@ -85,12 +86,12 @@ class App : Application() {
         /** Built-in fallback used until the remote list is fetched. */
         val FREE_SUBS: List<Pair<String, String>> = listOf(
             "VPN-cat" to "https://raw.githubusercontent.com/ShadowException/VPN/refs/heads/main/configs/VPN-cat",
-            "Petrinia" to "https://raw.githubusercontent.com/patterniha/Free-Configs/main/configs.txt",
+            LocaleHelper.loc("Petrinia", "پترنیها") to "https://raw.githubusercontent.com/patterniha/Free-Configs/main/configs.txt",
             "AzadNet" to "https://raw.githubusercontent.com/AzadNetCH/Clash/main/AzadNet.txt",
             "hamedp71" to "https://zaya.link/hamedp71",
             "Lantern" to "https://lantern.darkpx.workers.dev/sub",
-            "Mahsa" to "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",
-            "Anonymous" to "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt",
+            LocaleHelper.loc("Mahsa", "مهسا") to "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",
+            LocaleHelper.loc("Anonymous", "انانیموس") to "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt",
         )
 
         /** Parses the free-subs list format: "name|url" per line, # comments ignored. */

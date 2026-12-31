@@ -34,7 +34,7 @@ class FirefoxConnectionsActivity : Activity() {
         val t = FirefoxTheme
 
         val root = t.rootLayout(ctx)
-        root.addView(t.topBar(this, "Connections"))
+        root.addView(t.topBar(this, LocaleHelper.loc("Connections", "اتصالات")))
 
         val (scroll, container) = t.scrollContainer(ctx)
         root.addView(scroll)
@@ -46,7 +46,7 @@ class FirefoxConnectionsActivity : Activity() {
             setPadding(t.dp(ctx, 8), t.dp(ctx, 4), t.dp(ctx, 8), t.dp(ctx, 4))
         }
         clearRow.addView(TextView(ctx).apply {
-            text = "Clear"
+            text = LocaleHelper.loc("Clear", "پاک کردن")
             textSize = 13f; setTextColor(t.primaryColor(ctx))
             setPadding(t.dp(ctx, 12), t.dp(ctx, 8), t.dp(ctx, 12), t.dp(ctx, 8))
             setOnClickListener { clearConnections() }
@@ -83,12 +83,12 @@ class FirefoxConnectionsActivity : Activity() {
             runOnUiThread {
                 listContainer.removeAllViews()
                 if (result == null) {
-                    listContainer.addView(FirefoxTheme.emptyText(ctx, "Failed to fetch"))
+                    listContainer.addView(FirefoxTheme.emptyText(ctx, LocaleHelper.loc("Failed to fetch", "دریافت نشد")))
                     return@runOnUiThread
                 }
                 val arr = result.optJSONArray("connections")
                 if (arr == null || arr.length() == 0) {
-                    listContainer.addView(FirefoxTheme.emptyText(ctx, "No active connections"))
+                    listContainer.addView(FirefoxTheme.emptyText(ctx, LocaleHelper.loc("No active connections", "اتصال فعالی وجود ندارد")))
                     return@runOnUiThread
                 }
 
@@ -146,10 +146,10 @@ class FirefoxConnectionsActivity : Activity() {
         // Route badge
         val (routeLabel, routeColor) = when (route) {
             "vpn" -> "VPN" to 0xFF4CAF50.toInt()
-            "direct" -> "Direct" to 0xFF3E8AF0.toInt()
+            "direct" -> LocaleHelper.loc("Direct", "مستقیم") to 0xFF3E8AF0.toInt()
             "warp" -> "WARP" to 0xFFF38020.toInt()
-            "blocked" -> "Blocked" to 0xFF888888.toInt()
-            "failed" -> "Error" to 0xFFE53935.toInt()
+            "blocked" -> LocaleHelper.loc("Blocked", "مسدود") to 0xFF888888.toInt()
+            "failed" -> LocaleHelper.loc("Error", "خطا") to 0xFFE53935.toInt()
             else -> route to 0xFF888888.toInt()
         }
         targetRow.addView(TextView(ctx).apply {

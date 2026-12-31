@@ -67,7 +67,7 @@ class DownloadsActivity : BaseActivity() {
                 allItems = items
                 main.post { render() }
             } catch (e: Exception) {
-                main.post { showError(e.message ?: "Error") }
+                main.post { showError(e.message ?: LocaleHelper.loc("Error", "خطا")) }
             }
         }.start()
     }
@@ -91,7 +91,7 @@ class DownloadsActivity : BaseActivity() {
         // breadcrumb
         if (currentFolder.isNotEmpty()) {
             val breadcrumb = TextView(this).apply {
-                text = "🔙 Back  ‹  📁 $currentFolder"
+                text = LocaleHelper.loc("🔙 Back  ‹  📁 $currentFolder", "🔙 بازگشت  ‹  📁 $currentFolder")
                 textSize = 14f; typeface = Ui.bold(this@DownloadsActivity)
                 setTextColor(getColor(R.color.accent))
                 setPadding((8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
@@ -135,7 +135,7 @@ class DownloadsActivity : BaseActivity() {
 
                 val count = allItems.count { it.folder == folder }
                 val countTv = TextView(this).apply {
-                    text = "$count files"
+                    text = LocaleHelper.loc("$count files", "$count فایل")
                     textSize = 12f; typeface = Ui.regular(this@DownloadsActivity)
                     setTextColor(getColor(R.color.text_secondary))
                 }
@@ -196,12 +196,12 @@ class DownloadsActivity : BaseActivity() {
                 setTextColor(getColor(R.color.accent))
                 setPadding(0, (10 * d).toInt(), 0, 0)
                 setOnClickListener {
-                    text = "⏳ Downloading..."
+                    text = LocaleHelper.loc("⏳ Downloading...", "⏳ در حال دانلود...")
                     setTextColor(getColor(R.color.text_secondary))
                     isEnabled = false
                     downloadFile(item)
                     postDelayed({
-                        text = "✅ Downloaded — Downloads folder"
+                        text = LocaleHelper.loc("✅ Downloaded — Downloads folder", "✅ دانلود شد — پوشه Downloads")
                         setTextColor(getColor(R.color.good))
                     }, 2000)
                 }
@@ -213,7 +213,7 @@ class DownloadsActivity : BaseActivity() {
 
         if (visibleItems.isEmpty() && currentFolder.isNotEmpty()) {
             val tv = TextView(this).apply {
-                text = "This folder is empty"
+                text = LocaleHelper.loc("This folder is empty", "این فولدر خالی است")
                 textSize = 14f; typeface = Ui.regular(this@DownloadsActivity)
                 setTextColor(getColor(R.color.text_secondary))
                 gravity = Gravity.CENTER
@@ -233,7 +233,7 @@ class DownloadsActivity : BaseActivity() {
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, item.fileName)
             val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             dm.enqueue(request)
-            toast("⬇️ Download started\n📂 Downloads/${item.fileName}")
+            toast(LocaleHelper.loc("⬇️ Download started\n📂 Downloads/${item.fileName}", "⬇️ دانلود شروع شد\n📂 پوشه Downloads/${item.fileName}"))
         } catch (e: Exception) {
             toast("❌ ${e.message}")
         }

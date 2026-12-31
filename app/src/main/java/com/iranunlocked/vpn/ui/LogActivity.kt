@@ -69,7 +69,7 @@ class LogActivity : BaseActivity() {
                 setTypeface(typeface, Typeface.BOLD)
             })
             addView(TextView(this@LogActivity).apply {
-                text = "Engine and app logs"
+                text = LocaleHelper.loc("Engine and app logs", "لاگ موتورها و برنامه")
                 setTextColor(0xFF8B949E.toInt())
                 textSize = 13f
             })
@@ -92,7 +92,7 @@ class LogActivity : BaseActivity() {
             setPadding(dp(16), 0, dp(16), dp(8))
         }
         searchInput = EditText(this).apply {
-            hint = "Search..."
+            hint = LocaleHelper.loc("Search...", "جستجو...")
             setHintTextColor(0xFF484F58.toInt())
             setTextColor(0xFFE6EDF3.toInt())
             textSize = 14f
@@ -180,13 +180,13 @@ class LogActivity : BaseActivity() {
     private fun buildSourceTabs() {
         sourceTabInner.removeAllViews()
         val tabs = listOf(
-            "all" to "All",
+            "all" to LocaleHelper.loc("All", "همه"),
             XRAY to "V2Ray",
             OPENVPN to "OpenVPN",
             PSIPHON to "Psiphon",
             AETHER to "Aether",
             FIREFOX to "Firefox",
-            APP to "App"
+            APP to LocaleHelper.loc("App", "برنامه")
         )
         for ((key, label) in tabs) {
             sourceTabInner.addView(makeFilterTab(label, currentSource == key) {
@@ -201,10 +201,10 @@ class LogActivity : BaseActivity() {
     private fun buildLevelTabs() {
         levelTabRow.removeAllViews()
         val tabs = listOf(
-            "all" to "All",
-            "error" to "Error",
-            "warn" to "Warning",
-            "info" to "Info"
+            "all" to LocaleHelper.loc("All", "همه"),
+            "error" to LocaleHelper.loc("Error", "خطا"),
+            "warn" to LocaleHelper.loc("Warning", "هشدار"),
+            "info" to LocaleHelper.loc("Info", "اطلاعات")
         )
         for ((key, label) in tabs) {
             val tab = makeFilterTab(label, currentLevel == key) {
@@ -365,7 +365,7 @@ class LogActivity : BaseActivity() {
             PSIPHON -> "Psiphon"
             AETHER -> "Aether"
             FIREFOX -> "Firefox"
-            APP -> "App"
+            APP -> LocaleHelper.loc("App", "برنامه")
             else -> entry.engine
         }
         val badgeBg = when (entry.engine) {
@@ -449,26 +449,26 @@ class LogActivity : BaseActivity() {
 
     private fun copyLog() {
         val text = buildLogText()
-        if (text.isBlank()) { android.widget.Toast.makeText(this, "No logs", android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (text.isBlank()) { android.widget.Toast.makeText(this, LocaleHelper.loc("No logs", "لاگی نیست"), android.widget.Toast.LENGTH_SHORT).show(); return }
         val clip = android.content.ClipData.newPlainText("log", text)
         (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
-        android.widget.Toast.makeText(this, "Copied ✓", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, LocaleHelper.loc("Copied ✓", "کپی شد ✓"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun shareLog() {
         val text = buildLogText()
-        if (text.isBlank()) { android.widget.Toast.makeText(this, "No logs", android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (text.isBlank()) { android.widget.Toast.makeText(this, LocaleHelper.loc("No logs", "لاگی نیست"), android.widget.Toast.LENGTH_SHORT).show(); return }
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(android.content.Intent.EXTRA_TEXT, text)
         }
-        startActivity(android.content.Intent.createChooser(intent, "Share log"))
+        startActivity(android.content.Intent.createChooser(intent, LocaleHelper.loc("Share log", "اشتراک لاگ")))
     }
 
     private fun clearLog() {
         synchronized(logs) { logs.clear() }
         refresh()
-        android.widget.Toast.makeText(this, "Cleared ✓", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, LocaleHelper.loc("Cleared ✓", "پاک شد ✓"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     // ── Send feedback ──

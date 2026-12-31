@@ -114,7 +114,7 @@ class FirefoxWarpActivity : Activity() {
             })
         })
         descCard.addView(TextView(ctx).apply {
-            text = "When your network blocks Mozilla, connection is made through Cloudflare WARP."
+            text = LocaleHelper.loc("When your network blocks Mozilla, connection is made through Cloudflare WARP.", "وقتی شبکه شما موزیلا را مسدود می‌کند، اتصال از طریق WARP کلادفلر انجام می‌شود.")
             textSize = 13f; setTextColor(t.textSecondary(ctx))
             setLineSpacing(0f, 1.3f)
             setPadding(0, t.dp(ctx, 8), 0, t.dp(ctx, 12))
@@ -122,13 +122,13 @@ class FirefoxWarpActivity : Activity() {
 
         // WARP mode selector
         val warpEnabled = network?.optBoolean("warp_enabled", false) ?: false
-        val modeOptions = listOf("auto" to "Auto", "on" to "On", "off" to "Off")
+        val modeOptions = listOf("auto" to LocaleHelper.loc("Auto", "خودکار"), "on" to LocaleHelper.loc("On", "روشن"), "off" to LocaleHelper.loc("Off", "خاموش"))
         val currentMode = when {
             network?.optBoolean("warp_only", false) == true -> "on"
             warpEnabled -> "auto"
             else -> "off"
         }
-        descCard.addView(modeRow("WARP Mode", modeOptions, currentMode) { selected ->
+        descCard.addView(modeRow(LocaleHelper.loc("WARP Mode", "حالت WARP"), modeOptions, currentMode) { selected ->
             saveNetworkField("warp_enabled", selected != "off")
             saveNetworkField("warp_only", selected == "on")
         })
@@ -136,7 +136,7 @@ class FirefoxWarpActivity : Activity() {
 
         // ---- WARP Settings card ----
         contentContainer.addView(spacer(12))
-        contentContainer.addView(t.sectionHeader(ctx, "⚙️  WARP Settings"))
+        contentContainer.addView(t.sectionHeader(ctx, LocaleHelper.loc("⚙️  WARP Settings", "⚙️  تنظیمات WARP")))
 
         val settingsCard = t.card(ctx).apply {
             setPadding(t.dp(ctx, 16), t.dp(ctx, 16), t.dp(ctx, 16), t.dp(ctx, 16))
@@ -151,7 +151,7 @@ class FirefoxWarpActivity : Activity() {
         // Suggested SNI chips
         if (sniNames != null && sniNames.length() > 0) {
             settingsCard.addView(TextView(ctx).apply {
-                text = "Suggested names"
+                text = LocaleHelper.loc("Suggested names", "نام‌های پیشنهادی")
                 textSize = 12f; setTextColor(t.textSecondary(ctx))
                 setPadding(0, t.dp(ctx, 4), 0, t.dp(ctx, 6))
             })
@@ -181,7 +181,7 @@ class FirefoxWarpActivity : Activity() {
 
         // Obfuscation profile (Way) — only for HTTP/3
         val ways = warp?.optJSONArray("ways")
-        val waysList = mutableListOf("" to "Auto")
+        val waysList = mutableListOf("" to LocaleHelper.loc("Auto", "خودکار"))
         if (ways != null) {
             for (i in 0 until ways.length()) {
                 val w = ways.getString(i)
@@ -216,8 +216,8 @@ class FirefoxWarpActivity : Activity() {
         settingsCard.addView(spacer(12))
 
         // Fragment
-        val fragOptions = listOf("" to "Auto", "sni" to "SNI", "firstbyte" to "FirstByte",
-            "record" to "Record", "off" to "Off")
+        val fragOptions = listOf("" to LocaleHelper.loc("Auto", "خودکار"), "sni" to "SNI", "firstbyte" to "FirstByte",
+            "record" to "Record", "off" to LocaleHelper.loc("Off", "خاموش"))
         val currentFrag = network?.optString("warp_noize", "") ?: ""
         settingsCard.addView(outlinedDropdown("Fragment", fragOptions, currentFrag))
         settingsCard.addView(spacer(12))
@@ -282,7 +282,7 @@ class FirefoxWarpActivity : Activity() {
             setColorFilter(t.textSecondary(ctx))
             setPadding(t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8))
             setOnClickListener { copyLog() }
-            contentDescription = "Copy"
+            contentDescription = LocaleHelper.loc("Copy", "کپی")
         })
         // Clear button
         logHeader.addView(ImageButton(ctx).apply {
@@ -291,7 +291,7 @@ class FirefoxWarpActivity : Activity() {
             setColorFilter(t.textSecondary(ctx))
             setPadding(t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8), t.dp(ctx, 8))
             setOnClickListener { clearLog() }
-            contentDescription = "Clear"
+            contentDescription = LocaleHelper.loc("Clear", "پاک کردن")
         })
         contentContainer.addView(logHeader)
 
@@ -497,9 +497,9 @@ class FirefoxWarpActivity : Activity() {
             val result = FirefoxApi.putSettings(settings)
             runOnUiThread {
                 if (result != null && result.optInt("_status", 0) in 200..299) {
-                    Toast.makeText(ctx, "✓ Settings saved", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, LocaleHelper.loc("✓ Settings saved", "✓ تنظیمات ذخیره شد"), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(ctx, "Error saving settings", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, LocaleHelper.loc("Error saving settings", "خطا در ذخیره تنظیمات"), Toast.LENGTH_SHORT).show()
                 }
             }
         }.start()
@@ -529,7 +529,7 @@ class FirefoxWarpActivity : Activity() {
     // ---- WARP test ----
 
     private fun runWarpTest() {
-        Toast.makeText(ctx, "Testing...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, LocaleHelper.loc("Testing...", "در حال تست..."), Toast.LENGTH_SHORT).show()
         Thread {
             val result = FirefoxApi.warpTest()
             runOnUiThread {
@@ -541,7 +541,7 @@ class FirefoxWarpActivity : Activity() {
                         val ip = result.optString("ip", "")
                         Toast.makeText(ctx, "✓ WARP: $country  ${ms}ms  $ip", Toast.LENGTH_LONG).show()
                     } else {
-                        val error = result.optString("error", "Unknown error")
+                        val error = result.optString("error", LocaleHelper.loc("Unknown error", "خطای ناشناخته"))
                         Toast.makeText(ctx, "✗ $error", Toast.LENGTH_LONG).show()
                     }
                 }
@@ -568,14 +568,14 @@ class FirefoxWarpActivity : Activity() {
             }
             logText.text = sb.toString()
         } else {
-            logText.text = "No logs available"
+            logText.text = LocaleHelper.loc("No logs available", "هیچ لاگی موجود نیست")
         }
     }
 
     private fun copyLog() {
         val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
         cm.setPrimaryClip(android.content.ClipData.newPlainText("WARP log", logText.text))
-        Toast.makeText(ctx, "✓ Copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, LocaleHelper.loc("✓ Copied", "✓ کپی شد"), Toast.LENGTH_SHORT).show()
     }
 
     private fun clearLog() {
@@ -584,7 +584,7 @@ class FirefoxWarpActivity : Activity() {
             val w = FirefoxApi.warpStatus()
             runOnUiThread {
                 if (w != null) { warpData = w; updateLog() }
-                Toast.makeText(ctx, "✓ Log cleared", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, LocaleHelper.loc("✓ Log cleared", "✓ لاگ پاک شد"), Toast.LENGTH_SHORT).show()
             }
         }.start()
     }

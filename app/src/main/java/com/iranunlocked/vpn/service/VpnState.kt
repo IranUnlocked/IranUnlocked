@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.CopyOnWriteArrayList
+import com.iranunlocked.vpn.ui.LocaleHelper
 
 /**
  * Process-wide connection state with main-thread listeners.
@@ -33,7 +34,7 @@ object VpnState {
         private set
     @Volatile var lastError: String? = null
         internal set
-    /** Detail line shown under "Connecting" (e.g. which CDN/IP is being tried). */
+    /** Detail line shown under LocaleHelper.loc("Connecting", "در حال اتصال") (e.g. which CDN/IP is being tried). */
     @Volatile var statusDetail: String? = null
         private set
 

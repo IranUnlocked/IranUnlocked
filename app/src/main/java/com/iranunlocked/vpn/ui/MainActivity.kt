@@ -335,18 +335,18 @@ class MainActivity : BaseActivity() {
 
     private fun pickPsiphonRegion() {
         val regions = arrayOf(
-            "" to "Auto (fastest)", "US" to "🇺🇸 USA", "GB" to "🇬🇧 UK",
-            "DE" to "🇩🇪 Germany", "NL" to "🇳🇱 Netherlands", "FR" to "🇫🇷 France",
-            "JP" to "🇯🇵 Japan", "SG" to "🇸🇬 Singapore", "IN" to "🇮🇳 India",
-            "CA" to "🇨🇦 Canada", "CH" to "🇨🇭 Switzerland", "SE" to "🇸🇪 Sweden",
-            "ES" to "🇪🇸 Spain", "IT" to "🇮🇹 Italy", "RO" to "🇷🇴 Romania",
-            "BG" to "🇧🇬 Bulgaria", "HK" to "🇭🇰 Hong Kong", "AT" to "🇦🇹 Austria",
-            "CZ" to "🇨🇿 Czech Republic", "FI" to "🇫🇮 Finland", "NO" to "🇳🇴 Norway", "DK" to "🇩🇰 Denmark"
+            "" to LocaleHelper.loc("Auto (fastest)", "خودکار (سریع‌ترین)"), "US" to LocaleHelper.loc("🇺🇸 USA", "🇺🇸 آمریکا"), "GB" to LocaleHelper.loc("🇬🇧 UK", "🇬🇧 بریتانیا"),
+            "DE" to LocaleHelper.loc("🇩🇪 Germany", "🇩🇪 آلمان"), "NL" to LocaleHelper.loc("🇳🇱 Netherlands", "🇳🇱 هلند"), "FR" to LocaleHelper.loc("🇫🇷 France", "🇫🇷 فرانسه"),
+            "JP" to LocaleHelper.loc("🇯🇵 Japan", "🇯🇵 ژاپن"), "SG" to LocaleHelper.loc("🇸🇬 Singapore", "🇸🇬 سنگاپور"), "IN" to LocaleHelper.loc("🇮🇳 India", "🇮🇳 هند"),
+            "CA" to LocaleHelper.loc("🇨🇦 Canada", "🇨🇦 کانادا"), "CH" to LocaleHelper.loc("🇨🇭 Switzerland", "🇨🇭 سوئیس"), "SE" to LocaleHelper.loc("🇸🇪 Sweden", "🇸🇪 سوئد"),
+            "ES" to LocaleHelper.loc("🇪🇸 Spain", "🇪🇸 اسپانیا"), "IT" to LocaleHelper.loc("🇮🇹 Italy", "🇮🇹 ایتالیا"), "RO" to LocaleHelper.loc("🇷🇴 Romania", "🇷🇴 رومانی"),
+            "BG" to LocaleHelper.loc("🇧🇬 Bulgaria", "🇧🇬 بلغارستان"), "HK" to LocaleHelper.loc("🇭🇰 Hong Kong", "🇭🇰 هنگ‌کنگ"), "AT" to LocaleHelper.loc("🇦🇹 Austria", "🇦🇹 اتریش"),
+            "CZ" to LocaleHelper.loc("🇨🇿 Czech Republic", "🇨🇿 چک"), "FI" to LocaleHelper.loc("🇫🇮 Finland", "🇫🇮 فنلاند"), "NO" to LocaleHelper.loc("🇳🇴 Norway", "🇳🇴 نروژ"), "DK" to LocaleHelper.loc("🇩🇰 Denmark", "🇩🇰 دانمارک")
         )
         val labels = regions.map { it.second }.toTypedArray()
         val codes = regions.map { it.first }.toTypedArray()
         val current = codes.indexOf(store.psiphonRegion).coerceAtLeast(0)
-        android.app.AlertDialog.Builder(this).setTitle("Select Country")
+        android.app.AlertDialog.Builder(this).setTitle(LocaleHelper.loc("Select Country", "انتخاب کشور"))
             .setSingleChoiceItems(labels, current) { d, i ->
                 d.dismiss()
                 store.psiphonRegion = codes[i]
@@ -391,7 +391,7 @@ class MainActivity : BaseActivity() {
             setPadding(0, dp(2f), dp(4f), dp(2f))
         }
         restrictCell.addView(TextView(this).apply {
-            text = "🛡️ Severe Restriction"
+            text = LocaleHelper.loc("🛡️ Severe Restriction", "🛡️ محدودیت شدید")
             textSize = 12f; setTextColor(getColor(R.color.text))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -456,13 +456,13 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        row2.addView(quickChip("Protocol: ${protocolLabel()}") { pickPsiphonProtocol() }.apply {
+        row2.addView(quickChip(LocaleHelper.loc("Protocol: ${protocolLabel()}", "پروتکل: ${protocolLabel()}")) { pickPsiphonProtocol() }.apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(4f)
             }
         })
         row2.addView(quickChip(
-            "CDN: " + (if (store.psiphonCdnEdgeIps.isBlank()) "Default" else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} IP")
+            "CDN: " + (if (store.psiphonCdnEdgeIps.isBlank()) LocaleHelper.loc("Default", "پیش‌فرض") else "${store.psiphonCdnEdgeIps.lines().filter { it.isNotBlank() }.size} IP")
         ) { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }.apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(4f)
@@ -482,14 +482,14 @@ class MainActivity : BaseActivity() {
                 marginEnd = dp(4f)
             }
         })
-        row3.addView(quickChip("↺ Reset") {
+        row3.addView(quickChip(LocaleHelper.loc("↺ Reset", "↺ بازنشانی")) {
             store.psiphonRestrictionMode = false
             store.psiphonBeastMode = false
             store.psiphonProtocol = "auto"
             store.psiphonCdnEdgeIps = ""
             store.psiphonCdnSniHostnames = ""
             store.psiphonRegion = ""
-            Toast.makeText(this@MainActivity, "Psiphon settings reset", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@MainActivity, LocaleHelper.loc("Psiphon settings reset", "تنظیمات سایفون بازنشانی شد"), Toast.LENGTH_SHORT).show()
             psiphonPanelBuilt = false
             buildPsiphonQuickPanel()
         }.apply {
@@ -565,17 +565,17 @@ class MainActivity : BaseActivity() {
 
         val tiles = listOf(
             TileInfo(
-                R.drawable.ic_tile_server, "Select Server",
+                R.drawable.ic_tile_server, LocaleHelper.loc("Select Server", "انتخاب سرور"),
                 if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
                 if (dark) tileAccents[0].dark else tileAccents[0].light
             ) { startActivity(android.content.Intent(this, FirefoxServersActivity::class.java)) },
             TileInfo(
-                R.drawable.ic_tile_accounts, "Manage Accounts",
+                R.drawable.ic_tile_accounts, LocaleHelper.loc("Manage Accounts", "مدیریت اکانت‌ها"),
                 if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
                 if (dark) tileAccents[1].dark else tileAccents[1].light
             ) { startActivity(android.content.Intent(this, FirefoxAccountsActivity::class.java)) },
             TileInfo(
-                R.drawable.ic_tile_settings, "More Settings",
+                R.drawable.ic_tile_settings, LocaleHelper.loc("More Settings", "تنظیمات بیشتر"),
                 if (dark) 0xFF1A1A1A.toInt() else 0xFFF5F5F5.toInt(),
                 if (dark) tileAccents[2].dark else tileAccents[2].light
             ) { startActivity(android.content.Intent(this, FirefoxSettingsActivity::class.java)) }
@@ -675,7 +675,7 @@ class MainActivity : BaseActivity() {
 
         // ---- Mode label
         panel.addView(TextView(this).apply {
-            text = "Connection Mode"
+            text = LocaleHelper.loc("Connection Mode", "حالت اتصال")
             textSize = 13f
             setTextColor(getColor(R.color.text_secondary))
             setPadding(dp(8), dp(4), dp(8), 0)
@@ -854,13 +854,13 @@ class MainActivity : BaseActivity() {
             "FRONTED-MEEK-CDN-OSSH" -> "CDN-OSSH"
             "FRONTED-MEEK-CDN-HTTP-OSSH" -> "CDN-HTTP-OSSH"
             "FRONTED-MEEK-CDN-QUIC-OSSH" -> "CDN-QUIC-OSSH"
-            else -> "Auto"
+            else -> LocaleHelper.loc("Auto", "خودکار")
         }
     }
 
     private fun pickPsiphonProtocol() {
         val protocols = arrayOf(
-            "auto" to "Auto (all protocols)",
+            "auto" to LocaleHelper.loc("Auto (all protocols)", "خودکار (همه پروتکل‌ها)"),
             "FRONTED-MEEK-CDN-OSSH" to "CDN-OSSH",
             "FRONTED-MEEK-CDN-HTTP-OSSH" to "CDN-HTTP-OSSH",
             "FRONTED-MEEK-CDN-QUIC-OSSH" to "CDN-QUIC-OSSH"
@@ -868,7 +868,7 @@ class MainActivity : BaseActivity() {
         val labels = protocols.map { it.second }.toTypedArray()
         val codes = protocols.map { it.first }.toTypedArray()
         val current = codes.indexOf(store.psiphonProtocol).coerceAtLeast(0)
-        android.app.AlertDialog.Builder(this).setTitle("Connection Protocol")
+        android.app.AlertDialog.Builder(this).setTitle(LocaleHelper.loc("Connection Protocol", "پروتکل اتصال"))
             .setSingleChoiceItems(labels, current) { d, i ->
                 d.dismiss()
                 store.psiphonProtocol = codes[i]
@@ -1196,12 +1196,12 @@ class MainActivity : BaseActivity() {
                 "CH" to "🇨🇭", "SE" to "🇸🇪", "ES" to "🇪🇸", "IT" to "🇮🇹", "RO" to "🇷🇴",
                 "BG" to "🇧🇬", "HK" to "🇭🇰", "AT" to "🇦🇹", "CZ" to "🇨🇿", "FI" to "🇫🇮",
                 "NO" to "🇳🇴", "DK" to "🇩🇰")
-            val regionNames = mapOf("US" to "USA", "GB" to "UK", "DE" to "Germany",
-                "NL" to "Netherlands", "FR" to "France", "JP" to "Japan", "SG" to "Singapore",
-                "IN" to "India", "CA" to "Canada", "CH" to "Switzerland", "SE" to "Sweden",
-                "ES" to "Spain", "IT" to "Italy", "RO" to "Romania", "BG" to "Bulgaria",
-                "HK" to "Hong Kong", "AT" to "Austria", "CZ" to "Czech Republic", "FI" to "Finland",
-                "NO" to "Norway", "DK" to "Denmark")
+            val regionNames = mapOf("US" to LocaleHelper.loc("USA", "آمریکا"), "GB" to LocaleHelper.loc("UK", "بریتانیا"), "DE" to LocaleHelper.loc("Germany", "آلمان"),
+                "NL" to LocaleHelper.loc("Netherlands", "هلند"), "FR" to LocaleHelper.loc("France", "فرانسه"), "JP" to LocaleHelper.loc("Japan", "ژاپن"), "SG" to LocaleHelper.loc("Singapore", "سنگاپور"),
+                "IN" to LocaleHelper.loc("India", "هند"), "CA" to LocaleHelper.loc("Canada", "کانادا"), "CH" to LocaleHelper.loc("Switzerland", "سوئیس"), "SE" to LocaleHelper.loc("Sweden", "سوئد"),
+                "ES" to LocaleHelper.loc("Spain", "اسپانیا"), "IT" to LocaleHelper.loc("Italy", "ایتالیا"), "RO" to LocaleHelper.loc("Romania", "رومانی"), "BG" to LocaleHelper.loc("Bulgaria", "بلغارستان"),
+                "HK" to LocaleHelper.loc("Hong Kong", "هنگ‌کنگ"), "AT" to LocaleHelper.loc("Austria", "اتریش"), "CZ" to LocaleHelper.loc("Czech Republic", "چک"), "FI" to LocaleHelper.loc("Finland", "فنلاند"),
+                "NO" to LocaleHelper.loc("Norway", "نروژ"), "DK" to LocaleHelper.loc("Denmark", "دانمارک"))
             serverFlag.emoji = if (region.isNotEmpty()) regionMap[region] ?: "🛡️" else "🛡️"
             serverInfo.text = "Psiphon · " + if (region.isNotEmpty()) (regionNames[region] ?: region) else getString(R.string.psiphon_auto_server)
             serverInfo.setTextColor(0xFFE0A23A.toInt())
@@ -1347,7 +1347,7 @@ class MainActivity : BaseActivity() {
                 } else if (VpnState.status == VpnState.Status.CONNECTED) {
                     ipRetryCount++
                     val delay = if (ipRetryCount <= 2) 2000L else if (ipRetryCount < 8) 3000L else 5000L
-                    ipInfoText.text = "⏳ Attempt ${ipRetryCount}..."
+                    ipInfoText.text = LocaleHelper.loc("⏳ Attempt ${ipRetryCount}...", "⏳ تلاش ${ipRetryCount}...")
                     main.postDelayed({ fetchIpInfo() }, delay)
                 } else {
                     ipInfoText.text = ""

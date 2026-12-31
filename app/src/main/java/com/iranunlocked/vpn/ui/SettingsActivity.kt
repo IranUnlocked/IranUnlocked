@@ -144,10 +144,10 @@ class SettingsActivity : BaseActivity() {
             cdn.addView(cdnDesc)
             cdn.addView(divider())
             cdnEdgeIps = multiLineField(cdn, R.string.psiphon_cdn_edge_ips, R.string.psiphon_cdn_edge_ips_desc,
-                store.psiphonCdnEdgeIps, "Example: 104.16.0.0/16, 172.67.1.1")
+                store.psiphonCdnEdgeIps, LocaleHelper.loc("Example: 104.16.0.0/16, 172.67.1.1", "مثال: 104.16.0.0/16, 172.67.1.1"))
             cdn.addView(divider())
             cdnSniHostnames = multiLineField(cdn, R.string.psiphon_cdn_sni_hostnames, R.string.psiphon_cdn_sni_hostnames_desc,
-                store.psiphonCdnSniHostnames, "Example: google.com, bing.com")
+                store.psiphonCdnSniHostnames, LocaleHelper.loc("Example: google.com, bing.com", "مثال: google.com, bing.com"))
             box.addView(cdn)
 
             // ---- Psiphon: SNI Scanner
@@ -210,17 +210,17 @@ class SettingsActivity : BaseActivity() {
             val ac = card()
             ac.addView(switchRow(R.string.fragment_enabled, R.string.fragment_enabled_desc, store.fragmentEnabled) { store.fragmentEnabled = it; changed = true })
             ac.addView(divider())
-            fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT, "Example: 10-100")
-            fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT, "Example: 10-20")
-            fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT, "Example: tlshello")
+            fragmentLength = field(ac, R.string.fragment_length, store.fragmentLength, InputType.TYPE_CLASS_TEXT, LocaleHelper.loc("Example: 10-100", "مثال: 10-100"))
+            fragmentInterval = field(ac, R.string.fragment_interval, store.fragmentInterval, InputType.TYPE_CLASS_TEXT, LocaleHelper.loc("Example: 10-20", "مثال: 10-20"))
+            fragmentPackets = field(ac, R.string.fragment_packets, store.fragmentPackets, InputType.TYPE_CLASS_TEXT, LocaleHelper.loc("Example: tlshello", "مثال: tlshello"))
             ac.addView(divider())
             ac.addView(switchRow(R.string.mux_enabled, R.string.mux_enabled_desc, store.muxEnabled) { store.muxEnabled = it; changed = true })
             ac.addView(divider())
-            muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "Example: 8")
-            muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, "Example: 16")
+            muxConcurrency = field(ac, R.string.mux_concurrency, store.muxConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, LocaleHelper.loc("Example: 8", "مثال: 8"))
+            muxXudpConcurrency = field(ac, R.string.mux_xudp_concurrency, store.muxXudpConcurrency.toString(), InputType.TYPE_CLASS_NUMBER, LocaleHelper.loc("Example: 16", "مثال: 16"))
             ac.addView(choiceRow(R.string.mux_xudp_proxy_udp443, muxUdpLabel()) { pickMuxUdp() })
             ac.addView(divider())
-            sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT, "Example: google.com")
+            sniSpoof = field(ac, R.string.sni_spoof, store.sniSpoof, InputType.TYPE_CLASS_TEXT, LocaleHelper.loc("Example: google.com", "مثال: google.com"))
             ac.addView(divider())
             ac.addView(choiceRow(R.string.dns_method, dnsMethodLabel()) { pickDnsMethod() })
             ac.addView(divider())
@@ -337,33 +337,33 @@ class SettingsActivity : BaseActivity() {
     // ------------------------------------------------------------ Psiphon pickers
 
     private val REGIONS = arrayOf(
-        "" to "Auto (best performance)",
-        "US" to "🇺🇸 USA",
-        "GB" to "🇬🇧 UK",
-        "DE" to "🇩🇪 Germany",
-        "NL" to "🇳🇱 Netherlands",
-        "FR" to "🇫🇷 France",
-        "JP" to "🇯🇵 Japan",
-        "SG" to "🇸🇬 Singapore",
-        "IN" to "🇮🇳 India",
-        "CA" to "🇨🇦 Canada",
-        "CH" to "🇨🇭 Switzerland",
-        "SE" to "🇸🇪 Sweden",
-        "ES" to "🇪🇸 Spain",
-        "IT" to "🇮🇹 Italy",
-        "RO" to "🇷🇴 Romania",
-        "BG" to "🇧🇬 Bulgaria",
-        "HK" to "🇭🇰 Hong Kong",
-        "AT" to "🇦🇹 Austria",
-        "CZ" to "🇨🇿 Czech Republic",
-        "FI" to "🇫🇮 Finland",
-        "NO" to "🇳🇴 Norway",
-        "DK" to "🇩🇰 Denmark",
+        "" to LocaleHelper.loc("Auto (best performance)", "خودکار (بهترین عملکرد)"),
+        "US" to LocaleHelper.loc("🇺🇸 USA", "🇺🇸 آمریکا"),
+        "GB" to LocaleHelper.loc("🇬🇧 UK", "🇬🇧 بریتانیا"),
+        "DE" to LocaleHelper.loc("🇩🇪 Germany", "🇩🇪 آلمان"),
+        "NL" to LocaleHelper.loc("🇳🇱 Netherlands", "🇳🇱 هلند"),
+        "FR" to LocaleHelper.loc("🇫🇷 France", "🇫🇷 فرانسه"),
+        "JP" to LocaleHelper.loc("🇯🇵 Japan", "🇯🇵 ژاپن"),
+        "SG" to LocaleHelper.loc("🇸🇬 Singapore", "🇸🇬 سنگاپور"),
+        "IN" to LocaleHelper.loc("🇮🇳 India", "🇮🇳 هند"),
+        "CA" to LocaleHelper.loc("🇨🇦 Canada", "🇨🇦 کانادا"),
+        "CH" to LocaleHelper.loc("🇨🇭 Switzerland", "🇨🇭 سوئیس"),
+        "SE" to LocaleHelper.loc("🇸🇪 Sweden", "🇸🇪 سوئد"),
+        "ES" to LocaleHelper.loc("🇪🇸 Spain", "🇪🇸 اسپانیا"),
+        "IT" to LocaleHelper.loc("🇮🇹 Italy", "🇮🇹 ایتالیا"),
+        "RO" to LocaleHelper.loc("🇷🇴 Romania", "🇷🇴 رومانی"),
+        "BG" to LocaleHelper.loc("🇧🇬 Bulgaria", "🇧🇬 بلغارستان"),
+        "HK" to LocaleHelper.loc("🇭🇰 Hong Kong", "🇭🇰 هنگ‌کنگ"),
+        "AT" to LocaleHelper.loc("🇦🇹 Austria", "🇦🇹 اتریش"),
+        "CZ" to LocaleHelper.loc("🇨🇿 Czech Republic", "🇨🇿 چک"),
+        "FI" to LocaleHelper.loc("🇫🇮 Finland", "🇫🇮 فنلاند"),
+        "NO" to LocaleHelper.loc("🇳🇴 Norway", "🇳🇴 نروژ"),
+        "DK" to LocaleHelper.loc("🇩🇰 Denmark", "🇩🇰 دانمارک"),
     )
 
     private fun regionLabel(): String {
         val code = store.psiphonRegion
-        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) "Auto" else code
+        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) LocaleHelper.loc("Auto", "خودکار") else code
     }
 
     private fun pickRegion() {

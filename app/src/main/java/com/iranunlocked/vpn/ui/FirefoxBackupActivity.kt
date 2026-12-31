@@ -32,27 +32,27 @@ class FirefoxBackupActivity : Activity() {
         val t = FirefoxTheme
 
         val root = t.rootLayout(ctx)
-        root.addView(t.topBar(this, "Backup"))
+        root.addView(t.topBar(this, LocaleHelper.loc("Backup", "پشتیبان‌گیری")))
 
         val (scroll, container) = t.scrollContainer(ctx)
         root.addView(scroll)
 
         // Export section
-        container.addView(t.sectionHeader(ctx, "Export"))
+        container.addView(t.sectionHeader(ctx, LocaleHelper.loc("Export", "خروجی")))
         val exportCard = t.card(ctx)
-        exportCard.addView(t.actionRow(ctx, "📤", "Export Settings", "Copy settings to clipboard") {
+        exportCard.addView(t.actionRow(ctx, "📤", LocaleHelper.loc("Export Settings", "خروجی تنظیمات"), LocaleHelper.loc("Copy settings to clipboard", "کپی تنظیمات به کلیپ‌بورد")) {
             exportBackup()
         })
         exportCard.addView(t.thinDivider(ctx))
-        exportCard.addView(t.actionRow(ctx, "📋", "Share", "Send backup file") {
+        exportCard.addView(t.actionRow(ctx, "📋", LocaleHelper.loc("Share", "اشتراک‌گذاری"), LocaleHelper.loc("Send backup file", "ارسال فایل پشتیبان")) {
             shareBackup()
         })
         container.addView(exportCard)
 
         // Import section
-        container.addView(t.sectionHeader(ctx, "Import"))
+        container.addView(t.sectionHeader(ctx, LocaleHelper.loc("Import", "ورودی")))
         val importCard = t.card(ctx)
-        importCard.addView(t.actionRow(ctx, "📥", "Import from clipboard", "Restore from copied text") {
+        importCard.addView(t.actionRow(ctx, "📥", LocaleHelper.loc("Import from clipboard", "ورود از کلیپ‌بورد"), LocaleHelper.loc("Restore from copied text", "بازیابی از متن کپی‌شده")) {
             importFromClipboard()
         })
         container.addView(importCard)
@@ -65,7 +65,7 @@ class FirefoxBackupActivity : Activity() {
             setPadding(t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14), t.dp(ctx, 14))
         }
         infoCard.addView(TextView(ctx).apply {
-            text = "Backup includes connection, DNS, WARP, relay, routing and proxy settings. Accounts are not included."
+            text = LocaleHelper.loc("Backup includes connection, DNS, WARP, relay, routing and proxy settings. Accounts are not included.", "پشتیبان شامل تنظیمات اتصال، DNS، WARP، رله، مسیریابی و پروکسی می‌شود. اکانت‌ها شامل نمی‌شوند.")
             textSize = 13f; setTextColor(t.textSecondary(ctx))
             setLineSpacing(0f, 1.3f)
         })
@@ -79,13 +79,13 @@ class FirefoxBackupActivity : Activity() {
             val result = FirefoxApi.backup()
             runOnUiThread {
                 if (result == null) {
-                    Toast.makeText(ctx, "Error getting backup", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, LocaleHelper.loc("Error getting backup", "خطا در دریافت پشتیبان"), Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
                 val json = result.toString(2)
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("backup", json))
-                Toast.makeText(ctx, "✓ Backup copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, LocaleHelper.loc("✓ Backup copied", "✓ پشتیبان کپی شد"), Toast.LENGTH_SHORT).show()
             }
         }.start()
     }
@@ -95,7 +95,7 @@ class FirefoxBackupActivity : Activity() {
             val result = FirefoxApi.backup()
             runOnUiThread {
                 if (result == null) {
-                    Toast.makeText(ctx, "Error getting backup", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, LocaleHelper.loc("Error getting backup", "خطا در دریافت پشتیبان"), Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -103,7 +103,7 @@ class FirefoxBackupActivity : Activity() {
                     putExtra(Intent.EXTRA_TEXT, result.toString(2))
                     putExtra(Intent.EXTRA_SUBJECT, "IranUnlocked Firefox Backup")
                 }
-                startActivity(Intent.createChooser(intent, "Share backup"))
+                startActivity(Intent.createChooser(intent, LocaleHelper.loc("Share backup", "اشتراک‌گذاری پشتیبان")))
             }
         }.start()
     }
@@ -112,7 +112,7 @@ class FirefoxBackupActivity : Activity() {
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
         if (text.isNullOrBlank()) {
-            Toast.makeText(ctx, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, LocaleHelper.loc("Clipboard is empty", "کلیپ‌بورد خالی است"), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -122,30 +122,30 @@ class FirefoxBackupActivity : Activity() {
             Thread {
                 val inspect = FirefoxApi.inspectBackup(json)
                 runOnUiThread {
-                    val info = inspect?.optString("info", "Valid backup") ?: "Valid backup"
+                    val info = inspect?.optString("info", LocaleHelper.loc("Valid backup", "پشتیبان معتبر")) ?: LocaleHelper.loc("Valid backup", "پشتیبان معتبر")
                     AlertDialog.Builder(ctx)
-                        .setTitle("Restore Backup")
-                        .setMessage("Do you want to import this backup?\n$info")
-                        .setPositiveButton("Yes") { _, _ ->
+                        .setTitle(LocaleHelper.loc("Restore Backup", "بازیابی پشتیبان"))
+                        .setMessage(LocaleHelper.loc("Do you want to import this backup?\n$info", "آیا می‌خواهید این پشتیبان را وارد کنید؟\n$info"))
+                        .setPositiveButton(LocaleHelper.loc("Yes", "بله")) { _, _ ->
                             Thread {
                                 val result = FirefoxApi.importBackup(json)
                                 runOnUiThread {
                                     if (result != null && result.optInt("_status", 0) in 200..299) {
-                                        Toast.makeText(ctx, "✓ Restored", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(ctx, LocaleHelper.loc("✓ Restored", "✓ بازیابی شد"), Toast.LENGTH_SHORT).show()
                                         setResult(RESULT_OK)
                                         finish()
                                     } else {
-                                        Toast.makeText(ctx, "Error restoring", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(ctx, LocaleHelper.loc("Error restoring", "خطا در بازیابی"), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }.start()
                         }
-                        .setNegativeButton("No", null)
+                        .setNegativeButton(LocaleHelper.loc("No", "خیر"), null)
                         .show()
                 }
             }.start()
         } catch (e: Exception) {
-            Toast.makeText(ctx, "Invalid format", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, LocaleHelper.loc("Invalid format", "فرمت نامعتبر"), Toast.LENGTH_SHORT).show()
         }
     }
 }

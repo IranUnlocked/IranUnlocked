@@ -19,6 +19,7 @@ import com.iranunlocked.vpn.R
 import com.iranunlocked.vpn.data.Store
 import com.iranunlocked.vpn.ui.MainActivity
 import java.util.concurrent.atomic.AtomicBoolean
+import com.iranunlocked.vpn.ui.LocaleHelper
 
 /**
  * VPN service that wraps the Firefox VPN Go core (core.aar from Arman VPN project).
@@ -125,7 +126,7 @@ class FirefoxVpnService : VpnService() {
                     val accFile = java.io.File(dataDir, "accounts.json")
                     val hasFileAccounts = accFile.exists() && accFile.length() > 10
                     if (!hasFileAccounts) {
-                        throw IllegalStateException("No accounts added — sign in first")
+                        throw IllegalStateException(LocaleHelper.loc("No accounts added — sign in first", "هیچ اکانتی اضافه نشده — ابتدا وارد شوید"))
                     }
                     log("No Store accounts but accounts.json exists (${accFile.length()} bytes)")
                 } else {

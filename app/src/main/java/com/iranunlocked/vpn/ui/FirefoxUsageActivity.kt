@@ -73,14 +73,14 @@ class FirefoxUsageActivity : Activity() {
         ).apply { addRule(RelativeLayout.ALIGN_PARENT_START); addRule(RelativeLayout.CENTER_VERTICAL) })
 
         topBar.addView(TextView(this).apply {
-            text = "Data Usage"; textSize = 18f; setTextColor(textColor); gravity = Gravity.CENTER
+            text = LocaleHelper.loc("Data Usage", "مصرف داده"); textSize = 18f; setTextColor(textColor); gravity = Gravity.CENTER
         }, RelativeLayout.LayoutParams(
             RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT
         ).apply { addRule(RelativeLayout.CENTER_IN_PARENT) })
 
         // Reset button
         topBar.addView(TextView(this).apply {
-            text = "Reset"; textSize = 13f; setTextColor(0xFFF44336.toInt())
+            text = LocaleHelper.loc("Reset", "بازنشانی"); textSize = 13f; setTextColor(0xFFF44336.toInt())
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { confirmReset() }
         }, RelativeLayout.LayoutParams(
@@ -104,7 +104,7 @@ class FirefoxUsageActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             setPadding(dp(14), dp(14), dp(14), dp(8))
         }
-        for ((label, key) in listOf("All" to "all", "Week" to "week", "Month" to "month")) {
+        for ((label, key) in listOf(LocaleHelper.loc("All", "همه") to "all", LocaleHelper.loc("Week", "هفته") to "week", LocaleHelper.loc("Month", "ماه") to "month")) {
             chipRow.addView(chip(label, key == currentPeriod) {
                 currentPeriod = key
                 loadUsage()
@@ -125,9 +125,9 @@ class FirefoxUsageActivity : Activity() {
             setPadding(dp(14), dp(4), dp(14), dp(14))
         }
 
-        totalDown = bigStat("Download", "0 B")
-        totalUp = bigStat("Upload", "0 B")
-        totalAll = bigStat("Total", "0 B")
+        totalDown = bigStat(LocaleHelper.loc("Download", "دانلود"), "0 B")
+        totalUp = bigStat(LocaleHelper.loc("Upload", "آپلود"), "0 B")
+        totalAll = bigStat(LocaleHelper.loc("Total", "مجموع"), "0 B")
         totalsRow.addView(totalDown)
         totalsRow.addView(totalUp)
         totalsRow.addView(totalAll)
@@ -137,7 +137,7 @@ class FirefoxUsageActivity : Activity() {
 
         // ---- Daily breakdown
         root.addView(TextView(this).apply {
-            text = "Daily Details"
+            text = LocaleHelper.loc("Daily Details", "جزئیات روزانه")
             textSize = 13f; setTextColor(subTextColor)
             setPadding(dp(16), dp(14), dp(16), dp(4))
         })
@@ -165,7 +165,7 @@ class FirefoxUsageActivity : Activity() {
             runOnUiThread {
                 progressBar.visibility = View.GONE
                 if (result == null) {
-                    periodLabel.text = "Firefox core is not active"
+                    periodLabel.text = LocaleHelper.loc("Firefox core is not active", "هسته Firefox فعال نیست")
                     return@runOnUiThread
                 }
                 renderUsage(result)
@@ -183,9 +183,9 @@ class FirefoxUsageActivity : Activity() {
         setStatValue(totalAll, formatBytes(total))
 
         periodLabel.text = when (currentPeriod) {
-            "week" -> "This week"
-            "month" -> "This month"
-            else -> "All time"
+            "week" -> LocaleHelper.loc("This week", "هفته جاری")
+            "month" -> LocaleHelper.loc("This month", "ماه جاری")
+            else -> LocaleHelper.loc("All time", "از ابتدا")
         }
 
         // Rebuild chips
@@ -197,7 +197,7 @@ class FirefoxUsageActivity : Activity() {
 
         if (daily.length() == 0) {
             tableContainer.addView(TextView(this).apply {
-                text = "No data available"
+                text = LocaleHelper.loc("No data available", "داده‌ای موجود نیست")
                 textSize = 13f; setTextColor(subTextColor)
                 gravity = Gravity.CENTER
                 setPadding(dp(16), dp(20), dp(16), dp(20))
@@ -207,7 +207,7 @@ class FirefoxUsageActivity : Activity() {
 
         // Header row
         val hCard = card()
-        hCard.addView(tableRow("Date", "Download", "Upload", true))
+        hCard.addView(tableRow(LocaleHelper.loc("Date", "تاریخ"), LocaleHelper.loc("Download", "دانلود"), LocaleHelper.loc("Upload", "آپلود"), true))
         tableContainer.addView(hCard)
 
         val dCard = card()
@@ -284,15 +284,15 @@ class FirefoxUsageActivity : Activity() {
 
     private fun confirmReset() {
         android.app.AlertDialog.Builder(this)
-            .setTitle("Reset Usage")
-            .setMessage("Data usage stats will be reset to zero. Continue?")
-            .setPositiveButton("Reset") { _, _ ->
+            .setTitle(LocaleHelper.loc("Reset Usage", "بازنشانی مصرف"))
+            .setMessage(LocaleHelper.loc("Data usage stats will be reset to zero. Continue?", "آمار مصرف داده صفر خواهد شد. ادامه می‌دهید؟"))
+            .setPositiveButton(LocaleHelper.loc("Reset", "بازنشانی")) { _, _ ->
                 Thread {
                     FirefoxApi.resetUsage()
                     runOnUiThread { loadUsage() }
                 }.start()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(LocaleHelper.loc("Cancel", "انصراف"), null)
             .show()
     }
 

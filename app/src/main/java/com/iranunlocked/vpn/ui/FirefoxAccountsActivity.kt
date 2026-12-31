@@ -73,7 +73,7 @@ class FirefoxAccountsActivity : Activity() {
         ).apply { addRule(RelativeLayout.ALIGN_PARENT_START); addRule(RelativeLayout.CENTER_VERTICAL) })
 
         topBar.addView(TextView(this).apply {
-            text = "Accounts"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            text = LocaleHelper.loc("Accounts", "اکانت‌ها"); textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         }, RelativeLayout.LayoutParams(
             RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT
         ).apply { addRule(RelativeLayout.CENTER_IN_PARENT) })
@@ -122,7 +122,7 @@ class FirefoxAccountsActivity : Activity() {
 
     private fun loadAccounts() {
         progressBar.visibility = View.VISIBLE
-        statusText.text = "Fetching..."
+        statusText.text = LocaleHelper.loc("Fetching...", "در حال دریافت...")
 
         Thread {
             val result = FirefoxApi.accounts()
@@ -150,7 +150,7 @@ class FirefoxAccountsActivity : Activity() {
                     }
                 }
                 val count = accountsData?.length() ?: 0
-                statusText.text = if (count == 0) "No accounts added" else "$count accounts"
+                statusText.text = if (count == 0) LocaleHelper.loc("No accounts added", "اکانتی اضافه نشده") else LocaleHelper.loc("$count accounts", "$count اکانت")
                 renderAccounts()
             }
         }.start()
@@ -160,13 +160,13 @@ class FirefoxAccountsActivity : Activity() {
         listContainer.removeAllViews()
         val c = card()
         c.addView(TextView(this).apply {
-            text = "To use Firefox VPN, first add a Firefox account.\n\n" +
-                    "If you don't have an account, create one at accounts.firefox.com."
+            text = LocaleHelper.loc("To use Firefox VPN, first add a Firefox account.\n\n", "برای استفاده از Firefox VPN ابتدا یک اکانت Firefox اضافه کنید.\n\n") +
+                    LocaleHelper.loc("If you don't have an account, create one at accounts.firefox.com.", "اگر اکانت ندارید از accounts.firefox.com بسازید.")
             textSize = 14f; setTextColor(subTextColor)
             setPadding(dp(16), dp(20), dp(16), dp(12))
             gravity = Gravity.CENTER
         })
-        c.addView(actionButton("Add Account") { showAddAccountWarning() })
+        c.addView(actionButton(LocaleHelper.loc("Add Account", "افزودن اکانت")) { showAddAccountWarning() })
         listContainer.addView(c)
     }
 
@@ -186,12 +186,12 @@ class FirefoxAccountsActivity : Activity() {
 
         // ---- Auto-switch threshold (only if >1 account)
         if (accounts.length() > 1) {
-            listContainer.addView(sectionHeader("Auto Switch"))
+            listContainer.addView(sectionHeader(LocaleHelper.loc("Auto Switch", "سوییچ خودکار")))
             val thresholdCard = card()
             thresholdCard.addView(buildThresholdRow())
             thresholdCard.addView(thinDivider())
             thresholdCard.addView(TextView(this).apply {
-                text = "When an account reaches its usage threshold, it switches to the next account."
+                text = LocaleHelper.loc("When an account reaches its usage threshold, it switches to the next account.", "وقتی مصرف هر اکانت به آستانه تعیین‌شده برسد، به اکانت بعدی سوییچ می‌شود.")
                 textSize = 12f; setTextColor(subTextColor)
                 setPadding(dp(14), dp(8), dp(14), dp(12))
             })
@@ -199,17 +199,17 @@ class FirefoxAccountsActivity : Activity() {
         }
 
         // ---- Data usage link
-        listContainer.addView(sectionHeader("Data Usage"))
+        listContainer.addView(sectionHeader(LocaleHelper.loc("Data Usage", "مصرف داده")))
         val usageCard = card()
-        usageCard.addView(actionRowNav("📊", "View Data Usage", "Daily Details") {
+        usageCard.addView(actionRowNav("📊", LocaleHelper.loc("View Data Usage", "مشاهده مصرف داده"), LocaleHelper.loc("Daily Details", "جزئیات روزانه")) {
             startActivity(Intent(this, FirefoxUsageActivity::class.java))
         })
         listContainer.addView(usageCard)
 
         // ---- Info note
         listContainer.addView(infoNote(
-            "Each account has a separate monthly quota. " +
-            "By adding multiple accounts, you'll have more data available."
+            LocaleHelper.loc("Each account has a separate monthly quota. ", "هر اکانت سهمیه ماهانه جداگانه دارد. ") +
+            LocaleHelper.loc("By adding multiple accounts, you'll have more data available.", "با افزودن چند اکانت، حجم بیشتری در اختیار خواهید داشت.")
         ))
     }
 
@@ -297,7 +297,7 @@ class FirefoxAccountsActivity : Activity() {
             if (unlimited) {
                 c.addView(quotaBar(100.0, true))
                 c.addView(TextView(this).apply {
-                    text = "∞ Unlimited"
+                    text = LocaleHelper.loc("∞ Unlimited", "∞ نامحدود")
                     textSize = 12f; setTextColor(0xFF7C4DFF.toInt())
                     setPadding(dp(52), dp(4), dp(14), dp(4))
                 })
@@ -306,8 +306,8 @@ class FirefoxAccountsActivity : Activity() {
                 c.addView(quotaBar(percent, false))
                 val usedStr = formatBytes(usedBytes)
                 val limitStr = formatBytes(limitBytes)
-                var label = "$usedStr of $limitStr"
-                if (resetAt.isNotEmpty()) label += " · Reset ${resetAt.take(10)}"
+                var label = LocaleHelper.loc("$usedStr of $limitStr", "$usedStr از $limitStr")
+                if (resetAt.isNotEmpty()) label += LocaleHelper.loc(" · Reset ${resetAt.take(10)}", " · بازنشانی ${resetAt.take(10)}")
                 c.addView(TextView(this).apply {
                     text = label; textSize = 11f; setTextColor(subTextColor)
                     setPadding(dp(52), dp(4), dp(14), dp(4))
@@ -340,7 +340,7 @@ class FirefoxAccountsActivity : Activity() {
 
         // Activate button
         if (!active && enabled && status == "ready") {
-            actionsRow.addView(smallButton("Activation") {
+            actionsRow.addView(smallButton(LocaleHelper.loc("Activation", "فعال‌سازی")) {
                 Thread {
                     FirefoxApi.activateAccount(id)
                     runOnUiThread { loadAccounts() }
@@ -390,9 +390,9 @@ class FirefoxAccountsActivity : Activity() {
 
     private fun confirmRemove(id: String, name: String) {
         AlertDialog.Builder(this)
-            .setTitle("Delete Account")
-            .setMessage("Are you sure you want to delete $name?")
-            .setPositiveButton("Delete") { _, _ ->
+            .setTitle(LocaleHelper.loc("Delete Account", "حذف اکانت"))
+            .setMessage(LocaleHelper.loc("Are you sure you want to delete $name?", "آیا از حذف $name مطمئنید؟"))
+            .setPositiveButton(LocaleHelper.loc("Delete", "حذف")) { _, _ ->
                 Thread {
                     FirefoxApi.removeAccount(id)
                     // Also remove from local file
@@ -402,7 +402,7 @@ class FirefoxAccountsActivity : Activity() {
                     runOnUiThread { loadAccounts() }
                 }.start()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(LocaleHelper.loc("Cancel", "انصراف"), null)
             .show()
     }
 
@@ -418,7 +418,7 @@ class FirefoxAccountsActivity : Activity() {
             gravity = Gravity.CENTER
         })
         row.addView(TextView(this).apply {
-            text = "Switch Threshold"; textSize = 14f; setTextColor(textColor)
+            text = LocaleHelper.loc("Switch Threshold", "آستانه سوییچ"); textSize = 14f; setTextColor(textColor)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         row.addView(TextView(this).apply {
@@ -440,10 +440,10 @@ class FirefoxAccountsActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         AlertDialog.Builder(this)
-            .setTitle("Auto Switch Threshold (%)")
-            .setMessage("When an account reaches this percentage of usage, it switches to the next account.")
+            .setTitle(LocaleHelper.loc("Auto Switch Threshold (%)", "آستانه سوییچ خودکار (%)"))
+            .setMessage(LocaleHelper.loc("When an account reaches this percentage of usage, it switches to the next account.", "وقتی مصرف هر اکانت به این درصد برسد، به اکانت بعدی سوییچ می‌شود."))
             .setView(input)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(LocaleHelper.loc("Save", "ذخیره")) { _, _ ->
                 val value = input.text.toString().toIntOrNull() ?: 95
                 val clamped = value.coerceIn(1, 100)
                 Thread {
@@ -460,7 +460,7 @@ class FirefoxAccountsActivity : Activity() {
                     }
                 }.start()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(LocaleHelper.loc("Cancel", "انصراف"), null)
             .show()
     }
 
@@ -520,11 +520,11 @@ class FirefoxAccountsActivity : Activity() {
 
     private fun statusPill(active: Boolean, enabled: Boolean, status: String): View {
         val (text, color) = when {
-            !enabled -> "Disabled" to subTextColor
-            active -> "Active ⚡" to 0xFF4CAF50.toInt()
-            status == "ready" -> "Ready" to 0xFF7C4DFF.toInt()
-            status == "reauth_required" -> "Sign-in required" to 0xFFF44336.toInt()
-            status == "reserved" -> "Reserved" to 0xFFFF9800.toInt()
+            !enabled -> LocaleHelper.loc("Disabled", "غیرفعال") to subTextColor
+            active -> LocaleHelper.loc("Active ⚡", "فعال ⚡") to 0xFF4CAF50.toInt()
+            status == "ready" -> LocaleHelper.loc("Ready", "آماده") to 0xFF7C4DFF.toInt()
+            status == "reauth_required" -> LocaleHelper.loc("Sign-in required", "نیاز به ورود") to 0xFFF44336.toInt()
+            status == "reserved" -> LocaleHelper.loc("Reserved", "رزرو") to 0xFFFF9800.toInt()
             else -> status to subTextColor
         }
         return TextView(this).apply {
@@ -638,13 +638,13 @@ class FirefoxAccountsActivity : Activity() {
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("⚠️ Warning")
-            .setMessage("It is recommended not to use your main Mozilla/Firefox account.\n\nUsing this service may result in your account being blocked by Firefox.\n\nPlease create a new, separate account.")
-            .setPositiveButton("Got it, continue") { _, _ ->
+            .setTitle(LocaleHelper.loc("⚠️ Warning", "⚠️ هشدار"))
+            .setMessage(LocaleHelper.loc("It is recommended not to use your main Mozilla/Firefox account.\n\nUsing this service may result in your account being blocked by Firefox.\n\nPlease create a new, separate account.", "توصیه می‌شود از اکانت اصلی Mozilla/Firefox خود استفاده نکنید.\n\nاستفاده از این سرویس ممکن است منجر به مسدود شدن اکانت شما از سمت Firefox شود.\n\nلطفاً یک اکانت جدید و جداگانه بسازید."))
+            .setPositiveButton(LocaleHelper.loc("Got it, continue", "متوجه شدم، ادامه")) { _, _ ->
                 prefs.edit().putBoolean("login_warning_shown", true).apply()
                 startActivityForResult(Intent(this, FirefoxLoginActivity::class.java), 1001)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(LocaleHelper.loc("Cancel", "انصراف"), null)
             .show()
     }
 

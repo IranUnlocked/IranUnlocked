@@ -74,7 +74,7 @@ class FeedbackActivity : BaseActivity() {
 
         // pre-fill with log if opened from LogActivity
         intent.getStringExtra("log")?.let { log ->
-            messageInput.setText("📋 Log attached (${ intent.getStringExtra("log_tab") ?: "all" }):\n\n$log")
+            messageInput.setText(LocaleHelper.loc("📋 Log attached (${ intent.getStringExtra(", "📋 لاگ ضمیمه شده (${ intent.getStringExtra(")log_tab") ?: "all" }):\n\n$log")
             messageInput.setSelection(0)
         }
     }

@@ -60,10 +60,10 @@ class PsiphonSettingsActivity : BaseActivity() {
         cdn.addView(cdnDesc)
         cdn.addView(divider())
         cdnEdgeIps = multiLineField(cdn, R.string.psiphon_cdn_edge_ips, R.string.psiphon_cdn_edge_ips_desc,
-            store.psiphonCdnEdgeIps, "Example: 104.16.0.0/16, 172.67.1.1")
+            store.psiphonCdnEdgeIps, LocaleHelper.loc("Example: 104.16.0.0/16, 172.67.1.1", "مثال: 104.16.0.0/16, 172.67.1.1"))
         cdn.addView(divider())
         cdnSniHostnames = multiLineField(cdn, R.string.psiphon_cdn_sni_hostnames, R.string.psiphon_cdn_sni_hostnames_desc,
-            store.psiphonCdnSniHostnames, "Example: google.com, bing.com")
+            store.psiphonCdnSniHostnames, LocaleHelper.loc("Example: google.com, bing.com", "مثال: google.com, bing.com"))
         box.addView(cdn)
 
         // ---- SNI Scanner
@@ -100,33 +100,33 @@ class PsiphonSettingsActivity : BaseActivity() {
 
     // Psiphon-supported egress regions
     private val REGIONS = arrayOf(
-        "" to "Auto (best performance)",
-        "US" to "🇺🇸 USA",
-        "GB" to "🇬🇧 UK",
-        "DE" to "🇩🇪 Germany",
-        "NL" to "🇳🇱 Netherlands",
-        "FR" to "🇫🇷 France",
-        "JP" to "🇯🇵 Japan",
-        "SG" to "🇸🇬 Singapore",
-        "IN" to "🇮🇳 India",
-        "CA" to "🇨🇦 Canada",
-        "CH" to "🇨🇭 Switzerland",
-        "SE" to "🇸🇪 Sweden",
-        "ES" to "🇪🇸 Spain",
-        "IT" to "🇮🇹 Italy",
-        "RO" to "🇷🇴 Romania",
-        "BG" to "🇧🇬 Bulgaria",
-        "HK" to "🇭🇰 Hong Kong",
-        "AT" to "🇦🇹 Austria",
-        "CZ" to "🇨🇿 Czech Republic",
-        "FI" to "🇫🇮 Finland",
-        "NO" to "🇳🇴 Norway",
-        "DK" to "🇩🇰 Denmark",
+        "" to LocaleHelper.loc("Auto (best performance)", "خودکار (بهترین عملکرد)"),
+        "US" to LocaleHelper.loc("🇺🇸 USA", "🇺🇸 آمریکا"),
+        "GB" to LocaleHelper.loc("🇬🇧 UK", "🇬🇧 بریتانیا"),
+        "DE" to LocaleHelper.loc("🇩🇪 Germany", "🇩🇪 آلمان"),
+        "NL" to LocaleHelper.loc("🇳🇱 Netherlands", "🇳🇱 هلند"),
+        "FR" to LocaleHelper.loc("🇫🇷 France", "🇫🇷 فرانسه"),
+        "JP" to LocaleHelper.loc("🇯🇵 Japan", "🇯🇵 ژاپن"),
+        "SG" to LocaleHelper.loc("🇸🇬 Singapore", "🇸🇬 سنگاپور"),
+        "IN" to LocaleHelper.loc("🇮🇳 India", "🇮🇳 هند"),
+        "CA" to LocaleHelper.loc("🇨🇦 Canada", "🇨🇦 کانادا"),
+        "CH" to LocaleHelper.loc("🇨🇭 Switzerland", "🇨🇭 سوئیس"),
+        "SE" to LocaleHelper.loc("🇸🇪 Sweden", "🇸🇪 سوئد"),
+        "ES" to LocaleHelper.loc("🇪🇸 Spain", "🇪🇸 اسپانیا"),
+        "IT" to LocaleHelper.loc("🇮🇹 Italy", "🇮🇹 ایتالیا"),
+        "RO" to LocaleHelper.loc("🇷🇴 Romania", "🇷🇴 رومانی"),
+        "BG" to LocaleHelper.loc("🇧🇬 Bulgaria", "🇧🇬 بلغارستان"),
+        "HK" to LocaleHelper.loc("🇭🇰 Hong Kong", "🇭🇰 هنگ‌کنگ"),
+        "AT" to LocaleHelper.loc("🇦🇹 Austria", "🇦🇹 اتریش"),
+        "CZ" to LocaleHelper.loc("🇨🇿 Czech Republic", "🇨🇿 چک"),
+        "FI" to LocaleHelper.loc("🇫🇮 Finland", "🇫🇮 فنلاند"),
+        "NO" to LocaleHelper.loc("🇳🇴 Norway", "🇳🇴 نروژ"),
+        "DK" to LocaleHelper.loc("🇩🇰 Denmark", "🇩🇰 دانمارک"),
     )
 
     private fun regionLabel(): String {
         val code = store.psiphonRegion
-        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) "Auto" else code
+        return REGIONS.firstOrNull { it.first == code }?.second ?: if (code.isEmpty()) LocaleHelper.loc("Auto", "خودکار") else code
     }
 
     private fun pickRegion() {
