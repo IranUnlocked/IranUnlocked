@@ -354,6 +354,7 @@ class AetherVpnService : VpnService() {
                 else -> "MASQUE"
             }
             VpnState.socksPort = SOCKS_PORT
+            VpnState.coreTag = "aether-out"
             VpnState.set(VpnState.Status.CONNECTED, "Aether")
             VpnState.setDetail(modeLabel)
             goForeground("Aether · $modeLabel", connected = true)
@@ -385,6 +386,8 @@ class AetherVpnService : VpnService() {
         return """
         {
           "log": {"loglevel": "warning"},
+          "stats": {},
+          "policy": {"system": {"statsOutboundUplink": true, "statsOutboundDownlink": true}},
           "dns": {
             "hosts": {"localhost": "127.0.0.1"},
             "servers": ["localhost"],

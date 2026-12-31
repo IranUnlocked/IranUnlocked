@@ -373,6 +373,7 @@ class FirefoxVpnService : VpnService() {
             log("TUN interface for traffic: $tunIfName")
 
             VpnState.set(VpnState.Status.CONNECTED, "Firefox")
+            startTrafficReporter()
             VpnState.setDetail("Connected$countryLabel")
             goForeground("Firefox VPN$countryLabel", connected = true)
             log("✅ VPN established (Firefox VPN$countryLabel)")
@@ -433,6 +434,22 @@ class FirefoxVpnService : VpnService() {
             log("Failed to parse YAML config: ${e.message}")
             return Socks5Config("127.0.0.1", DEFAULT_PROXY_PORT, null, null)
         }
+    }
+
+    private val reporterId = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Sends tun2socks byte counters to the main process every second while the screen is on. */
+    private fun startTrafficReporter() {
+        val id = reporterId.incrementAndGet()
+        val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        Thread({
+            while (reporterId.get() == id && VpnState.status == VpnState.Status.CONNECTED) {
+                if (power.isInteractive) {
+                    com.iranunlocked.vpn.core.Tun2Socks.getStats()?.let { VpnState.reportTraffic(it.rxBytes, it.txBytes) }
+                }
+                try { Thread.sleep(1000) } catch (_: InterruptedException) { return@Thread }
+            }
+        }, "fx-traffic").apply { isDaemon = true }.start()
     }
 
     /** Find the TUN network interface name (e.g. "tun0") for traffic stats. */

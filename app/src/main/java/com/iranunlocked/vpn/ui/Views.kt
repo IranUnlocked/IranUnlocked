@@ -71,7 +71,7 @@ class FlagView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
  *   OpenVPN → Fire Shield (flames, sparks, ember rings)
  *   Psiphon → Hex Grid (hexagonal force field, pulse wave)
  *   Aether  → DNA Helix (double helix, energy particles)
- *   Firefox → Trailing Particles (orbiting particles with trails)
+ *   Firefox → Dotted Globe (spinning dot sphere, light routes when connected)
  */
 class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
 
@@ -119,24 +119,14 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         for (i in 0 until 20) add(EParticle(rnd.nextFloat() * 6.283f, 0.35f + rnd.nextFloat() * 0.42f, 0.7f + rnd.nextFloat() * 1.5f))
     }
 
-    // ---- Firefox trailing particles ----
-    private class TParticle(val a0: Float, val r: Float, val sp: Float, val sz: Float) {
-        var a = a0
-        val trail = ArrayList<FloatArray>() // [x, y] pairs
-        val maxTrail = 14
-        fun update(cx: Float, cy: Float, outer: Float) {
-            a += sp * 0.016f
-            val x = cx + cos(a) * r * outer
-            val y = cy + sin(a) * r * outer
-            trail.add(0, floatArrayOf(x, y))
-            if (trail.size > maxTrail) trail.removeAt(trail.size - 1)
-        }
-    }
-    private val fxParticles = ArrayList<TParticle>().apply {
-        val r = java.util.Random()
-        for (i in 0 until 22) add(TParticle(r.nextFloat() * 6.283f, 0.28f + r.nextFloat() * 0.48f,
-            0.4f + r.nextFloat() * 1.2f, 0.014f + r.nextFloat() * 0.018f))
-    }
+    // ---- Firefox dotted globe ----
+    private val globeN = 220
+    private val gx = FloatArray(globeN)
+    private val gy = FloatArray(globeN)
+    private val gz = FloatArray(globeN)
+    private var globeRot = 0f
+    private var globeOn = 0f    // eases to 1 when connected
+    private var globeBusy = 0f  // eases to 1 while connecting
 
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1000; repeatCount = ValueAnimator.INFINITE
@@ -165,6 +155,12 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
         val target = when (state) { State.ON -> 1f; State.CONNECTING -> 0.3f; State.OFF -> 0f }
         fill += (target - fill) * (dt * 3.5f).coerceAtMost(1f)
         boom = (boom - dt * 1.6f).coerceAtLeast(0f)
+
+        // Firefox globe
+        val ease = (dt * 4f).coerceAtMost(1f)
+        globeOn += ((if (state == State.ON) 1f else 0f) - globeOn) * ease
+        globeBusy += ((if (state == State.CONNECTING) 1f else 0f) - globeBusy) * ease
+        globeRot = (globeRot + dt * (0.25f + globeBusy * 1.6f + globeOn * 0.25f)) % (2 * PI.toFloat())
 
         // V2Ray particles
         if (engine == "v2ray") {
@@ -699,97 +695,93 @@ class ConnectButton @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             if (fill > 0.4f) argb(0.9f + 0.1f * sin(time * 3f).toFloat(), 255, 210, 170) else if (isDark) argb(1f, 255, 210, 140) else argb(1f, 170, 60, 0))
     }
 
-    // ==================== FIREFOX: TRAILING PARTICLES ====================
+    // ==================== FIREFOX: DOTTED GLOBE ====================
+    private val globeStops = arrayOf(
+        intArrayOf(122, 60, 255), intArrayOf(255, 46, 136), intArrayOf(255, 138, 30),
+        intArrayOf(255, 214, 90), intArrayOf(255, 138, 30), intArrayOf(255, 46, 136), intArrayOf(122, 60, 255))
+
+    private fun lerp(a: Int, b: Int, t: Float): Int = (a + (b - a) * t).toInt()
+
+    /** Color of a globe dot: violet → magenta → orange → yellow by position, greyed out by [mix] < 1. */
+    private fun globeColor(pos: Float, mix: Float, alpha: Float): Int {
+        val u = (((pos % 1f) + 1f) % 1f) * 6f
+        val i = u.toInt().coerceIn(0, 5)
+        val f = u - i
+        val c = globeStops[i]; val n = globeStops[i + 1]
+        val gr = if (isDark) 150 else 120; val gg = if (isDark) 130 else 90; val gb = if (isDark) 160 else 125
+        return argb(alpha, lerp(gr, lerp(c[0], n[0], f), mix), lerp(gg, lerp(c[1], n[1], f), mix), lerp(gb, lerp(c[2], n[2], f), mix))
+    }
+
     private fun drawFirefox(canvas: Canvas, cx: Float, cy: Float, outer: Float) {
-        val coreR = outer * 0.25f
+        val dark = isDark
+        val r = outer * 0.82f
+        val e = kotlin.math.max(globeOn, globeBusy * 0.5f)
 
-        // nebula clouds
-        for (i in 0 until 4) {
-            val a = time * 0.3f + i * PI.toFloat() / 2f
-            val nx = cx + cos(a) * outer * 0.35f; val ny = cy + sin(a) * outer * 0.35f
-            val nAlpha = if (state == State.OFF) 0.07f + 0.03f * sin(time + i).toFloat() else 0.06f * fill * (0.5f + 0.5f * sin(time + i).toFloat())
-            p1.shader = RadialGradient(nx, ny, outer * 0.4f, argb(nAlpha, 255, 60, 20), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
-            canvas.drawCircle(nx, ny, outer * 0.4f, p1)
-        }
-
-        // update & draw trailing particles
+        // halo
+        p1.shader = RadialGradient(cx, cy, outer,
+            intArrayOf(argb(0.06f + 0.26f * e, 255, 46, 136), argb(0.06f + 0.26f * e, 255, 46, 136), argb(0f, 122, 60, 255)),
+            floatArrayOf(0f, 0.41f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, outer, p1)
         p1.shader = null
-        for (tp in fxParticles) {
-            if (fill > 0.05f) {
-                tp.update(cx, cy, outer)
-            } else {
-                // idle: slow drift
-                tp.a += tp.sp * 0.004f
-                tp.trail.clear()
-                tp.trail.add(floatArrayOf(cx + cos(tp.a) * tp.r * outer, cy + sin(tp.a) * tp.r * outer))
-            }
 
-            // draw trail
-            for (j in 1 until tp.trail.size) {
-                val alpha = if (state == State.OFF) (if (isDark) 0.25f else 0.80f) else (1f - j.toFloat() / tp.maxTrail) * (if (isDark) 0.5f else 0.90f) * fill
-                p2.strokeWidth = outer * tp.sz * (1f - j.toFloat() / tp.maxTrail) * (if (state == State.OFF) 0.7f else fill) + outer * 0.003f
-                p2.color = if (isDark) argb(alpha, 255, (80 + j * 5).coerceAtMost(255), (20 + j * 3).coerceAtMost(255)) else argb(alpha, 170, (40 + j * 3).coerceAtMost(255), 0)
-                canvas.drawLine(tp.trail[j - 1][0], tp.trail[j - 1][1], tp.trail[j][0], tp.trail[j][1], p2)
-            }
+        // dots (Fibonacci sphere, slightly tilted, spinning around the vertical axis)
+        for (i in 0 until globeN) {
+            val y = 1f - 2f * (i + 0.5f) / globeN
+            val q = sqrt(1f - y * y)
+            val a = i * 2.39996f + globeRot
+            gx[i] = cos(a) * q
+            gz[i] = sin(a) * q
+            gy[i] = y * 0.96f - gz[i] * 0.2f
+            val k = (gz[i] + 1f) / 2f   // 0 = far side, 1 = near side
+            p1.color = globeColor(0.5f + gx[i] * 0.3f + gy[i] * 0.2f, 0.35f + 0.65f * e, 0.12f + 0.88f * k * (0.6f + 0.4f * e))
+            canvas.drawCircle(cx + gx[i] * r, cy + gy[i] * r, outer * (0.009f + 0.017f * k), p1)
+        }
 
-            // head
-            if (tp.trail.isNotEmpty()) {
-                val h = tp.trail[0]
-                val ha = if (state == State.OFF) (if (isDark) 0.50f else 1f) else (if (isDark) 0.7f else 1f) * fill
-                p1.color = if (isDark) argb(ha, 255, 100, 30) else argb(ha, 170, 45, 0)
-                val sz = outer * tp.sz * (if (state == State.OFF) 0.7f else fill) + outer * 0.005f
-                canvas.drawCircle(h[0], h[1], sz, p1)
-                if ((state == State.OFF && tp.sz > 0.015f) || fill > 0.4f) {
-                    p1.color = argb(if (state == State.OFF) (if (isDark) 0.55f else 1f) else (if (isDark) 0.3f else 0.80f) * fill, if (isDark) 255 else 140, if (isDark) 220 else 55, if (isDark) 150 else 0)
-                    canvas.drawCircle(h[0], h[1], sz * 0.4f, p1)
-                }
+        // light routes between dots on the near side, each with a travelling spark
+        if (e > 0.05f) {
+            for (j in 0 until 9) {
+                val a = (j * 47 + 20) % globeN
+                val b = (j * 83 + 61) % globeN
+                val near = min(gz[a], gz[b])
+                val vis = ((near + 0.1f) / 0.25f).coerceIn(0f, 1f) * e   // fades at the horizon
+                if (vis <= 0f) continue
+                val mx = (gx[a] + gx[b]) * 0.78f
+                val my = (gy[a] + gy[b]) * 0.78f
+                clipPath.reset()
+                clipPath.moveTo(cx + gx[a] * r, cy + gy[a] * r)
+                clipPath.quadTo(cx + mx * r, cy + my * r, cx + gx[b] * r, cy + gy[b] * r)
+                p2.strokeWidth = outer * 0.01f
+                p2.color = argb(0.75f * vis, 255, 138, 30)
+                canvas.drawPath(clipPath, p2)
+                val u = (time * 0.5f + j * 0.21f) % 1f
+                val v = 1f - u
+                p1.color = if (dark) argb(vis, 255, 214, 90) else argb(vis, 255, 46, 136)
+                canvas.drawCircle(
+                    cx + (v * v * gx[a] + 2 * v * u * mx + u * u * gx[b]) * r,
+                    cy + (v * v * gy[a] + 2 * v * u * my + u * u * gy[b]) * r, outer * 0.022f, p1)
             }
         }
 
-        // connecting lines between nearby particles
-        if (fill > 0.3f) {
-            for (i in fxParticles.indices) {
-                val t1 = fxParticles[i].trail.firstOrNull() ?: continue
-                for (j in i + 1 until fxParticles.size) {
-                    val t2 = fxParticles[j].trail.firstOrNull() ?: continue
-                    val dx = t1[0] - t2[0]; val dy = t1[1] - t2[1]
-                    val dist = sqrt(dx * dx + dy * dy)
-                    val threshold = outer * 0.4f
-                    if (dist < threshold) {
-                        p2.strokeWidth = outer * 0.003f
-                        p2.color = if (isDark) argb(0.1f * (1f - dist / threshold) * fill, 255, 100, 40) else argb(0.45f * (1f - dist / threshold) * fill, 150, 45, 0)
-                        canvas.drawLine(t1[0], t1[1], t2[0], t2[1], p2)
-                    }
-                }
-            }
-        }
-
-        // outer ring
-        p2.strokeWidth = outer * (if (state == State.OFF) 0.015f else 0.02f)
-        p2.color = if (state == State.OFF) (if (isDark) argb(0.70f + 0.15f * sin(time * 0.8f).toFloat(), 255, 130, 55) else argb(1f, 130, 30, 0))
-                   else (if (isDark) argb(0.15f * fill + 0.08f * sin(time * 2f).toFloat() * fill, 255, 70, 20) else argb(0.70f * fill, 150, 40, 0))
-        canvas.drawCircle(cx, cy, outer * 0.82f, p2)
-
-        // core with warm tint
-        p1.shader = RadialGradient(cx, cy, coreR,
-            argb(1f, 70, 22, 10), argb(0.95f, 30, 10, 5), Shader.TileMode.CLAMP)
+        // core
+        val coreR = outer * 0.34f
+        p1.shader = RadialGradient(cx - coreR * 0.3f, cy - coreR * 0.4f, coreR * 1.4f,
+            if (dark) 0xFF3A2140.toInt() else 0xFFFFFFFF.toInt(),
+            if (dark) 0xFF130A18.toInt() else 0xFFF3E6EE.toInt(), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, coreR, p1)
-        // core border
-        p2.strokeWidth = outer * 0.007f
-        p2.color = if (isDark) argb(0.55f, 255, 120, 40) else argb(1f, 140, 35, 0)
-        canvas.drawCircle(cx, cy, coreR, p2)
-
-        val coreA = if (fill > 0.1f) (if (isDark) 0.45f else 0.80f) * fill * (0.7f + 0.3f * sin(time * 2.5f).toFloat()) else if (isDark) 0.65f + 0.15f * sin(time).toFloat() else 0.90f + 0.10f * sin(time).toFloat()
-        p1.shader = RadialGradient(cx, cy, coreR * 0.9f, argb(coreA, if (isDark) 255 else 170, if (isDark) 130 else 45, if (isDark) 50 else 0), argb(0f, 0, 0, 0), Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, coreR * 0.9f, p1); p1.shader = null
+        p1.shader = null
+        p3.strokeWidth = coreR * 0.03f
+        p3.color = argb(0.35f + 0.4f * globeOn, 255, 46, 136)
+        canvas.drawCircle(cx, cy, coreR, p3)
 
         // shockwave
         if (boom > 0f) {
-            p3.strokeWidth = outer * 0.03f * boom; p3.color = argb(boom, 255, 130, 60)
+            p3.strokeWidth = outer * 0.03f * boom
+            p3.color = argb(boom, 255, 138, 30)
             canvas.drawCircle(cx, cy, coreR + (1 - boom) * outer * 0.5f, p3)
         }
 
-        drawPowerIcon(canvas, cx, cy, coreR,
-            if (fill > 0.4f) argb(0.9f + 0.1f * sin(time * 3f).toFloat(), 255, 210, 160) else if (isDark) argb(1f, 255, 210, 130) else argb(1f, 170, 60, 0))
+        val icon = if (dark) argb(1f, lerp(225, 255, globeOn), lerp(205, 214, globeOn), lerp(225, 90, globeOn))
+                   else argb(1f, lerp(90, 255, globeOn), lerp(50, 46, globeOn), lerp(95, 136, globeOn))
+        drawPowerIcon(canvas, cx, cy, coreR, icon)
     }
 }

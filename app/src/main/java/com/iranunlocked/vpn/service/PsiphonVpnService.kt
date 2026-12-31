@@ -427,6 +427,7 @@ class PsiphonVpnService : VpnService() {
             log("establishVpn: XrayCore started, isRunning=${com.iranunlocked.vpn.core.XrayCore.isRunning}")
 
             VpnState.socksPort = localSocksPort
+            VpnState.coreTag = "psiphon-out"
             VpnState.set(VpnState.Status.CONNECTED, "Psiphon")
             goForeground("Psiphon", connected = true)
             log("✅ VPN established (SOCKS=$localSocksPort, HTTP=$localHttpPort)")
@@ -457,6 +458,8 @@ class PsiphonVpnService : VpnService() {
         return """
         {
           "log": {"loglevel": "warning"},
+          "stats": {},
+          "policy": {"system": {"statsOutboundUplink": true, "statsOutboundDownlink": true}},
           "dns": {
             "hosts": {"localhost": "127.0.0.1"},
             "servers": ["localhost"],

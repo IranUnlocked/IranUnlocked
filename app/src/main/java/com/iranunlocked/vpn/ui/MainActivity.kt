@@ -37,8 +37,10 @@ class MainActivity : BaseActivity() {
     private lateinit var serverName: TextView
     private lateinit var serverInfo: TextView
     private lateinit var serverCard: View
-    private var downWater: WaterView? = null
-    private var upWater: WaterView? = null
+    private lateinit var downTotal: TextView
+    private lateinit var upTotal: TextView
+    private lateinit var speedBars: MirrorBarsView
+    private val speedMeter = SpeedMeter()
     private lateinit var pingText: TextView
     private var pingBars: BarsView? = null
     private var pingSection: View? = null
@@ -88,15 +90,14 @@ class MainActivity : BaseActivity() {
         serverCard = findViewById(R.id.serverCard)
         serverName.visibility = View.GONE // home shows the flag, not the config name
         pingText = findViewById(R.id.pingText)
-        downWater = findViewById(R.id.downWater)
-        upWater = findViewById(R.id.upWater)
+        downTotal = findViewById(R.id.downTotal)
+        upTotal = findViewById(R.id.upTotal)
+        speedBars = findViewById(R.id.speedBars)
         pingBars = findViewById(R.id.pingBars)
         pingSection = findViewById(R.id.pingSection)
         pingDivider = findViewById(R.id.pingDivider)
         psiphonQuickPanel = findViewById(R.id.psiphonQuickPanel)
         aetherQuickPanel = findViewById(R.id.aetherQuickPanel)
-        downWater?.setWater(getColor(R.color.download))
-        upWater?.setWater(getColor(R.color.upload))
         activationText = findViewById(R.id.activationText)
         activationIcon = findViewById(R.id.activationIcon)
         autoIcon = findViewById(R.id.autoIcon)
@@ -1138,9 +1139,9 @@ class MainActivity : BaseActivity() {
         val btnDp = availForBtn.coerceIn(80f, 240f)
         val btnSize = Ui.dp(this, btnDp)
         connectButton.layoutParams = connectButton.layoutParams.apply { width = btnSize; height = btnSize }
-        val telemetryStrip = findViewById<View>(R.id.downWater)?.parent?.parent as? android.view.ViewGroup
+        val telemetryStrip = findViewById<View>(R.id.telemetryStrip)
         telemetryStrip?.layoutParams?.height = Ui.dp(this, teleDp)
-        // Clip water wave animations to card's rounded corners
+        // Clip the charts to the card's rounded corners
         telemetryStrip?.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
                 o.setRoundRect(0, 0, v.width, v.height, Ui.dp(this@MainActivity, 24f).toFloat())
@@ -1262,16 +1263,21 @@ class MainActivity : BaseActivity() {
             val s = (System.currentTimeMillis() - VpnState.connectedAt) / 1000
             timer.text = String.format(Locale.US, "· %02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
             val (rx, tx) = VpnState.traffic()
-            downText.text = Ui.formatBytes(rx)
-            upText.text = Ui.formatBytes(tx)
-            downWater?.setLevel(waterLevel(rx))
-            upWater?.setLevel(waterLevel(tx))
+            downTotal.text = Ui.formatBytes(rx)
+            upTotal.text = Ui.formatBytes(tx)
+            speedMeter.sample(android.os.SystemClock.elapsedRealtime(), rx, tx)?.let { (down, up) ->
+                downText.text = "↓ ${Ui.formatBytes(down)}/s"
+                upText.text = "↑ ${Ui.formatBytes(up)}/s"
+                speedBars.push(down, up)
+            }
         } else {
             timer.text = "· 00:00:00"
-            downText.text = "0 B"
-            upText.text = "0 B"
-            downWater?.setLevel(0f)
-            upWater?.setLevel(0f)
+            downText.text = "↓ 0 B/s"
+            upText.text = "↑ 0 B/s"
+            downTotal.text = "0 B"
+            upTotal.text = "0 B"
+            speedMeter.reset()
+            speedBars.clear()
         }
     }
 
@@ -1289,12 +1295,6 @@ class MainActivity : BaseActivity() {
             arrayOf<android.graphics.drawable.Drawable>(grad, scrim))
         serverInfo.setTextColor(0xFFFFFFFF.toInt())
         serverInfo.setShadowLayer(Ui.dp(this, 3f).toFloat(), 0f, Ui.dp(this, 1f).toFloat(), 0xCC000000.toInt())
-    }
-
-    /** Maps bytes to a 0..1 water level: a small floor so it's visible, then rises slowly (caps ~1 GB). */
-    private fun waterLevel(bytes: Long): Float {
-        if (bytes <= 0) return 0f
-        return (0.14 + 0.86 * (bytes.toDouble() / 1_073_741_824.0)).coerceIn(0.0, 1.0).toFloat()
     }
 
     // ------------------------------------------------------------ IP info

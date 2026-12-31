@@ -23,6 +23,8 @@ object VpnState {
     /** Action for cross-process VPN state broadcasts. */
     const val ACTION_STATE = "com.iranunlocked.vpn.VPN_STATE"
 
+    private const val ACTION_TRAFFIC = "com.iranunlocked.vpn.VPN_TRAFFIC"
+
     @Volatile var status: Status = Status.STOPPED
         private set
     @Volatile var profileName: String = ""
@@ -46,25 +48,58 @@ object VpnState {
     /** Name of the TUN interface (e.g. "tun0") — set by Firefox engine for accurate traffic. */
     @Volatile var tunInterface: String? = null
 
-    /** Bytes received/sent through the tunnel since connecting.
-     *  For Firefox engine, reads TUN interface stats to avoid counting Go core's encrypted traffic.
-     *  For other engines, uses uid-based TrafficStats as before. */
+    /**
+     * Xray outbound that carries the user's traffic, for engines bridged through a local SOCKS port
+     * (Psiphon, Aether). Uid counters would count the loopback hop too, so every download would
+     * also show up as upload. Set before [set] CONNECTED.
+     */
+    @Volatile var coreTag: String? = null
+    private var coreRx = 0L
+    private var coreTx = 0L
+
+    /** Totals measured by tun2socks in the `:firefox` process; -1 until the first report arrives. */
+    @Volatile private var remoteRx = -1L
+    @Volatile private var remoteTx = -1L
+
+    // The per-interface TrafficStats calls are public only from API 31; older phones may lack them.
+    private fun ifaceRx(name: String): Long = try { android.net.TrafficStats.getRxBytes(name) } catch (_: Throwable) { -1L }
+    private fun ifaceTx(name: String): Long = try { android.net.TrafficStats.getTxBytes(name) } catch (_: Throwable) { -1L }
+
+    /** Bytes received/sent through the tunnel since connecting. Call from the main thread. */
     fun traffic(): Pair<Long, Long> {
         if (status != Status.CONNECTED) return 0L to 0L
+        // Firefox: tun2socks' own counters, reported by its process
+        if (remoteRx >= 0 && remoteTx >= 0) return remoteRx to remoteTx
         val tunIf = tunInterface
         if (tunIf != null) {
-            // Firefox engine: read TUN interface stats (actual user traffic, not encrypted overhead)
-            val rx = android.net.TrafficStats.getRxBytes(tunIf)
-            val tx = android.net.TrafficStats.getTxBytes(tunIf)
+            val rx = ifaceRx(tunIf)
+            val tx = ifaceTx(tunIf)
             if (rx < 0 || tx < 0) return 0L to 0L
             return (rx - rxBase).coerceAtLeast(0) to (tx - txBase).coerceAtLeast(0)
         }
-        // Other engines: uid-based stats
+        // Psiphon / Aether: the bridge core's counters
+        val tag = coreTag
+        if (tag != null) {
+            com.iranunlocked.vpn.core.XrayCore.takeTraffic(tag)?.let { (d, u) ->
+                coreRx += d.coerceAtLeast(0)
+                coreTx += u.coerceAtLeast(0)
+            }
+            return coreRx to coreTx
+        }
+        // V2Ray / OpenVPN: uid-based stats
         val uid = android.os.Process.myUid()
         val rx = android.net.TrafficStats.getUidRxBytes(uid)
         val tx = android.net.TrafficStats.getUidTxBytes(uid)
         if (rx < 0 || tx < 0) return 0L to 0L
         return (rx - rxBase).coerceAtLeast(0) to (tx - txBase).coerceAtLeast(0)
+    }
+
+    /** Sends tun2socks totals from the `:firefox` process to the main process. */
+    fun reportTraffic(rx: Long, tx: Long) {
+        val ctx = appContext ?: return
+        try {
+            ctx.sendBroadcast(Intent(ACTION_TRAFFIC).setPackage(ctx.packageName).putExtra("rx", rx).putExtra("tx", tx))
+        } catch (_: Exception) {}
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -88,13 +123,16 @@ object VpnState {
         if (s == Status.STOPPED) {
             socksPort = 0
             tunInterface = null
+            coreTag = null
         }
+        if (s != Status.CONNECTED) { remoteRx = -1L; remoteTx = -1L }
         if (s == Status.CONNECTED) {
             connectedAt = System.currentTimeMillis()
+            coreRx = 0L; coreTx = 0L
             val tunIf = tunInterface
             if (tunIf != null) {
-                rxBase = android.net.TrafficStats.getRxBytes(tunIf)
-                txBase = android.net.TrafficStats.getTxBytes(tunIf)
+                rxBase = ifaceRx(tunIf)
+                txBase = ifaceTx(tunIf)
                 android.util.Log.d("VpnState", "Traffic base ($tunIf): rx=$rxBase tx=$txBase")
             } else {
                 val uid = android.os.Process.myUid()
@@ -137,6 +175,13 @@ object VpnState {
         if (crossProcessReceiver != null) return
         crossProcessReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == ACTION_TRAFFIC) {
+                    if (status == Status.CONNECTED) {
+                        remoteRx = intent.getLongExtra("rx", -1L)
+                        remoteTx = intent.getLongExtra("tx", -1L)
+                    }
+                    return
+                }
                 val sName = intent.getStringExtra("status") ?: return
                 val s = try { Status.valueOf(sName) } catch (_: Exception) { return }
                 val name = intent.getStringExtra("name") ?: ""
@@ -145,6 +190,7 @@ object VpnState {
                 val at = intent.getLongExtra("connectedAt", 0)
 
                 status = s
+                if (s != Status.CONNECTED) { remoteRx = -1L; remoteTx = -1L }
                 profileName = name
                 lastError = error
                 statusDetail = detail
@@ -157,8 +203,8 @@ object VpnState {
                 if (s == Status.CONNECTED) {
                     val tif = tunInterface
                     if (tif != null) {
-                        rxBase = android.net.TrafficStats.getRxBytes(tif)
-                        txBase = android.net.TrafficStats.getTxBytes(tif)
+                        rxBase = ifaceRx(tif)
+                        txBase = ifaceTx(tif)
                     } else {
                         val uid = android.os.Process.myUid()
                         rxBase = android.net.TrafficStats.getUidRxBytes(uid)
@@ -172,7 +218,7 @@ object VpnState {
                 main.post { listeners.forEach { it() } }
             }
         }
-        val filter = IntentFilter(ACTION_STATE)
+        val filter = IntentFilter(ACTION_STATE).apply { addAction(ACTION_TRAFFIC) }
         if (Build.VERSION.SDK_INT >= 34) {
             ctx.applicationContext.registerReceiver(crossProcessReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {

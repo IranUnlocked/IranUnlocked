@@ -80,6 +80,26 @@ object XrayCore {
 
     val isRunning: Boolean get() = controller?.isRunning == true
 
+    /**
+     * Bytes (down, up) an outbound carried since the previous call; the core resets its counters on read.
+     * The core answers "tag,direction,value;tag,direction,value;" and leaves out zero counters.
+     */
+    fun takeTraffic(tag: String): Pair<Long, Long>? = try {
+        controller?.takeIf { it.isRunning }?.let { parseTraffic(it.queryAllOutboundTrafficStats(), tag) }
+    } catch (_: Throwable) { null }
+
+    internal fun parseTraffic(stats: String?, tag: String): Pair<Long, Long> {
+        var down = 0L
+        var up = 0L
+        for (entry in stats.orEmpty().split(';')) {
+            val f = entry.split(',')
+            if (f.size != 3 || f[0] != tag) continue
+            val v = f[2].toLongOrNull() ?: continue
+            if (f[1] == "downlink") down += v else if (f[1] == "uplink") up += v
+        }
+        return down to up
+    }
+
     /** Real delay through the given server in ms, or -2 on failure. Safe to call from many threads. */
     fun measureDelay(ctx: Context, p: Profile, url: String): Long {
         init(ctx)

@@ -55,7 +55,7 @@ object Tun2Socks {
         return try {
             val arr = TProxyGetStats() ?: return null
             if (arr.size >= 4) Stats(arr[0], arr[1], arr[2], arr[3]) else null
-        } catch (_: Exception) { null }
+        } catch (_: Throwable) { null }
     }
 
     /**
