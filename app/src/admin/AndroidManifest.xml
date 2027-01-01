@@ -35,7 +35,7 @@
         <activity android:name="com.iranunlocked.admin.DownloadsAdminActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name="com.iranunlocked.admin.FeedbackAdminActivity" android:exported="false" />
         <activity android:name="com.iranunlocked.admin.AdminLogActivity" android:exported="false" />
-        <activity android:name="com.iranunlocked.admin.AdminLockActivity" android:exported="false" android:theme="@style/Theme.AppCompat.NoActionBar" />
+        <activity android:name="com.iranunlocked.admin.AdminLockActivity" android:exported="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
         <service android:name="com.iranunlocked.admin.ServerPingService"
             android:foregroundServiceType="specialUse"
