@@ -120,6 +120,13 @@ class OvpnAdminActivity : BaseActivity() {
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
             container.addView(AdminUi.buttonText(this, "📥 دانلود ${selected.size} انتخاب‌شده") { downloadSelected() })
         }
+        // backup / compare buttons
+        if (entries.isNotEmpty() && searchQuery.isEmpty()) {
+            container.addView(AdminUi.buttonText(this, "📦 بکاپ ZIP (${entries.size} کانفیگ)") { exportZip() })
+        }
+        if (selected.size == 2) {
+            container.addView(AdminUi.buttonText(this, "🔍 مقایسه ۲ انتخاب‌شده") { compareTwo() })
+        }
         // duplicate check button
         if (entries.size >= 2 && searchQuery.isEmpty()) {
             container.addView(AdminUi.buttonText(this, "🔍 بررسی تکراری‌ها") { checkDuplicates() })
@@ -152,13 +159,14 @@ class OvpnAdminActivity : BaseActivity() {
         t.setPadding((8 * d).toInt(), 0, 0, 0)
         t.setOnClickListener {
             AlertDialog.Builder(this).setTitle(name)
-                .setItems(arrayOf(getString(R.string.admin_ovpn_edit), getString(R.string.admin_rename), getString(R.string.admin_view_decoded), getString(R.string.admin_download), getString(R.string.delete))) { _, w ->
+                .setItems(arrayOf(getString(R.string.admin_ovpn_edit), getString(R.string.admin_rename), getString(R.string.admin_view_decoded), getString(R.string.admin_download), "🔌 تست سریع", getString(R.string.delete))) { _, w ->
                     when (w) {
                         0 -> editConfig(name)
                         1 -> renameDialog(name)
                         2 -> viewDecoded(name)
                         3 -> downloadConfig(name)
-                        4 -> delete(listOf(name))
+                        4 -> quickTest(name)
+                        5 -> delete(listOf(name))
                     }
                 }.show()
         }
@@ -402,6 +410,67 @@ class OvpnAdminActivity : BaseActivity() {
         }.start()
     }
 
+    private fun quickTest(name: String) {
+        val intent = android.content.Intent(this, ServerCheckActivity::class.java)
+        intent.putExtra("quick_test", name)
+        startActivity(intent)
+    }
+
+    private fun exportZip() {
+        toast("در حال ساخت بکاپ…")
+        Thread {
+            try {
+                val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                val sdf = java.text.SimpleDateFormat("yyyy-MM-dd_HHmm", java.util.Locale.US)
+                sdf.timeZone = java.util.TimeZone.getTimeZone("Asia/Tehran")
+                val zipFile = java.io.File(dir, "ovpn-backup-${sdf.format(java.util.Date())}.zip")
+                val git = git()
+                java.util.zip.ZipOutputStream(zipFile.outputStream()).use { zos ->
+                    for (name in entries) {
+                        try {
+                            val raw = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + name)?.text ?: continue
+                            val plain = com.iranunlocked.vpn.core.CfgCrypt.open(raw)
+                            zos.putNextEntry(java.util.zip.ZipEntry(name))
+                            zos.write(plain.toByteArray())
+                            zos.closeEntry()
+                        } catch (_: Exception) {}
+                    }
+                }
+                AdminLog.log(this, "بکاپ ZIP", "${entries.size} کانفیگ → ${zipFile.name}")
+                main.post { toast("✅ ذخیره شد: ${zipFile.name}") }
+            } catch (e: Exception) { main.post { toast("خطا: ${e.message}") } }
+        }.start()
+    }
+
+    private fun compareTwo() {
+        val list = selected.toList()
+        if (list.size != 2) return
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val git = git()
+                val a = com.iranunlocked.vpn.core.CfgCrypt.open(git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + list[0])?.text ?: "")
+                val b = com.iranunlocked.vpn.core.CfgCrypt.open(git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + list[1])?.text ?: "")
+                val linesA = a.lines(); val linesB = b.lines()
+                val onlyA = linesA.filter { it.trim().isNotEmpty() && it !in linesB }
+                val onlyB = linesB.filter { it.trim().isNotEmpty() && it !in linesA }
+                val common = linesA.filter { it.trim().isNotEmpty() && it in linesB }
+                val sb = StringBuilder()
+                sb.appendLine("── مشترک (${common.size} خط) ──")
+                common.forEach { sb.appendLine(it) }
+                if (onlyA.isNotEmpty()) { sb.appendLine("\n── فقط ${list[0]} (${onlyA.size} خط) ──"); onlyA.forEach { sb.appendLine(it) } }
+                if (onlyB.isNotEmpty()) { sb.appendLine("\n── فقط ${list[1]} (${onlyB.size} خط) ──"); onlyB.forEach { sb.appendLine(it) } }
+                main.post {
+                    AlertDialog.Builder(this)
+                        .setTitle("مقایسه ${list[0]} و ${list[1]}")
+                        .setMessage(sb.toString())
+                        .setPositiveButton(getString(R.string.ok), null)
+                        .show()
+                }
+            } catch (e: Exception) { main.post { toast("خطا: ${e.message}") } }
+        }.start()
+    }
+
     private fun downloadSelected() {
         val list = selected.toList()
         toast("در حال دانلود ${list.size} فایل…")
@@ -427,6 +496,7 @@ class OvpnAdminActivity : BaseActivity() {
             git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + fn, enc, null, "admin: add $fn")
             if (fn !in entries) entries.add(fn)
             saveIndex(git)
+            AdminLog.log(this, "افزودن کانفیگ", fn)
         }
     }
 
@@ -438,6 +508,7 @@ class OvpnAdminActivity : BaseActivity() {
                 entries.remove(fn); selected.remove(fn)
             }
             saveIndex(git)
+            AdminLog.log(this, "حذف کانفیگ", "${names.size} فایل: ${names.joinToString(", ")}")
         }
     }
 
@@ -449,6 +520,7 @@ class OvpnAdminActivity : BaseActivity() {
             entries = entries.map { if (it == old) nn else it }.toMutableList()
             selected.remove(old)
             saveIndex(git)
+            AdminLog.log(this, "تغییر نام کانفیگ", "$old → $nn")
         }
     }
 

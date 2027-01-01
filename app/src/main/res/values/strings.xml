@@ -135,7 +135,7 @@
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Update check failed</string>
     <string name="update_latest">You have the latest version</string>
-    <string name="update_available">New version: %1$s</string>
+    <string name="update_available">📥 Download IranUnlocked\nVersion: %1$s</string>
     <string name="update_now">Update</string>
     <string name="later">Later</string>
     <string name="update_allow_install">Allow installation from this app and come back</string>

@@ -340,6 +340,7 @@ class ActivationAdminActivity : BaseActivity() {
                 main.post {
                     if (json.optBoolean("ok", false)) {
                         toast("تاریخ انقضا تنظیم شد")
+                        AdminLog.log(this, "تنظیم انقضا", "device=${item.device}")
                         load()
                     } else {
                         toast("خطا: ${json.optString("error", "unknown")}")
@@ -365,6 +366,7 @@ class ActivationAdminActivity : BaseActivity() {
                 main.post {
                     if (json.optBoolean("ok", false)) {
                         toast("تمدید شد ($days روز)")
+                        AdminLog.log(this, "تمدید فعالسازی", "device=${item.device}, days=$days")
                         load() // reload
                     } else {
                         toast("خطا: ${json.optString("error", "unknown")}")
@@ -400,6 +402,7 @@ class ActivationAdminActivity : BaseActivity() {
                 main.post {
                     if (json.optBoolean("ok", false)) {
                         toast("لغو شد")
+                        AdminLog.log(this, "لغو فعالسازی", "device=${item.device}")
                         load() // reload
                     } else {
                         toast("خطا")

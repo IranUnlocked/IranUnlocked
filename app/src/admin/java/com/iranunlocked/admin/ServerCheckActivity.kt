@@ -198,7 +198,19 @@ class ServerCheckActivity : BaseActivity() {
         rows = LinearLayout(this); rows.orientation = LinearLayout.VERTICAL
         col.addView(rows)
         setContentView(screen(R.string.admin_server_check, scroll))
-        loadConfigList()
+
+        val quickTest = intent.getStringExtra("quick_test")
+        if (quickTest != null) {
+            // direct single-server test mode
+            allNames = listOf(quickTest)
+            filteredNames = allNames
+            selected.clear(); selected.add(quickTest)
+            selectionContainer.visibility = android.view.View.GONE
+            progress.text = "تست سریع: $quickTest"
+            prepareAndStart()
+        } else {
+            loadConfigList()
+        }
     }
 
     private var segBtns = mutableMapOf<String, TextView>()
@@ -422,9 +434,11 @@ class ServerCheckActivity : BaseActivity() {
                     cancelBtn?.let { (it.parent as? LinearLayout)?.removeView(it) }; cancelBtn = null
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     selectionContainer.visibility = android.view.View.VISIBLE
+                    val noResp = tested - alive - dead.size
                     val msg = if (cancelled) "لغو شد — $tested از ${toTest.size} تست شد — ✅$alive  🔑${dead.size}"
-                        else "تمام شد — ✅$alive سالم  —  🔑${dead.size} خراب  —  ⚠️${tested - alive - dead.size} بی‌پاسخ"
+                        else "تمام شد — ✅$alive سالم  —  🔑${dead.size} خراب  —  ⚠️$noResp بی‌پاسخ"
                     progress.text = msg
+                    if (!cancelled) saveLastCheck(toTest.size, alive, dead.size, noResp)
                     if (dead.isNotEmpty()) {
                         rows.addView(AdminUi.buttonText(this, "🗑 حذف ${dead.size} خراب") { removeDead() })
                         rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${dead.size} خراب") { retestList(dead.toList()) })
@@ -636,6 +650,7 @@ class ServerCheckActivity : BaseActivity() {
                         .filter { it.isNotEmpty() && !it.startsWith("#") && it !in list }
                     git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX, kept.joinToString("\n") + "\n", idx.sha, "admin: prune exhausted servers")
                 }
+                AdminLog.log(this, "حذف سرور خراب", "${list.size} سرور: ${list.joinToString(", ")}")
                 main.post { toast(getString(R.string.admin_saved)); finish() }
             } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
         }.start()
@@ -657,9 +672,20 @@ class ServerCheckActivity : BaseActivity() {
                         .filter { it.isNotEmpty() && !it.startsWith("#") && it !in list }
                     git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX, kept.joinToString("\n") + "\n", idx.sha, "admin: prune no-response servers")
                 }
+                AdminLog.log(this, "حذف سرور بی‌پاسخ", "${list.size} سرور: ${list.joinToString(", ")}")
                 main.post { toast(getString(R.string.admin_saved)); finish() }
             } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
         }.start()
+    }
+
+    private fun saveLastCheck(total: Int, alive: Int, dead: Int, noResponse: Int) {
+        getSharedPreferences("admin_server_check", MODE_PRIVATE).edit()
+            .putLong("time", System.currentTimeMillis())
+            .putInt("total", total)
+            .putInt("alive", alive)
+            .putInt("dead", dead)
+            .putInt("noResponse", noResponse)
+            .apply()
     }
 
     override fun onDestroy() {

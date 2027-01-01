@@ -34,5 +34,6 @@
         <activity android:name="com.iranunlocked.admin.OvpnToolsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name="com.iranunlocked.admin.DownloadsAdminActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name="com.iranunlocked.admin.FeedbackAdminActivity" android:exported="false" />
+        <activity android:name="com.iranunlocked.admin.AdminLogActivity" android:exported="false" />
     </application>
 </manifest>
