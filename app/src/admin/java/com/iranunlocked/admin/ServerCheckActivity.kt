@@ -397,7 +397,8 @@ class ServerCheckActivity : BaseActivity() {
             setTextColor(getColor(R.color.text))
             gravity = Gravity.CENTER
             text = "⏱ 00:00"
-            setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())
+            val d2 = resources.displayMetrics.density
+            setPadding(0, (8 * d2).toInt(), 0, (8 * d2).toInt())
         }
         rows.addView(tv)
         timerView = tv

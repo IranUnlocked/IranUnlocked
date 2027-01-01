@@ -78,7 +78,7 @@ class AdminLogActivity : BaseActivity() {
             }
         }
 
-        setContentView(screen("📋 لاگ فعالیت‌ها", scroll))
+        setContentView(screen(R.string.admin_log, scroll))
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

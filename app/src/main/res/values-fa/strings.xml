@@ -356,6 +356,7 @@
     <string name="feedback_sent">پیام شما ارسال شد. ممنون از بازخوردتان!</string>
     <string name="feedback_empty">لطفاً پیام خود را وارد کنید</string>
     <string name="admin_feedback">💬  بازخوردهای کاربران</string>
+    <string name="admin_log">📋  لاگ فعالیت‌ها</string>
 
     <!-- Psiphon Settings -->
     <string name="psiphon_settings_title">تنظیمات Psiphon</string>

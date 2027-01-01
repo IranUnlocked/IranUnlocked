@@ -356,6 +356,7 @@
     <string name="feedback_sent">Your message has been sent. Thank you for your feedback!</string>
     <string name="feedback_empty">Please enter your message</string>
     <string name="admin_feedback">💬  User Feedback</string>
+    <string name="admin_log">📋  Activity Log</string>
 
     <!-- Psiphon Settings -->
     <string name="psiphon_settings_title">Psiphon Settings</string>

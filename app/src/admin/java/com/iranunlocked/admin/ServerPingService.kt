@@ -144,7 +144,7 @@ class ServerPingService : Service() {
                 val raw = c2.inputStream.bufferedReader().readText()
 
                 // Decrypt if encrypted
-                val cfg = try { com.iranunlocked.vpn.core.CfgCrypt.decrypt(raw) } catch (_: Exception) { raw }
+                val cfg = try { com.iranunlocked.vpn.core.CfgCrypt.decrypt(raw) ?: raw } catch (_: Exception) { raw }
 
                 // Extract remote host and port
                 val remoteLine = cfg.lines().firstOrNull { it.trimStart().startsWith("remote ") } ?: continue
