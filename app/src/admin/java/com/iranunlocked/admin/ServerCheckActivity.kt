@@ -58,6 +58,18 @@ class ServerCheckActivity : BaseActivity() {
     @Volatile private var cancelled = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var cancelBtn: TextView? = null
+    private var timerView: TextView? = null
+    private var timerStartMs = 0L
+    private val timerHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val timerRunnable: Runnable = object : Runnable {
+        override fun run() {
+            if (!running) return
+            val elapsed = (System.currentTimeMillis() - timerStartMs) / 1000
+            val m = elapsed / 60; val s = elapsed % 60
+            timerView?.text = "⏱ %02d:%02d".format(m, s)
+            timerHandler.postDelayed(this, 1000)
+        }
+    }
 
     private val ALIVE = 0; private val DEAD = 1; private val OTHER = 2
 
@@ -367,6 +379,19 @@ class ServerCheckActivity : BaseActivity() {
         rows.addView(btn)
         cancelBtn = btn
 
+        // timer
+        val tv = TextView(this).apply {
+            textSize = 16f; typeface = Ui.bold(this@ServerCheckActivity)
+            setTextColor(getColor(R.color.text))
+            gravity = Gravity.CENTER
+            text = "⏱ 00:00"
+            setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())
+        }
+        rows.addView(tv)
+        timerView = tv
+        timerStartMs = System.currentTimeMillis()
+        timerHandler.post(timerRunnable)
+
         Thread {
             var tested = 0
             var alive = 0
@@ -390,6 +415,10 @@ class ServerCheckActivity : BaseActivity() {
                 cancelNotification()
                 main.post {
                     running = false
+                    timerHandler.removeCallbacks(timerRunnable)
+                    val elapsed = (System.currentTimeMillis() - timerStartMs) / 1000
+                    val em = elapsed / 60; val es = elapsed % 60
+                    timerView?.text = "⏱ %02d:%02d (پایان)".format(em, es)
                     cancelBtn?.let { (it.parent as? LinearLayout)?.removeView(it) }; cancelBtn = null
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     selectionContainer.visibility = android.view.View.VISIBLE
@@ -401,6 +430,7 @@ class ServerCheckActivity : BaseActivity() {
                         rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${dead.size} خراب") { retestList(dead.toList()) })
                     }
                     if (noResponse.isNotEmpty()) {
+                        rows.addView(AdminUi.buttonText(this, "🗑 حذف ${noResponse.size} بی‌پاسخ") { removeNoResponse() })
                         rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${noResponse.size} بی‌پاسخ") { retestList(noResponse.toList()) })
                     }
                 }
@@ -507,6 +537,20 @@ class ServerCheckActivity : BaseActivity() {
         showForegroundNotification("بررسی دوباره ${names.size} سرور…")
         progress.text = "بررسی دوباره ${names.size} سرور…"
 
+        // timer for retest
+        val d = resources.displayMetrics.density
+        val tv = TextView(this).apply {
+            textSize = 16f; typeface = Ui.bold(this@ServerCheckActivity)
+            setTextColor(getColor(R.color.text))
+            gravity = Gravity.CENTER
+            text = "⏱ 00:00"
+            setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())
+        }
+        rows.addView(tv)
+        timerView = tv
+        timerStartMs = System.currentTimeMillis()
+        timerHandler.post(timerRunnable)
+
         Thread {
             var tested = 0; var alive = 0
             try {
@@ -528,6 +572,10 @@ class ServerCheckActivity : BaseActivity() {
                 releaseWakeLock(); cancelNotification()
                 main.post {
                     running = false
+                    timerHandler.removeCallbacks(timerRunnable)
+                    val elapsed = (System.currentTimeMillis() - timerStartMs) / 1000
+                    val em = elapsed / 60; val es = elapsed % 60
+                    timerView?.text = "⏱ %02d:%02d (پایان)".format(em, es)
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     selectionContainer.visibility = android.view.View.VISIBLE
                     val msg = "تمام شد — ✅$alive سالم  —  🔑${dead.size} خراب  —  ⚠️${noResponse.size} بی‌پاسخ"
@@ -537,6 +585,7 @@ class ServerCheckActivity : BaseActivity() {
                         rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${dead.size} خراب") { retestList(dead.toList()) })
                     }
                     if (noResponse.isNotEmpty()) {
+                        rows.addView(AdminUi.buttonText(this, "🗑 حذف ${noResponse.size} بی‌پاسخ") { removeNoResponse() })
                         rows.addView(AdminUi.buttonText(this, "🔄 بررسی دوباره ${noResponse.size} بی‌پاسخ") { retestList(noResponse.toList()) })
                     }
                 }
@@ -592,8 +641,30 @@ class ServerCheckActivity : BaseActivity() {
         }.start()
     }
 
+    private fun removeNoResponse() {
+        val list = noResponse.toList()
+        toast(getString(R.string.admin_working))
+        Thread {
+            try {
+                val git = AdminGit(token)
+                for (name in list) {
+                    val f = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + name)
+                    if (f != null) git.deleteFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + name, f.sha, "admin: remove no-response $name")
+                }
+                val idx = git.getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX)
+                if (idx != null) {
+                    val kept = idx.text.lines().map { it.trim() }
+                        .filter { it.isNotEmpty() && !it.startsWith("#") && it !in list }
+                    git.putFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_INDEX, kept.joinToString("\n") + "\n", idx.sha, "admin: prune no-response servers")
+                }
+                main.post { toast(getString(R.string.admin_saved)); finish() }
+            } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
+        }.start()
+    }
+
     override fun onDestroy() {
         cancelled = true
+        timerHandler.removeCallbacks(timerRunnable)
         releaseWakeLock()
         cancelNotification()
         super.onDestroy()
