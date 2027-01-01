@@ -34,6 +34,13 @@ object AdminStore {
         return conn
     }
 
+    /** App lock PIN — empty means disabled */
+    fun appPin(ctx: Context): String = Crypt.readText(f(ctx, "admin_pin.enc")) ?: ""
+    fun setAppPin(ctx: Context, v: String) {
+        if (v.isEmpty()) f(ctx, "admin_pin.enc").delete()
+        else Crypt.writeText(f(ctx, "admin_pin.enc"), v.trim())
+    }
+
     /** AmirWeb AW_READER key (base64url) — empty means use built-in default */
     fun ambReaderKey(ctx: Context): String = Crypt.readText(f(ctx, "admin_amb_reader.enc")) ?: ""
     fun setAmbReaderKey(ctx: Context, v: String) = Crypt.writeText(f(ctx, "admin_amb_reader.enc"), v.trim())

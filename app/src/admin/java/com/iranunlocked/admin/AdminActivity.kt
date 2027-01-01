@@ -26,6 +26,14 @@ class AdminActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // check PIN lock
+        if (AdminStore.appPin(this).isNotEmpty() && !AdminLockActivity.unlocked) {
+            startActivity(Intent(this, AdminLockActivity::class.java))
+            finish()
+            return
+        }
+
         val (scroll, col) = AdminUi.scroll(this)
         val d = resources.displayMetrics.density
 

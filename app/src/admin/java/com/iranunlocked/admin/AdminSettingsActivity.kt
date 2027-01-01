@@ -47,6 +47,21 @@ class AdminSettingsActivity : BaseActivity() {
         val ambPass = AdminUi.edit(this, "password (خالی = بدون رمز)", AdminStore.ambPassword(this), multiline = false, ltr = true)
         col.addView(ambPass)
 
+        // ---- App lock PIN
+        col.addView(AdminUi.label(this, "🔒 رمز ورود اپ ادمین"))
+        val currentPin = AdminStore.appPin(this)
+        val pinField = AdminUi.edit(this, "رمز عبور (خالی = غیرفعال)", currentPin, multiline = false, ltr = true)
+        pinField.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        col.addView(pinField)
+
+        val pinStatus = android.widget.TextView(this)
+        pinStatus.text = if (currentPin.isNotEmpty()) "✅ قفل فعال است" else "🔓 قفل غیرفعال"
+        pinStatus.textSize = 12f
+        pinStatus.typeface = com.iranunlocked.vpn.ui.Ui.regular(this)
+        pinStatus.setTextColor(getColor(R.color.text_secondary))
+        pinStatus.setPadding(0, 0, 0, (8 * resources.displayMetrics.density).toInt())
+        col.addView(pinStatus)
+
         col.addView(AdminUi.button(this, R.string.admin_save) {
             AdminStore.setPrivateKey(this, pk.text.toString())
             AdminStore.setToken(this, token.text.toString())
@@ -56,6 +71,11 @@ class AdminSettingsActivity : BaseActivity() {
             AdminStore.setAmbReaderKey(this, ambReader.text.toString())
             AdminStore.setAmbPublisherKey(this, ambPub.text.toString())
             AdminStore.setAmbPassword(this, ambPass.text.toString())
+            AdminStore.setAppPin(this, pinField.text.toString().trim())
+            if (pinField.text.toString().trim().isNotEmpty()) {
+                AdminLockActivity.unlocked = true // don't lock out immediately after setting
+            }
+            AdminLog.log(this, if (pinField.text.toString().trim().isNotEmpty()) "فعالسازی قفل ادمین" else "غیرفعالسازی قفل ادمین")
             toast(getString(R.string.admin_saved))
             finish()
         })
@@ -73,6 +93,7 @@ class AdminSettingsActivity : BaseActivity() {
             json.put("amb_reader", ambReader.text.toString())
             json.put("amb_pub", ambPub.text.toString())
             json.put("amb_pass", ambPass.text.toString())
+            json.put("pin", pinField.text.toString())
             val clip = getSystemService(ClipboardManager::class.java)
             clip.setPrimaryClip(ClipData.newPlainText("admin-backup", json.toString()))
             toast(getString(R.string.admin_backup_copied))
@@ -91,6 +112,7 @@ class AdminSettingsActivity : BaseActivity() {
                 ambReader.setText(json.optString("amb_reader", ""))
                 ambPub.setText(json.optString("amb_pub", ""))
                 ambPass.setText(json.optString("amb_pass", ""))
+                pinField.setText(json.optString("pin", ""))
                 // auto-save
                 AdminStore.setPrivateKey(this, pk.text.toString())
                 AdminStore.setToken(this, token.text.toString())
@@ -100,6 +122,7 @@ class AdminSettingsActivity : BaseActivity() {
                 AdminStore.setAmbReaderKey(this, ambReader.text.toString())
                 AdminStore.setAmbPublisherKey(this, ambPub.text.toString())
                 AdminStore.setAmbPassword(this, ambPass.text.toString())
+                AdminStore.setAppPin(this, pinField.text.toString().trim())
                 toast(getString(R.string.admin_backup_restored))
             } catch (_: Exception) {
                 toast(getString(R.string.admin_backup_invalid))
