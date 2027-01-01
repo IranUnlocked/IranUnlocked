@@ -102,6 +102,7 @@ class AdminActivity : BaseActivity() {
         col.addView(item(R.string.admin_check_update) { manualCheckUpdate() })
         col.addView(item(R.string.admin_settings) { open(AdminSettingsActivity::class.java) })
         col.addView(item("📋 لاگ فعالیت‌ها") { open(AdminLogActivity::class.java) })
+        col.addView(item("📡 تنظیمات پینگ سرورها") { showPingSettings() })
 
         // version label at bottom
         val ver = TextView(this)
@@ -344,6 +345,88 @@ class AdminActivity : BaseActivity() {
             .setItems(arrayOf(getString(R.string.admin_force_latest), getString(R.string.admin_force_clear))) { _, w ->
                 writeMin(token, if (w == 0) -1 else 0)
             }.show()
+    }
+
+    private fun showPingSettings() {
+        val enabled = ServerPingService.isEnabled(this)
+        val interval = ServerPingService.intervalHours(this)
+        val lastRun = ServerPingService.lastRun(this)
+        val lastResult = ServerPingService.lastResult(this)
+
+        val d = resources.displayMetrics.density
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
+        }
+
+        // Status
+        val statusTv = TextView(this).apply {
+            text = if (enabled) "✅ فعال — هر $interval ساعت" else "🔴 غیرفعال"
+            textSize = 14f; typeface = Ui.bold(this@AdminActivity)
+            setTextColor(getColor(R.color.text))
+        }
+        col.addView(statusTv)
+
+        if (lastRun > 0) {
+            val fmt = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.US)
+            fmt.timeZone = java.util.TimeZone.getTimeZone("Asia/Tehran")
+            val info = TextView(this).apply {
+                text = "آخرین اجرا: ${fmt.format(java.util.Date(lastRun))}\n$lastResult"
+                textSize = 12f; typeface = Ui.regular(this@AdminActivity)
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(0, (8 * d).toInt(), 0, 0)
+            }
+            col.addView(info)
+        }
+
+        val intervals = arrayOf("۱ ساعت", "۳ ساعت", "۶ ساعت", "۱۲ ساعت", "۲۴ ساعت")
+        val intervalValues = intArrayOf(1, 3, 6, 12, 24)
+        val currentIdx = intervalValues.indexOf(interval).coerceAtLeast(0)
+
+        val options = mutableListOf<String>()
+        if (enabled) {
+            options.add("غیرفعال کردن")
+            options.add("تغییر بازه (${ intervals[currentIdx] })")
+            options.add("اجرای فوری")
+        } else {
+            options.add("فعال کردن")
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("📡 پینگ خودکار سرورها")
+            .setView(col)
+            .setItems(options.toTypedArray()) { _, w ->
+                if (enabled) {
+                    when (w) {
+                        0 -> {
+                            ServerPingService.setEnabled(this, false)
+                            toast("پینگ غیرفعال شد")
+                            AdminLog.log(this, "غیرفعالسازی پینگ خودکار")
+                        }
+                        1 -> {
+                            AlertDialog.Builder(this)
+                                .setTitle("بازه پینگ")
+                                .setSingleChoiceItems(intervals, currentIdx) { dlg, idx ->
+                                    ServerPingService.setInterval(this, intervalValues[idx])
+                                    toast("بازه: ${intervals[idx]}")
+                                    AdminLog.log(this, "تغییر بازه پینگ", intervals[idx])
+                                    dlg.dismiss()
+                                }.show()
+                        }
+                        2 -> {
+                            ServerPingService.runNow(this)
+                            toast("پینگ شروع شد…")
+                        }
+                    }
+                } else {
+                    // Enable with default 6h
+                    ServerPingService.setEnabled(this, true)
+                    toast("پینگ فعال شد (هر ${ intervals[currentIdx] })")
+                    AdminLog.log(this, "فعالسازی پینگ خودکار", intervals[currentIdx])
+                }
+            }
+            .setNegativeButton("بستن", null)
+            .show()
     }
 
     /** Writes min-version.txt. value < 0 means "use the latest user build number". */

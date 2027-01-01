@@ -35,8 +35,11 @@ class ActivationAdminActivity : BaseActivity() {
     private lateinit var container: LinearLayout
     private lateinit var progress: ProgressBar
     private lateinit var searchBox: EditText
+    private lateinit var bulkBar: LinearLayout
     private val items = mutableListOf<Item>()
+    private val selected = mutableSetOf<String>() // device codes
     private var searchQuery = ""
+    private var selectMode = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +72,29 @@ class ActivationAdminActivity : BaseActivity() {
 
         progress = ProgressBar(this)
         root.addView(progress, LinearLayout.LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        // Bulk action bar (hidden by default)
+        bulkBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(6))
+            visibility = View.GONE
+        }
+        val bulkStyle = { label: String, onClick: () -> Unit ->
+            AdminUi.buttonText(this, label, onClick).apply {
+                textSize = 12f
+                val p = dp(8)
+                setPadding(p, dp(6), p, dp(6))
+                val lp2 = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                lp2.setMargins(dp(2), 0, dp(2), 0)
+                layoutParams = lp2
+            }
+        }
+        bulkBar.addView(bulkStyle("📅 تمدید") { bulkExtend() })
+        bulkBar.addView(bulkStyle("❌ لغو") { bulkRevoke() })
+        bulkBar.addView(bulkStyle("☑️ همه") { selectAll() })
+        bulkBar.addView(bulkStyle("✖ لغو انتخاب") { exitSelectMode() })
+        root.addView(bulkBar)
 
         container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -254,10 +280,146 @@ class ActivationAdminActivity : BaseActivity() {
             row.addView(userTv)
         }
 
-        // Click -> menu
-        row.setOnClickListener { showMenu(item) }
+        // Selection indicator
+        val checkMark = TextView(this).apply {
+            text = if (selected.contains(item.device)) "☑" else ""
+            textSize = 18f
+            gravity = Gravity.END
+            setTextColor(getColor(R.color.text))
+        }
+        row.addView(checkMark)
+
+        // Click -> menu or toggle selection
+        row.setOnClickListener {
+            if (selectMode) {
+                toggleSelect(item.device)
+            } else {
+                showMenu(item)
+            }
+        }
+        row.setOnLongClickListener {
+            if (!selectMode) {
+                selectMode = true
+                bulkBar.visibility = View.VISIBLE
+            }
+            toggleSelect(item.device)
+            true
+        }
         row.layoutParams = lp
         return row
+    }
+
+    private fun toggleSelect(device: String) {
+        if (selected.contains(device)) selected.remove(device) else selected.add(device)
+        updateBulkBar()
+        render()
+    }
+
+    private fun updateBulkBar() {
+        if (selected.isEmpty() && selectMode) exitSelectMode()
+    }
+
+    private fun exitSelectMode() {
+        selectMode = false
+        selected.clear()
+        bulkBar.visibility = View.GONE
+        render()
+    }
+
+    private fun selectAll() {
+        val filtered = if (searchQuery.isEmpty()) items else items.filter { item ->
+            item.device.lowercase().contains(searchQuery) || item.userId.toString().contains(searchQuery)
+        }
+        if (selected.size == filtered.size) {
+            selected.clear()
+        } else {
+            selected.clear()
+            selected.addAll(filtered.map { it.device })
+        }
+        render()
+    }
+
+    private fun bulkExtend() {
+        if (selected.isEmpty()) return
+        val input = android.widget.EditText(this)
+        input.hint = "تعداد روز"
+        input.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        input.setText("30")
+        AlertDialog.Builder(this)
+            .setTitle("تمدید ${selected.size} کاربر")
+            .setView(input)
+            .setPositiveButton(getString(R.string.ok)) { _, _ ->
+                val days = input.text.toString().toIntOrNull() ?: 30
+                bulkExtendRun(days)
+            }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+    }
+
+    private fun bulkExtendRun(days: Int) {
+        val devices = selected.toList()
+        progress.visibility = View.VISIBLE
+        Thread {
+            var ok = 0; var fail = 0
+            for (dev in devices) {
+                try {
+                    val conn = AdminStore.adminConn(this, "api/extend")
+                    conn.requestMethod = "POST"
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.doOutput = true
+                    conn.connectTimeout = 15000; conn.readTimeout = 15000
+                    conn.outputStream.use { it.write("""{"device":"$dev","days":$days}""".toByteArray()) }
+                    val body = conn.inputStream.bufferedReader().readText()
+                    if (JSONObject(body).optBoolean("ok", false)) ok++ else fail++
+                } catch (_: Exception) { fail++ }
+            }
+            val finalOk = ok; val finalFail = fail
+            main.post {
+                progress.visibility = View.GONE
+                toast("تمدید شد: $finalOk  |  خطا: $finalFail")
+                AdminLog.log(this, "تمدید گروهی", "${devices.size} کاربر، $days روز — OK=$finalOk, Fail=$finalFail")
+                exitSelectMode()
+                load()
+            }
+        }.start()
+    }
+
+    private fun bulkRevoke() {
+        if (selected.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle("لغو ${selected.size} کاربر")
+            .setMessage("فعال‌سازی ${selected.size} کاربر لغو شود؟")
+            .setPositiveButton(getString(R.string.ok)) { _, _ -> bulkRevokeRun() }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+    }
+
+    private fun bulkRevokeRun() {
+        val devices = selected.toList()
+        progress.visibility = View.VISIBLE
+        Thread {
+            var ok = 0; var fail = 0
+            for (dev in devices) {
+                try {
+                    val conn = AdminStore.adminConn(this, "api/revoke")
+                    conn.requestMethod = "POST"
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.doOutput = true
+                    conn.connectTimeout = 15000; conn.readTimeout = 15000
+                    conn.outputStream.use { it.write("""{"device":"$dev"}""".toByteArray()) }
+                    val body = conn.inputStream.bufferedReader().readText()
+                    if (JSONObject(body).optBoolean("ok", false)) ok++ else fail++
+                } catch (_: Exception) { fail++ }
+            }
+            val finalOk = ok; val finalFail = fail
+            main.post {
+                progress.visibility = View.GONE
+                toast("لغو شد: $finalOk  |  خطا: $finalFail")
+                AdminLog.log(this, "لغو گروهی", "${devices.size} کاربر — OK=$finalOk, Fail=$finalFail")
+                exitSelectMode()
+                load()
+            }
+        }.start()
     }
 
     private fun showMenu(item: Item) {
