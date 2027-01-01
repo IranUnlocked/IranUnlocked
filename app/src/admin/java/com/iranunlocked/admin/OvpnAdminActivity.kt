@@ -118,6 +118,7 @@ class OvpnAdminActivity : BaseActivity() {
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_encrypt_selected, selected.size)) { confirmEncryptSelected() })
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_decrypt_selected, selected.size)) { confirmDecryptSelected() })
             container.addView(AdminUi.buttonText(this, getString(R.string.admin_delete_selected, selected.size)) { confirmDeleteSelected() })
+            container.addView(AdminUi.buttonText(this, "📥 دانلود ${selected.size} انتخاب‌شده") { downloadSelected() })
         }
         // duplicate check button
         if (entries.size >= 2 && searchQuery.isEmpty()) {
@@ -398,6 +399,25 @@ class OvpnAdminActivity : BaseActivity() {
                 file.writeText(plain)
                 main.post { toast("${getString(R.string.admin_downloaded)}: ${file.absolutePath}") }
             } catch (e: Exception) { main.post { toast(getString(R.string.admin_error, e.message ?: "")) } }
+        }.start()
+    }
+
+    private fun downloadSelected() {
+        val list = selected.toList()
+        toast("در حال دانلود ${list.size} فایل…")
+        Thread {
+            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            var ok = 0; var fail = 0
+            for (name in list) {
+                try {
+                    val raw = git().getFile(AdminConfig.SUB_REPO, AdminConfig.OVPN_DIR + name)?.text ?: continue
+                    val plain = com.iranunlocked.vpn.core.CfgCrypt.open(raw)
+                    java.io.File(dir, name).writeText(plain)
+                    ok++
+                } catch (_: Exception) { fail++ }
+            }
+            val msg = "✅ $ok دانلود شد" + if (fail > 0) " — ⚠️ $fail خطا" else ""
+            main.post { toast(msg) }
         }.start()
     }
 
